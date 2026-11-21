@@ -57,3 +57,8 @@ pnpm-debug.log*
 # Test & Evidence Cache
 .pytest_cache/
 evidence/temp/
+apps/worker/.cache/
+evidence/pilot-formula/node_modules/
+evidence/pilot-formula/artifacts/*.pdf
+evidence/pilot-formula/artifacts/*.pptx
+!evidence/pilot-formula/artifacts/synthetic_*

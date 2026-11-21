@@ -2,14 +2,27 @@
 Equadoc Worker Service
 ----------------------
 FastAPI microservice for document inspection, OpenXML formula extraction,
-PyMuPDF visual inspection, and multimodal vision drafting.
+PyMuPDF visual inspection, and selective Gemini 2.5 Flash vision drafting.
 """
 
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
-from typing import List, Optional
+from __future__ import annotations
+
 import logging
+import os
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+
+from config import settings
+from parsers.pdf_parser import inspect_pdf
+from parsers.pptx_parser import inspect_pptx
+from schemas import (
+    ExtractChartResponse,
+    HealthResponse,
+    InspectionResult,
+    RetryFormulaRequest,
+    RetryFormulaResponse,
+)
+from services.vision import VisionService
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("equadoc-worker")
@@ -17,88 +30,125 @@ logger = logging.getLogger("equadoc-worker")
 app = FastAPI(
     title="Equadoc Document Parser & Vision Worker",
     version="1.0.0",
-    description="Inspects PPTX/PDF documents, extracts OMML/MathML, and drafts alt-text."
+    description="Inspects PPTX/PDF documents, extracts OMML/MathML, and drafts alt-text.",
 )
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.cors_origin_list,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-
-class HealthResponse(BaseModel):
-    status: str
-    service: str
-    version: str
-
-
-class IssueDraft(BaseModel):
-    slide_index: int
-    element_id: str
-    issue_type: str  # missing_title | missing_alt | formula_omml | formula_bitmap
-    original_crop_url: Optional[str] = None
-    draft_latex: Optional[str] = None
-    draft_alt_text: Optional[str] = None
-    confidence_score: float = 1.0
-
-
-class InspectionResult(BaseModel):
-    document_id: str
-    file_type: str
-    total_slides: int
-    issues_detected: int
-    issues: List[IssueDraft]
+vision_service = VisionService(settings)
 
 
 @app.get("/health", response_model=HealthResponse)
-async def health_check():
-    return {
-        "status": "healthy",
-        "service": "equadoc-worker",
-        "version": "1.0.0"
-    }
+async def health_check() -> HealthResponse:
+    return HealthResponse(
+        status="healthy",
+        service="equadoc-worker",
+        version="1.0.0",
+        vision_provider=vision_service.provider,
+        vision_model=vision_service.model,
+    )
 
 
 @app.post("/worker/inspect", response_model=InspectionResult)
 async def inspect_document(
     document_id: str = Form(...),
     file_type: str = Form(...),
-    file: UploadFile = File(...)
-):
+    file: UploadFile = File(...),
+) -> InspectionResult:
     """
     Core inspection endpoint:
-    - If PPTX: Parses OpenXML for <m:oMath>, missing title placeholders, missing alt-text.
-    - If PDF: Parses visual elements with PyMuPDF, detects formula regions, triggers Vision LLM.
+    - PPTX: Deterministic OpenXML extraction (<m:oMath>, missing titles, missing alt-text)
+      + selective Vision LLM ONLY for non-decorative images without alt-text.
+    - PDF: PyMuPDF text/glyph inspection (detects U+0DB1 corruption & math blocks)
+      + high-DPI crops + selective Vision LLM drafts.
     """
-    logger.info(f"Received document {document_id} of type {file_type} ({file.filename})")
-    
-    # Placeholder response for initial architecture verification
-    return {
-        "document_id": document_id,
-        "file_type": file_type,
-        "total_slides": 0,
-        "issues_detected": 0,
-        "issues": []
-    }
+    normalized_type = file_type.strip().lower().lstrip(".")
+    if normalized_type not in ("pptx", "pdf"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file_type '{file_type}'. Expected 'pptx' or 'pdf'.",
+        )
+
+    filename = file.filename or ""
+    ext = os.path.splitext(filename)[1].lower().lstrip(".")
+    if ext and ext != normalized_type:
+        raise HTTPException(
+            status_code=400,
+            detail=f"File extension '.{ext}' does not match declared file_type '{normalized_type}'.",
+        )
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty.")
+    if len(file_bytes) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=413,
+            detail=f"File exceeds max limit of {settings.max_upload_mb} MB.",
+        )
+
+    logger.info(
+        f"Inspecting doc={document_id} type={normalized_type} "
+        f"filename={filename!r} bytes={len(file_bytes)} provider={vision_service.provider}"
+    )
+
+    try:
+        if normalized_type == "pptx":
+            result = inspect_pptx(file_bytes, document_id)
+        else:
+            result = inspect_pdf(file_bytes, document_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    api_calls, cache_hits = await vision_service.enrich_issues(result.issues)
+    result.stats.vision_api_calls = api_calls
+    result.stats.vision_cache_hits = cache_hits
+
+    return result
 
 
-@app.post("/worker/extract-chart")
+@app.post("/worker/retry-formula", response_model=RetryFormulaResponse)
+async def retry_formula(payload: RetryFormulaRequest) -> RetryFormulaResponse:
+    """
+    1x self-correction endpoint invoked by Next.js (/api/math/validate)
+    when Temml syntax compilation fails on Attempt 1.
+    """
+    corrected, needs_manual, note = await vision_service.retry_formula_latex(
+        failed_latex=payload.failed_latex,
+        temml_error=payload.temml_error,
+        crop_data_uri=payload.crop_image_base64,
+        context_text=payload.context_text,
+    )
+    return RetryFormulaResponse(
+        issue_id=payload.issue_id,
+        corrected_latex=corrected,
+        provider=vision_service.provider,
+        needs_manual_edit=needs_manual,
+        note=note,
+    )
+
+
+@app.post("/worker/extract-chart", response_model=ExtractChartResponse)
 async def extract_chart(
     document_id: str = Form(...),
     slide_index: int = Form(...),
-    chart_image: UploadFile = File(...)
-):
+    chart_image: UploadFile = File(...),
+) -> ExtractChartResponse:
     """
     [Final Day Build Feature P1-01]
     Extracts data points from static charts into accessible HTML semantic tables.
     """
-    return {
-        "document_id": document_id,
-        "slide_index": slide_index,
-        "caption": "Extracted Chart Data",
-        "headers": ["Category", "Value"],
-        "rows": []
-    }
+    _ = await chart_image.read()
+    return ExtractChartResponse(
+        document_id=document_id,
+        slide_index=slide_index,
+        caption="Extracted Chart Data (P1-01 Final Day Stub)",
+        headers=["Category", "Value"],
+        rows=[],
+        status="stub_p1_01",
+    )
