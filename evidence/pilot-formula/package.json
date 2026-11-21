@@ -1,0 +1,8 @@
+{
+  "name": "equadoc-pilot-formula",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "temml": "^0.11.0"
+  }
+}

@@ -1,0 +1,277 @@
+[
+  {
+    "id": "calc_01",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>0</m:t></m:r></m:sub><m:sup><m:r><m:t>1</m:t></m:r></m:sup><m:e><m:r><m:t>3x dx</m:t></m:r></m:e></m:nary><m:r><m:t>=</m:t></m:r><m:f><m:num><m:r><m:t>3</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "calc_02",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>L=</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>1</m:t></m:r></m:sub><m:sup><m:r><m:t>3</m:t></m:r></m:sup><m:e><m:d><m:e><m:r><m:t>4-</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:d><m:r><m:t>dx=</m:t></m:r><m:f><m:num><m:r><m:t>19</m:t></m:r></m:num><m:den><m:r><m:t>6</m:t></m:r></m:den></m:f></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "calc_03",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>V=π</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>-1</m:t></m:r></m:sub><m:sup><m:r><m:t>0</m:t></m:r></m:sup><m:e><m:sSup><m:e><m:d><m:e><m:r><m:t>2x</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>dx</m:t></m:r></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "calc_04",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:limLow><m:e><m:r><m:t>lim</m:t></m:r></m:e><m:lim><m:r><m:t>x→0</m:t></m:r></m:lim></m:limLow><m:f><m:num><m:func><m:fName><m:r><m:t>sin</m:t></m:r></m:fName><m:e><m:r><m:t>x</m:t></m:r></m:e></m:func></m:num><m:den><m:r><m:t>x</m:t></m:r></m:den></m:f><m:r><m:t>=1</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "calc_05",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:f><m:num><m:r><m:t>dy</m:t></m:r></m:num><m:den><m:r><m:t>dx</m:t></m:r></m:den></m:f><m:r><m:t>=3</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>+2x-1</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "calc_06",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:f><m:num><m:r><m:t>∂f</m:t></m:r></m:num><m:den><m:r><m:t>∂x</m:t></m:r></m:den></m:f><m:r><m:t>+</m:t></m:r><m:f><m:num><m:r><m:t>∂f</m:t></m:r></m:num><m:den><m:r><m:t>∂y</m:t></m:r></m:den></m:f><m:r><m:t>=0</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "calc_07",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>n=0</m:t></m:r></m:sub><m:sup><m:r><m:t>∞</m:t></m:r></m:sup><m:e><m:f><m:num><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>n</m:t></m:r></m:sup></m:sSup></m:num><m:den><m:r><m:t>n!</m:t></m:r></m:den></m:f></m:e></m:nary><m:r><m:t>=</m:t></m:r><m:sSup><m:e><m:r><m:t>e</m:t></m:r></m:e><m:sup><m:r><m:t>x</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "calc_08",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>r=</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>+</m:t></m:r><m:sSup><m:e><m:r><m:t>y</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:rad></m:oMath>"
+  },
+  {
+    "id": "calc_09",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>A=</m:t></m:r><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>α</m:t></m:r></m:sub><m:sup><m:r><m:t>β</m:t></m:r></m:sup><m:e><m:sSup><m:e><m:r><m:t>r</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>dθ</m:t></m:r></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "calc_10",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:nary><m:naryPr><m:chr m:val='∬'/></m:naryPr><m:sub><m:r><m:t>D</m:t></m:r></m:sub><m:sup><m:r><m:t></m:t></m:r></m:sup><m:e><m:r><m:t>f(x,y)dA</m:t></m:r></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "calc_11",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:nary><m:naryPr><m:chr m:val='∮'/></m:naryPr><m:sub><m:r><m:t>C</m:t></m:r></m:sub><m:sup><m:r><m:t></m:t></m:r></m:sup><m:e><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>F</m:t></m:r></m:e></m:acc><m:r><m:t>·d</m:t></m:r><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>r</m:t></m:r></m:e></m:acc></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "calc_12",
+    "domain": "Calculus",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>f(x)=</m:t></m:r><m:d><m:dPr><m:begChr m:val='{'/><m:endChr m:val=''/></m:dPr><m:e><m:eqArr><m:e><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>, x≥0</m:t></m:r></m:e><m:e><m:r><m:t>-x, x&lt;0</m:t></m:r></m:e></m:eqArr></m:e></m:d></m:oMath>"
+  },
+  {
+    "id": "crypto_01",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSup><m:e><m:r><m:t>𝑎</m:t></m:r></m:e><m:sup><m:r><m:rPr><m:nor/></m:rPr><m:t>Ф(n)</m:t></m:r></m:sup></m:sSup><m:r><m:t>≡1</m:t></m:r><m:d><m:e><m:r><m:t>𝑚𝑜𝑑 𝑛</m:t></m:r></m:e></m:d></m:oMath>"
+  },
+  {
+    "id": "crypto_02",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>𝑑=</m:t></m:r><m:f><m:num><m:r><m:t>1+k Ф(n)</m:t></m:r></m:num><m:den><m:r><m:t>𝑒</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "crypto_03",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSub><m:e><m:r><m:t>𝑐</m:t></m:r></m:e><m:sub><m:r><m:t>𝑖</m:t></m:r></m:sub></m:sSub><m:r><m:t>≡</m:t></m:r><m:sSubSup><m:e><m:r><m:t>𝑚</m:t></m:r></m:e><m:sub><m:r><m:t>𝑖</m:t></m:r></m:sub><m:sup><m:r><m:t>𝑒</m:t></m:r></m:sup></m:sSubSup><m:r><m:t> 𝑚𝑜𝑑 𝑛</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_04",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSub><m:e><m:r><m:t>𝑚</m:t></m:r></m:e><m:sub><m:r><m:t>𝑖</m:t></m:r></m:sub></m:sSub><m:r><m:t>≡</m:t></m:r><m:sSubSup><m:e><m:r><m:t>𝑐</m:t></m:r></m:e><m:sub><m:r><m:t>𝑖</m:t></m:r></m:sub><m:sup><m:r><m:t>𝑑</m:t></m:r></m:sup></m:sSubSup><m:r><m:t> 𝑚𝑜𝑑 𝑛</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_05",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>n=p·q</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_06",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>ϕ(n)=(p-1)(q-1)</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_07",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>gcd(e,ϕ(n))=1</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_08",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>y=</m:t></m:r><m:sSup><m:e><m:r><m:t>g</m:t></m:r></m:e><m:sup><m:r><m:t>x</m:t></m:r></m:sup></m:sSup><m:r><m:t> mod p</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_09",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>K=</m:t></m:r><m:sSup><m:e><m:sSup><m:e><m:r><m:t>g</m:t></m:r></m:e><m:sup><m:r><m:t>a</m:t></m:r></m:sup></m:sSup></m:e><m:sup><m:r><m:t>b</m:t></m:r></m:sup></m:sSup><m:r><m:t> mod p</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_10",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSup><m:e><m:r><m:t>2</m:t></m:r></m:e><m:sup><m:r><m:t>128</m:t></m:r></m:sup></m:sSup><m:r><m:t>=3.4×10</m:t></m:r><m:sSup><m:e><m:r><m:t>38</m:t></m:r></m:e><m:sup><m:r><m:t></m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "crypto_11",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSub><m:e><m:r><m:t>C</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>=</m:t></m:r><m:sSub><m:e><m:r><m:t>P</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>⊕</m:t></m:r><m:sSub><m:e><m:r><m:t>K</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub></m:oMath>"
+  },
+  {
+    "id": "crypto_12",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>∀a∈ℤ, ∃b∈ℤ: a+b≡0 (mod n)</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_13",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:f><m:fPr><m:type m:val='noBar'/></m:fPr><m:num><m:r><m:t>n</m:t></m:r></m:num><m:den><m:r><m:t>k</m:t></m:r></m:den></m:f><m:r><m:t>=</m:t></m:r><m:f><m:num><m:r><m:t>n!</m:t></m:r></m:num><m:den><m:r><m:t>k!(n-k)!</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "crypto_14",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>H(m)∈{0,1}</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "crypto_15",
+    "domain": "Cryptography",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>S(x)=M·</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>-1</m:t></m:r></m:sup></m:sSup><m:r><m:t>⊕c</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_01",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>A=</m:t></m:r><m:d><m:dPr><m:begChr m:val='['/><m:endChr m:val=']'/></m:dPr><m:e><m:m><m:mr><m:e><m:sSub><m:e><m:r><m:t>a</m:t></m:r></m:e><m:sub><m:r><m:t>11</m:t></m:r></m:sub></m:sSub></m:e><m:e><m:sSub><m:e><m:r><m:t>a</m:t></m:r></m:e><m:sub><m:r><m:t>12</m:t></m:r></m:sub></m:sSub></m:e></m:mr><m:mr><m:e><m:sSub><m:e><m:r><m:t>a</m:t></m:r></m:e><m:sub><m:r><m:t>21</m:t></m:r></m:sub></m:sSub></m:e><m:e><m:sSub><m:e><m:r><m:t>a</m:t></m:r></m:e><m:sub><m:r><m:t>22</m:t></m:r></m:sub></m:sSub></m:e></m:mr></m:m></m:e></m:d></m:oMath>"
+  },
+  {
+    "id": "linalg_02",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>det(A-λI)=0</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_03",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:d><m:dPr><m:begChr m:val='‖'/><m:endChr m:val='‖'/></m:dPr><m:e><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:acc></m:e></m:d><m:r><m:t>=</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup><m:e><m:sSubSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSubSup></m:e></m:nary></m:e></m:rad></m:oMath>"
+  },
+  {
+    "id": "linalg_04",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:d><m:dPr><m:begChr m:val='⟨'/><m:endChr m:val='⟩'/><m:sepChr m:val=','/></m:dPr><m:e><m:r><m:t>u</m:t></m:r></m:e><m:e><m:r><m:t>v</m:t></m:r></m:e></m:d><m:r><m:t>=</m:t></m:r><m:sSup><m:e><m:r><m:t>u</m:t></m:r></m:e><m:sup><m:r><m:t>T</m:t></m:r></m:sup></m:sSup><m:r><m:t>v</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_05",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>A=UΣ</m:t></m:r><m:sSup><m:e><m:r><m:t>V</m:t></m:r></m:e><m:sup><m:r><m:t>T</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "linalg_06",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>x∈ℝ</m:t></m:r><m:sSup><m:e><m:r><m:t></m:t></m:r></m:e><m:sup><m:r><m:t>n</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "linalg_07",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:acc><m:accPr><m:chr m:val='^'/></m:accPr><m:e><m:r><m:t>β</m:t></m:r></m:e></m:acc><m:r><m:t>=</m:t></m:r><m:sSup><m:e><m:d><m:e><m:sSup><m:e><m:r><m:t>X</m:t></m:r></m:e><m:sup><m:r><m:t>T</m:t></m:r></m:sup></m:sSup><m:r><m:t>X</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>-1</m:t></m:r></m:sup></m:sSup><m:sSup><m:e><m:r><m:t>X</m:t></m:r></m:e><m:sup><m:r><m:t>T</m:t></m:r></m:sup></m:sSup><m:r><m:t>y</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_08",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>tr(AB)=tr(BA)</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_09",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>Ax=λx, x≠0</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "linalg_10",
+    "domain": "Linear Algebra",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:bar><m:barPr><m:pos m:val='top'/></m:barPr><m:e><m:r><m:t>z</m:t></m:r></m:e></m:bar><m:r><m:t>·z=|z|</m:t></m:r><m:sSup><m:e><m:r><m:t></m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "prob_01",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>P(A|B)=</m:t></m:r><m:f><m:num><m:r><m:t>P(B|A)P(A)</m:t></m:r></m:num><m:den><m:r><m:t>P(B)</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "prob_02",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>E[X]=</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup><m:e><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:sSub><m:e><m:r><m:t>p</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "prob_03",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>Var(X)=E[</m:t></m:r><m:sSup><m:e><m:r><m:t>X</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>]-</m:t></m:r><m:sSup><m:e><m:d><m:e><m:r><m:t>E[X]</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "prob_04",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>f(x)=</m:t></m:r><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>σ</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:r><m:t>2π</m:t></m:r></m:e></m:rad></m:den></m:f><m:func><m:fName><m:r><m:t>exp</m:t></m:r></m:fName><m:e><m:d><m:e><m:r><m:t>-</m:t></m:r><m:f><m:num><m:sSup><m:e><m:d><m:e><m:r><m:t>x-μ</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:num><m:den><m:r><m:t>2</m:t></m:r><m:sSup><m:e><m:r><m:t>σ</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:den></m:f></m:e></m:d></m:e></m:func></m:oMath>"
+  },
+  {
+    "id": "prob_05",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:acc><m:accPr><m:chr m:val='¯'/></m:accPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:acc><m:r><m:t>=</m:t></m:r><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>n</m:t></m:r></m:den></m:f><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup><m:e><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "prob_06",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>σ=</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:f><m:num><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>N</m:t></m:r></m:sup><m:e><m:sSup><m:e><m:d><m:e><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>-μ</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:nary></m:num><m:den><m:r><m:t>N</m:t></m:r></m:den></m:f></m:e></m:rad></m:oMath>"
+  },
+  {
+    "id": "prob_07",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>H(X)=-</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∑'/></m:naryPr><m:sub><m:r><m:t>i</m:t></m:r></m:sub><m:sup><m:r><m:t></m:t></m:r></m:sup><m:e><m:r><m:t>p(</m:t></m:r><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>) log</m:t></m:r><m:sSub><m:e><m:r><m:t>2</m:t></m:r></m:e><m:sub><m:r><m:t></m:t></m:r></m:sub></m:sSub><m:r><m:t>p(</m:t></m:r><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>)</m:t></m:r></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "prob_08",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>L(θ)=</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∏'/></m:naryPr><m:sub><m:r><m:t>i=1</m:t></m:r></m:sub><m:sup><m:r><m:t>n</m:t></m:r></m:sup><m:e><m:r><m:t>f(</m:t></m:r><m:sSub><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sub><m:r><m:t>i</m:t></m:r></m:sub></m:sSub><m:r><m:t>;θ)</m:t></m:r></m:e></m:nary></m:oMath>"
+  },
+  {
+    "id": "prob_09",
+    "domain": "Probability",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>P(X≤k)≥1-</m:t></m:r><m:f><m:num><m:r><m:t>E[X]</m:t></m:r></m:num><m:den><m:r><m:t>k</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "phys_01",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>E=m</m:t></m:r><m:sSup><m:e><m:r><m:t>c</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:oMath>"
+  },
+  {
+    "id": "phys_02",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>F=G</m:t></m:r><m:f><m:num><m:sSub><m:e><m:r><m:t>m</m:t></m:r></m:e><m:sub><m:r><m:t>1</m:t></m:r></m:sub></m:sSub><m:sSub><m:e><m:r><m:t>m</m:t></m:r></m:e><m:sub><m:r><m:t>2</m:t></m:r></m:sub></m:sSub></m:num><m:den><m:sSup><m:e><m:r><m:t>r</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "phys_03",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>∇·</m:t></m:r><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>E</m:t></m:r></m:e></m:acc><m:r><m:t>=</m:t></m:r><m:f><m:num><m:r><m:t>ρ</m:t></m:r></m:num><m:den><m:sSub><m:e><m:r><m:t>ε</m:t></m:r></m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub></m:sSub></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "phys_04",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>∇×</m:t></m:r><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>B</m:t></m:r></m:e></m:acc><m:r><m:t>=</m:t></m:r><m:sSub><m:e><m:r><m:t>μ</m:t></m:r></m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub></m:sSub><m:acc><m:accPr><m:chr m:val='→'/></m:accPr><m:e><m:r><m:t>J</m:t></m:r></m:e></m:acc><m:r><m:t>+</m:t></m:r><m:sSub><m:e><m:r><m:t>μ</m:t></m:r></m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub></m:sSub><m:sSub><m:e><m:r><m:t>ε</m:t></m:r></m:e><m:sub><m:r><m:t>0</m:t></m:r></m:sub></m:sSub><m:f><m:num><m:r><m:t>∂E</m:t></m:r></m:num><m:den><m:r><m:t>∂t</m:t></m:r></m:den></m:f></m:oMath>"
+  },
+  {
+    "id": "phys_05",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>Z=R+j</m:t></m:r><m:d><m:e><m:r><m:t>ωL-</m:t></m:r><m:f><m:num><m:r><m:t>1</m:t></m:r></m:num><m:den><m:r><m:t>ωC</m:t></m:r></m:den></m:f></m:e></m:d></m:oMath>"
+  },
+  {
+    "id": "phys_06",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>T=2π</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:f><m:num><m:r><m:t>l</m:t></m:r></m:num><m:den><m:r><m:t>g</m:t></m:r></m:den></m:f></m:e></m:rad></m:oMath>"
+  },
+  {
+    "id": "phys_07",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:sSub><m:e><m:r><m:t>v</m:t></m:r></m:e><m:sub><m:r><m:t>rms</m:t></m:r></m:sub></m:sSub><m:r><m:t>=</m:t></m:r><m:rad><m:radPr><m:degHide m:val='1'/></m:radPr><m:e><m:f><m:num><m:r><m:t>3RT</m:t></m:r></m:num><m:den><m:r><m:t>M</m:t></m:r></m:den></m:f></m:e></m:rad></m:oMath>"
+  },
+  {
+    "id": "phys_08",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>iℏ</m:t></m:r><m:f><m:num><m:r><m:t>∂ψ</m:t></m:r></m:num><m:den><m:r><m:t>∂t</m:t></m:r></m:den></m:f><m:r><m:t>=</m:t></m:r><m:acc><m:accPr><m:chr m:val='^'/></m:accPr><m:e><m:r><m:t>H</m:t></m:r></m:e></m:acc><m:r><m:t>ψ</m:t></m:r></m:oMath>"
+  },
+  {
+    "id": "phys_09",
+    "domain": "Physics",
+    "omml_xml": "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><m:r><m:t>λ=</m:t></m:r><m:f><m:num><m:r><m:t>ℎ</m:t></m:r></m:num><m:den><m:r><m:t>p</m:t></m:r></m:den></m:f></m:oMath>"
+  }
+]
