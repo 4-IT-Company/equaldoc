@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+  <!-- Temporary Equadoc Logo Placeholder (Replace with final logo asset later) -->
+  <path
+    d="M32 6L54 18.7V44.3L32 57L10 44.3V18.7L32 6Z"
+    fill="#0B5D6B"
+  />
+  <path
+    d="M32 16L45 23.5V38.5L32 46L19 38.5V23.5L32 16Z"
+    fill="#FFFFFF"
+  />
+  <rect x="25" y="27" width="14" height="3.2" rx="1.6" fill="#0B5D6B" />
+  <rect x="25" y="33.2" width="14" height="3.2" rx="1.6" fill="#147A8C" />
+</svg>

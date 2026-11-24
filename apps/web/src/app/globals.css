@@ -1,0 +1,266 @@
+@import "tailwindcss";
+
+/*
+ * Equadoc Design Tokens (Synced with frontend/design.md & WCAG 2.2 Level AA)
+ * Ready for UI implementation across all 10 routes.
+ */
+:root {
+  /* Surfaces & Ink */
+  --bg-canvas: #f7f5f0;
+  --bg-hero-center: #ffffff;
+  --bg-card: #ffffff;
+  --bg-skeleton: #eceae4;
+  --ink-primary: #16181a;
+  --ink-secondary: #5c646d;
+  --ink-muted: #8c949e;
+  --border-subtle: #e4e2dc;
+
+  /* Primary Brand Accent (Deep Ocean Teal) */
+  --accent-primary: #0b5d6b;
+  --accent-primary-hover: #084853;
+  --accent-primary-mid: #147a8c;
+  --accent-primary-soft: #e6f2f4;
+
+  /* Semantic Status Colors (Always pair with Icon + Text) */
+  --status-verified: #0f9d76;
+  --status-verified-bg: #ecfdf5;
+  --status-pending: #d97706;
+  --status-pending-bg: #fef3c7;
+  --status-flagged: #dc2626;
+  --status-flagged-bg: #fef2f2;
+
+  /* Accessibility Focus */
+  --focus-ring: #0b5d6b;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-card: var(--bg-card);
+  --color-ink: var(--ink-primary);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-border-subtle: var(--border-subtle);
+
+  --color-accent: var(--accent-primary);
+  --color-accent-hover: var(--accent-primary-hover);
+  --color-accent-mid: var(--accent-primary-mid);
+  --color-accent-soft: var(--accent-primary-soft);
+
+  --color-verified: var(--status-verified);
+  --color-verified-bg: var(--status-verified-bg);
+  --color-pending: var(--status-pending);
+  --color-pending-bg: var(--status-pending-bg);
+  --color-flagged: var(--status-flagged);
+  --color-flagged-bg: var(--status-flagged-bg);
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* WCAG 2.2 AA High-Visibility Keyboard Focus Ring (3px) */
+:focus-visible {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Native <dialog> modal scroll containment & top-layer transitions (modern-web-guidance: dialog, animate-to-from-top-layer) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog {
+    transform: translateY(6px) scale(0.96);
+  }
+}
+
+dialog[open] {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    transform: translateY(0) scale(1);
+  }
+
+  @starting-style {
+    dialog[open] {
+      transform: translateY(6px) scale(0.96);
+    }
+  }
+
+  dialog.equadoc-guide-drawer {
+    transform: translateX(28px);
+  }
+
+  dialog.equadoc-guide-drawer[open] {
+    transform: translateX(0);
+  }
+
+  @starting-style {
+    dialog.equadoc-guide-drawer[open] {
+      transform: translateX(28px);
+    }
+  }
+}
+
+dialog::backdrop {
+  background-color: rgba(22, 24, 26, 0);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.22s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background-color: rgba(22, 24, 26, 0.42);
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    background-color: rgba(22, 24, 26, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Breadcrumbs decorative separator hidden from assistive tech (modern-web-guidance: breadcrumbs) */
+.equadoc-breadcrumb > ol > li + li::before {
+  content: "/" / "";
+  color: #8c949e;
+  margin-inline-end: 0.5rem;
+}
+
+/* Container-query responsive table (modern-web-guidance: responsive-table) */
+.equadoc-table-wrapper {
+  container-type: inline-size;
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+@container (width < 720px) {
+  .equadoc-responsive-table,
+  .equadoc-responsive-table tbody,
+  .equadoc-responsive-table tr,
+  .equadoc-responsive-table th,
+  .equadoc-responsive-table td {
+    display: block;
+    width: 100%;
+  }
+
+  .equadoc-responsive-table thead {
+    display: none;
+  }
+
+  .equadoc-responsive-table tbody tr {
+    border-bottom: 1px solid #e4e2dc;
+    padding: 1rem;
+  }
+
+  .equadoc-responsive-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .equadoc-responsive-table tbody th,
+  .equadoc-responsive-table tbody td {
+    padding: 0.375rem 0;
+    border: 0;
+  }
+
+  .equadoc-responsive-table tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #5c646d;
+    margin-bottom: 0.25rem;
+  }
+}
+
+/* Landing Page Radial Soundwave Ripple (screen-reader acoustic motif) */
+@keyframes equadoc-soundwave-dot {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+  22% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+  52% {
+    transform: scale(1);
+    opacity: 0.52;
+  }
+}
+
+@keyframes equadoc-soundwave-ring {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  22% {
+    transform: scale(1.016);
+  }
+  52% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .equadoc-soundwave-ring {
+    transform-origin: -50px 390px;
+    animation: equadoc-soundwave-ring 4.5s ease-in-out var(--ring-delay, 0s)
+      infinite;
+    will-change: transform;
+  }
+
+  .equadoc-soundwave-dot {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: equadoc-soundwave-dot 4.5s ease-in-out var(--ring-delay, 0s)
+      infinite;
+  }
+}
+
+/* Respect user reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

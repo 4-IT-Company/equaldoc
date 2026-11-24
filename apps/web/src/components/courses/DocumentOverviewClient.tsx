@@ -1,0 +1,1167 @@
+"use client";
+
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion } from "framer-motion";
+import {
+  AlertCircle,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Clock,
+  FileSpreadsheet,
+  FileText,
+  Flag,
+  Heading2,
+  Image as ImageIcon,
+  Lock,
+  Menu,
+  Search,
+  Send,
+  ShieldCheck,
+  Sigma,
+} from "lucide-react";
+import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
+import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
+import {
+  AnimatedCounter,
+  useWorkspaceEntrance,
+  useWorkspaceReducedMotion,
+} from "@/components/ui/workspace-motion";
+import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
+import {
+  DEMO_ACCOUNTS,
+  buildSessionFromAccount,
+  getDemoSessionSnapshot,
+  saveDemoSession,
+  subscribeDemoSession,
+  type DemoAccount,
+  type DemoSession,
+} from "@/lib/demo-auth";
+import {
+  canCreateOrUpload,
+  getFlagsByCourseId,
+  type CourseCardItem,
+  type CourseDocumentItem,
+  type DocumentInspectionItem,
+} from "@/lib/mock-data";
+import {
+  publishDocumentInStore,
+  recordUploadedDocumentInStore,
+  selectCourseById,
+  selectDocumentById,
+  selectFlagsByCourseId,
+  selectInspectionItems,
+  useWorkspaceStore,
+} from "@/lib/demo-store";
+import { ROUTES } from "@/lib/routes";
+import { compileLatexToMathML } from "@/lib/temml";
+import { cn } from "@/lib/utils";
+import {
+  isFormulaIssue,
+  type CourseRole,
+  type IssueType,
+} from "@/types/database";
+
+type QueueFilter = "all" | "action" | "equations" | "visuals" | "verified";
+
+export interface DocumentOverviewClientProps {
+  course: CourseCardItem;
+  document: CourseDocumentItem;
+  initialItems: readonly DocumentInspectionItem[];
+}
+
+const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+
+function getIssueTypeLabel(issueType: IssueType): string {
+  switch (issueType) {
+    case "formula_omml":
+      return "OMML Equation";
+    case "formula_bitmap":
+      return "Bitmap Formula";
+    case "missing_alt":
+      return "Technical Figure";
+    case "missing_title":
+      return "Slide Heading";
+    case "image_only_slide":
+      return "Image-Only Slide";
+    case "chart_image":
+      return "Data Chart";
+  }
+}
+
+function getOriginLabel(origin: DocumentInspectionItem["extractionOrigin"]): string {
+  switch (origin) {
+    case "deterministic_omml":
+      return "OpenXML <m:oMath>";
+    case "vision_llm_draft":
+      return "Vision Draft";
+    case "heuristic_candidate":
+      return "Heuristic Candidate";
+    case "manual_author":
+      return "Author / TA";
+  }
+}
+
+export function DocumentOverviewClient({
+  course: initialCourse,
+  document: initialDoc,
+  initialItems,
+}: DocumentOverviewClientProps) {
+  const router = useRouter();
+
+  const rawSession = useSyncExternalStore(
+    subscribeDemoSession,
+    getDemoSessionSnapshot,
+    () => null
+  );
+
+  const session = useMemo<DemoSession>(() => {
+    if (!rawSession) return DEFAULT_SESSION;
+    try {
+      return JSON.parse(rawSession) as DemoSession;
+    } catch {
+      return DEFAULT_SESSION;
+    }
+  }, [rawSession]);
+
+  const workspaceState = useWorkspaceStore();
+  const course = useMemo(
+    () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
+    [workspaceState, initialCourse]
+  );
+  const doc = useMemo(
+    () =>
+      selectDocumentById(workspaceState, course.id, initialDoc.id, initialDoc),
+    [workspaceState, course.id, initialDoc]
+  );
+  const items = useMemo(
+    () => selectInspectionItems(workspaceState, doc.id, initialItems),
+    [workspaceState, doc.id, initialItems]
+  );
+  const courseOpenFlagCount = useMemo(
+    () =>
+      selectFlagsByCourseId(
+        workspaceState,
+        course.id,
+        getFlagsByCourseId(course.id)
+      ).filter((f) => f.status === "open").length,
+    [workspaceState, course.id]
+  );
+
+  const [activeFilter, setActiveFilter] = useState<QueueFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [publishFeedback, setPublishFeedback] = useState<{
+    tone: "locked" | "success" | "error";
+    message: string;
+  } | null>(null);
+
+  const mainRef = useRef<HTMLElement>(null);
+  const shouldReduceMotion = useWorkspaceReducedMotion();
+  useWorkspaceEntrance(mainRef);
+
+  const allowEdit = canCreateOrUpload(session.role);
+  const isStudent = session.role === "student";
+
+  const pendingEquationsFromDeck = Math.max(
+    0,
+    doc.equationsTotal - doc.equationsVerified
+  );
+  const unverifiedFormulaItems = useMemo(
+    () =>
+      items.filter(
+        (item) =>
+          isFormulaIssue(item.issueType) &&
+          (item.status !== "verified" || !item.temmlCompilePassed)
+      ),
+    [items]
+  );
+
+  const blockingFormulaCount = Math.max(
+    pendingEquationsFromDeck,
+    unverifiedFormulaItems.length
+  );
+  const isPublishLocked = blockingFormulaCount > 0;
+
+  const pendingImages = Math.max(0, doc.imagesTotal - doc.imagesWithAltVerified);
+  const pendingHeadings = Math.max(0, doc.headingsTotal - doc.headingsVerified);
+
+  const counts = useMemo(() => {
+    let action = 0;
+    let equations = 0;
+    let visuals = 0;
+    let verified = 0;
+
+    for (const item of items) {
+      if (item.status !== "verified") action += 1;
+      else verified += 1;
+
+      if (isFormulaIssue(item.issueType)) equations += 1;
+      else visuals += 1;
+    }
+
+    return {
+      all: items.length,
+      action,
+      equations,
+      visuals,
+      verified,
+    };
+  }, [items]);
+
+  const firstPendingItem = useMemo(
+    () => items.find((item) => item.status !== "verified") ?? items[0],
+    [items]
+  );
+
+  const compiledMathMap = useMemo(() => {
+    const map = new Map<string, string | null>();
+    for (const item of items) {
+      if (isFormulaIssue(item.issueType)) {
+        const res = compileLatexToMathML(item.latexOrText, {
+          displayMode: false,
+          annotate: true,
+        });
+        map.set(item.id, res.valid ? res.mathml : null);
+      }
+    }
+    return map;
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return items.filter((item) => {
+      if (activeFilter === "action" && item.status === "verified") return false;
+      if (activeFilter === "equations" && !isFormulaIssue(item.issueType))
+        return false;
+      if (activeFilter === "visuals" && isFormulaIssue(item.issueType))
+        return false;
+      if (activeFilter === "verified" && item.status !== "verified")
+        return false;
+
+      if (!q) return true;
+      return (
+        `slide ${item.slideNumber}`.includes(q) ||
+        item.slideTitle.toLowerCase().includes(q) ||
+        item.latexOrText.toLowerCase().includes(q) ||
+        item.contextCaption.toLowerCase().includes(q) ||
+        getIssueTypeLabel(item.issueType).toLowerCase().includes(q)
+      );
+    });
+  }, [items, activeFilter, searchQuery]);
+
+  const handleRoleSwitch = (account: DemoAccount) => {
+    setPublishFeedback(null);
+    saveDemoSession(buildSessionFromAccount(account));
+  };
+
+  const handlePublishAttempt = async () => {
+    setIsPublishing(true);
+    setPublishFeedback(null);
+
+    try {
+      const payloadIssues = items.map((item) => ({
+        id: item.id,
+        issue_type: item.issueType,
+        status: item.status,
+        temml_compile_passed: item.temmlCompilePassed,
+      }));
+
+      // Include synthetic blocking formula entry if deck metadata still has unverified formulas
+      if (
+        pendingEquationsFromDeck > 0 &&
+        unverifiedFormulaItems.length === 0
+      ) {
+        payloadIssues.push({
+          id: `${doc.id}-pending-formula-gate`,
+          issue_type: "formula_omml",
+          status: "pending_review",
+          temml_compile_passed: true,
+        });
+      }
+
+      const response = await fetch("/api/documents/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          documentId: doc.id,
+          issues: payloadIssues,
+        }),
+      });
+
+      const data = (await response.json()) as {
+        published?: boolean;
+        error?: string;
+        blockingIssueIds?: string[];
+      };
+
+      if (!response.ok || !data.published) {
+        const slidesList = unverifiedFormulaItems
+          .map((item) => `Slide ${item.slideNumber}`)
+          .join(", ");
+        setPublishFeedback({
+          tone: "locked",
+          message: slidesList
+            ? `Publish locked (ADR-004): Verify ${blockingFormulaCount} pending equation${blockingFormulaCount === 1 ? "" : "s"} (${slidesList}) side-by-side before publishing.`
+            : data.error ??
+              "Publish locked (ADR-004): All mathematical equations must be verified side-by-side first.",
+        });
+        return;
+      }
+
+      publishDocumentInStore(course.id, doc.id, initialDoc);
+      setPublishFeedback({
+        tone: "success",
+        message:
+          "Published to Accessible HTML5 + MathML Reader. Students in this course can now navigate every slide with NVDA + MathCAT.",
+      });
+    } catch {
+      setPublishFeedback({
+        tone: "error",
+        message: "Network error while checking publish gate. Please try again.",
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  const reviewHref = firstPendingItem
+    ? `${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(firstPendingItem.id)}`
+    : ROUTES.documentReview(course.id, doc.id);
+
+  const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), []);
+  const { openMobileMenu } = useWorkspaceShell({
+    activeNav: "courses",
+    currentCourseId: course.id,
+    currentDocId: doc.id,
+    openFlagCount: courseOpenFlagCount,
+    onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
+  });
+
+  return (
+    <>
+      {/* Sticky Top Header with 3-Level Semantic Breadcrumbs */}
+      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            onClick={openMobileMenu}
+            aria-label="Open navigation menu"
+            className="flex min-h-[2.5rem] min-w-[2.5rem] shrink-0 cursor-pointer items-center justify-center rounded-[9px] border border-[#E4E2DC] text-[#16181A] hover:bg-[#F7F5F0] lg:hidden"
+          >
+              <Menu aria-hidden="true" className="h-5 w-5" />
+            </button>
+
+            <nav aria-label="Breadcrumbs" className="equadoc-breadcrumb min-w-0">
+              <ol className="flex flex-wrap items-center gap-2 text-[0.875rem]">
+                <li>
+                  <Link
+                    href={ROUTES.courses}
+                    className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
+                  >
+                    Courses
+                  </Link>
+                </li>
+                <li className="flex items-center">
+                  <Link
+                    href={ROUTES.courseDetail(course.id)}
+                    className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
+                  >
+                    {course.courseCode}
+                  </Link>
+                </li>
+                <li className="flex min-w-0 items-center">
+                  <Link
+                    href={ROUTES.documentOverview(course.id, doc.id)}
+                    aria-current="page"
+                    className="font-bold text-[#16181A] underline-offset-4 hover:underline"
+                  >
+                    {doc.weekLabel}
+                  </Link>
+                </li>
+              </ol>
+            </nav>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Compact Demo Role Switcher */}
+            <div
+              role="group"
+              aria-label="Switch active demo role"
+              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
+            >
+              {DEMO_ACCOUNTS.map((account) => {
+                const isCurrent = session.role === (account.role as CourseRole);
+                return (
+                  <button
+                    key={account.role}
+                    type="button"
+                    aria-pressed={isCurrent}
+                    onClick={() => handleRoleSwitch(account)}
+                    className={cn(
+                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
+                      isCurrent
+                        ? "bg-[#0B5D6B] text-white"
+                        : "text-[#5C646D] hover:text-[#16181A]"
+                    )}
+                  >
+                    {account.roleBadge}
+                  </button>
+                );
+              })}
+            </div>
+
+            <Link
+              href={ROUTES.documentRead(course.id, doc.id)}
+              className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+            >
+              <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>HTML5 Reader</span>
+            </Link>
+
+            <WorkspaceGuideButton pageId="document-overview" />
+          </div>
+        </header>
+
+        {/* Main Document Overview Content */}
+        <main
+          ref={mainRef}
+          data-eq-stage
+          className="mx-auto w-full max-w-[74rem] flex-1 px-4 py-6 lg:px-7"
+        >
+          {/* 1. Document Header & ADR-004 Pre-Publish Gate Card */}
+          <section
+            data-eq-enter
+            className="rounded-[18px] border border-[#E4E2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)] lg:p-6"
+          >
+            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
+              {/* Left: Deck Metadata */}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={cn(
+                      "inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 font-mono text-[0.6875rem] font-bold uppercase",
+                      doc.fileType === "pptx"
+                        ? "border-[#0B5D6B]/20 bg-[#E6F2F4] text-[#0B5D6B]"
+                        : "border-[#D97706]/30 bg-[#FEF3C7] text-[#92400E]"
+                    )}
+                  >
+                    {doc.fileType === "pptx" ? (
+                      <FileSpreadsheet aria-hidden="true" className="h-3 w-3" />
+                    ) : (
+                      <FileText aria-hidden="true" className="h-3 w-3" />
+                    )}
+                    <span>.{doc.fileType}</span>
+                  </span>
+
+                  <span className="rounded-[7px] bg-[#FAF9F5] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
+                    {doc.rightsLabel}
+                  </span>
+
+                  {doc.status === "published" ? (
+                    <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                      <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>Published</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
+                      <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span>In Review</span>
+                    </span>
+                  )}
+                </div>
+
+                <h1
+                  id="main-content"
+                  tabIndex={-1}
+                  className="mt-2.5 text-balance text-[clamp(1.375rem,1.1rem+0.9vw,1.75rem)] font-bold leading-[1.2] tracking-[-0.025em] text-[#16181A] focus:outline-none focus-visible:outline-[3px]"
+                >
+                  {doc.title}
+                </h1>
+
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.75rem] text-[#5C646D]">
+                  <span>{doc.fileName}</span>
+                  <span aria-hidden="true">&bull;</span>
+                  <span>{doc.slideCount} Slides</span>
+                  <span aria-hidden="true">&bull;</span>
+                  <span>Uploaded by {doc.uploadedBy}</span>
+                  <span aria-hidden="true">&bull;</span>
+                  <span>Updated {doc.updatedAt}</span>
+                </p>
+              </div>
+
+              {/* Right: Role-Aware Primary Action + ADR-004 Publish Gatekeeper */}
+              <div
+                data-tour="doc-review-cta"
+                className="flex shrink-0 flex-wrap items-center gap-2.5"
+              >
+                {isStudent ? (
+                  <Link
+                    href={ROUTES.documentRead(course.id, doc.id)}
+                    className="inline-flex min-h-[2.625rem] items-center gap-2 rounded-[10px] bg-[#0B5D6B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                  >
+                    <BookOpen aria-hidden="true" className="h-4 w-4" />
+                    <span>Read Accessible HTML5</span>
+                    <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <>
+                    <Link
+                      href={reviewHref}
+                      className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] bg-[#0B5D6B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                    >
+                      <span>
+                        {counts.action > 0
+                          ? `Start Review (${counts.action})`
+                          : "Open Review Workspace"}
+                      </span>
+                      <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    </Link>
+
+                    {doc.status === "published" ? (
+                      <Link
+                        href={ROUTES.documentRead(course.id, doc.id)}
+                        className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] bg-[#0A7A5B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#08634A]"
+                      >
+                        <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                        <span>View Published Reader</span>
+                      </Link>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handlePublishAttempt}
+                        disabled={isPublishing}
+                        aria-describedby="publish-gate-summary"
+                        className={cn(
+                          "inline-flex min-h-[2.625rem] cursor-pointer items-center gap-1.5 rounded-[10px] border px-4 py-2 text-[0.875rem] font-semibold transition-colors",
+                          isPublishLocked
+                            ? "border-[#D4D1C9] bg-[#FAF9F5] text-[#5C646D] hover:border-[#991B1B]/40 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                            : "border-[#0A7A5B] bg-[#0A7A5B] text-white hover:bg-[#08634A]"
+                        )}
+                      >
+                        {isPublishLocked ? (
+                          <>
+                            <Lock aria-hidden="true" className="h-4 w-4" />
+                            <span>
+                              {isPublishing
+                                ? "Checking..."
+                                : `Publish Locked (${blockingFormulaCount} Eq.)`}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <Send aria-hidden="true" className="h-4 w-4" />
+                            <span>
+                              {isPublishing
+                                ? "Publishing..."
+                                : "Publish HTML5 Reader"}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* 2. GitHub PR Checks Style Preflight Strip */}
+            <div
+              id="publish-gate-summary"
+              data-tour="doc-publish-gates"
+              className="mt-5 grid grid-cols-1 gap-2.5 border-t border-[#ECEAE4] pt-4 md:grid-cols-3"
+            >
+              {/* Gate 1: MathML Integrity (Hard Blocking Gate) */}
+              <div
+                className={cn(
+                  "flex items-start gap-2.5 rounded-[12px] border px-3.5 py-2.5",
+                  blockingFormulaCount === 0
+                    ? "border-[#0A7A5B]/25 bg-[#ECFDF5]/60"
+                    : "border-[#D97706]/30 bg-[#FEF3C7]/45"
+                )}
+              >
+                {blockingFormulaCount === 0 ? (
+                  <ShieldCheck
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0A5C44]"
+                  />
+                ) : (
+                  <Lock
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#92400E]"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[0.75rem] font-bold text-[#16181A]">
+                    MathML Equation Gate (ADR-004)
+                  </div>
+                  <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
+                    {doc.equationsTotal === 0
+                      ? "No mathematical formulas detected — gate passed."
+                      : blockingFormulaCount === 0
+                        ? `All ${doc.equationsTotal} equations compiled & verified.`
+                        : `${blockingFormulaCount} of ${doc.equationsTotal} equations require side-by-side verification.`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Gate 2: Visual Alternative Text */}
+              <div
+                className={cn(
+                  "flex items-start gap-2.5 rounded-[12px] border px-3.5 py-2.5",
+                  pendingImages === 0
+                    ? "border-[#0A7A5B]/25 bg-[#ECFDF5]/60"
+                    : "border-[#E4E2DC] bg-[#FAF9F5]"
+                )}
+              >
+                {pendingImages === 0 ? (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0A5C44]"
+                  />
+                ) : (
+                  <ImageIcon
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D6B]"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[0.75rem] font-bold text-[#16181A]">
+                    Figure Alt-Text (WCAG 1.1.1)
+                  </div>
+                  <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
+                    {pendingImages === 0
+                      ? `${doc.imagesWithAltVerified}/${doc.imagesTotal} technical figures described.`
+                      : `${pendingImages} of ${doc.imagesTotal} diagrams awaiting alt-text review.`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Gate 3: Headings & Student Flags */}
+              <div
+                className={cn(
+                  "flex items-start gap-2.5 rounded-[12px] border px-3.5 py-2.5",
+                  doc.openFlags > 0
+                    ? "border-[#DC2626]/25 bg-[#FEF2F2]/70"
+                    : pendingHeadings === 0
+                      ? "border-[#0A7A5B]/25 bg-[#ECFDF5]/60"
+                      : "border-[#E4E2DC] bg-[#FAF9F5]"
+                )}
+              >
+                {doc.openFlags > 0 ? (
+                  <Flag
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#991B1B]"
+                  />
+                ) : (
+                  <CheckCircle2
+                    aria-hidden="true"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-[#0A5C44]"
+                  />
+                )}
+                <div className="min-w-0">
+                  <div className="text-[0.75rem] font-bold text-[#16181A]">
+                    Headings &amp; Student Flags (2.4.2)
+                  </div>
+                  <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
+                    {doc.openFlags > 0
+                      ? `${doc.openFlags} open student flag • ${doc.headingsVerified}/${doc.headingsTotal} titles.`
+                      : `${doc.headingsVerified}/${doc.headingsTotal} slide titles • 0 open flags.`}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Live Publish Gatekeeper Feedback Banner */}
+            {!isStudent && publishFeedback && (
+              <div
+                role="status"
+                aria-live="polite"
+                className={cn(
+                  "mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-[0.8125rem]",
+                  publishFeedback.tone === "success"
+                    ? "border-[#0A7A5B]/30 bg-[#ECFDF5] text-[#0A5C44]"
+                    : "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B]"
+                )}
+              >
+                <span className="inline-flex items-center gap-2 font-semibold">
+                  {publishFeedback.tone === "success" ? (
+                    <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  ) : (
+                    <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  )}
+                  <span>{publishFeedback.message}</span>
+                </span>
+
+                {publishFeedback.tone === "success" ? (
+                  <Link
+                    href={ROUTES.documentRead(course.id, doc.id)}
+                    className="inline-flex items-center gap-1 font-bold text-[#0B5D6B] underline underline-offset-4 hover:text-[#084853]"
+                  >
+                    <span>Open Accessible HTML5 Reader</span>
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <Link
+                    href={reviewHref}
+                    className="inline-flex items-center gap-1 font-bold text-[#991B1B] underline underline-offset-4 hover:text-[#7F1D1D]"
+                  >
+                    <span>Verify Equations Now</span>
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* 3. 4-Card Deterministic Audit Breakdown Strip */}
+          <section
+            aria-label="Accessibility audit summary"
+            data-tour="doc-audit-cards"
+            className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {/* Card 1: WCAG Readiness */}
+            <div
+              data-eq-enter
+              className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
+            >
+              <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
+                <span>WCAG 2.2 AA Readiness</span>
+                <span className="font-mono text-[0.6875rem] text-[#0B5D6B]">
+                  {doc.status === "published" ? "READY" : "AUDIT"}
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-[#16181A]">
+                  <AnimatedCounter value={doc.readinessScore} suffix="%" />
+                </span>
+                <span className="text-[0.75rem] font-medium text-[#5C646D]">
+                  {doc.slideCount} slides
+                </span>
+              </div>
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[#ECEAE4]">
+                <div
+                  data-eq-fill
+                  className={cn(
+                    "h-full rounded-full",
+                    doc.readinessScore === 100 ? "bg-[#0A7A5B]" : "bg-[#0B5D6B]"
+                  )}
+                  style={{ width: `${doc.readinessScore}%` }}
+                />
+              </div>
+            </div>
+
+            {/* Card 2: MathML Equations */}
+            <div
+              data-eq-enter
+              className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
+            >
+              <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
+                <span>Equations (MathML)</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                  <Sigma aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>1.3.1</span>
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-[#16181A]">
+                  <AnimatedCounter value={doc.equationsVerified} />/{doc.equationsTotal}
+                </span>
+                <span className="text-[0.75rem] font-medium text-[#5C646D]">
+                  verified
+                </span>
+              </div>
+              <p className="mt-2 text-[0.75rem] font-medium text-[#5C646D]">
+                {doc.equationsTotal === 0
+                  ? "No formulas in this deck"
+                  : blockingFormulaCount === 0
+                    ? "All expressions passed Temml"
+                    : `${blockingFormulaCount} blocking equation${blockingFormulaCount === 1 ? "" : "s"}`}
+              </p>
+            </div>
+
+            {/* Card 3: Visual Alt-Text */}
+            <div
+              data-eq-enter
+              className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
+            >
+              <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
+                <span>Visual Alt-Text</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                  <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>1.1.1</span>
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-[#16181A]">
+                  <AnimatedCounter value={doc.imagesWithAltVerified} />/{doc.imagesTotal}
+                </span>
+                <span className="text-[0.75rem] font-medium text-[#5C646D]">
+                  described
+                </span>
+              </div>
+              <p className="mt-2 text-[0.75rem] font-medium text-[#5C646D]">
+                {pendingImages === 0
+                  ? "All diagrams accessible"
+                  : `${pendingImages} figure${pendingImages === 1 ? "" : "s"} missing alt-text`}
+              </p>
+            </div>
+
+            {/* Card 4: Slide Structure & Flags */}
+            <div
+              data-eq-enter
+              className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
+            >
+              <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
+                <span>Headings &amp; Flags</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                  <Heading2 aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>2.4.2</span>
+                </span>
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-[1.5rem] font-bold tracking-[-0.03em] text-[#16181A]">
+                  <AnimatedCounter value={doc.headingsVerified} />/{doc.headingsTotal}
+                </span>
+                <span className="text-[0.75rem] font-medium text-[#5C646D]">
+                  titles
+                </span>
+              </div>
+              <p className="mt-2 text-[0.75rem] font-medium text-[#5C646D]">
+                {doc.imageOnlySlides > 0
+                  ? `${doc.imageOnlySlides} image-only • ${doc.openFlags} flags`
+                  : `${doc.openFlags} open student flag${doc.openFlags === 1 ? "" : "s"}`}
+              </p>
+            </div>
+          </section>
+
+          {/* 4. Filter Pills & Search Bar for Audited Elements */}
+          <div
+            data-eq-enter
+            className="mt-6 flex flex-col justify-between gap-3 sm:flex-row sm:items-center"
+          >
+            <div
+              role="group"
+              aria-label="Filter inspected document elements"
+              className="inline-flex flex-wrap items-center gap-1 self-start rounded-[10px] border border-[#E4E2DC] bg-white p-1"
+            >
+              {(
+                [
+                  { id: "all" as const, label: `All (${counts.all})` },
+                  {
+                    id: "action" as const,
+                    label: `Action Required (${counts.action})`,
+                  },
+                  {
+                    id: "equations" as const,
+                    label: `Equations (${counts.equations})`,
+                  },
+                  {
+                    id: "visuals" as const,
+                    label: `Visuals & Titles (${counts.visuals})`,
+                  },
+                  {
+                    id: "verified" as const,
+                    label: `Verified (${counts.verified})`,
+                  },
+                ] as const
+              ).map((pill) => {
+                const isActive = activeFilter === pill.id;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setActiveFilter(pill.id)}
+                    className={cn(
+                      "relative min-h-[2.125rem] cursor-pointer rounded-[7px] px-3 py-1 text-[0.75rem] font-semibold transition-colors",
+                      isActive
+                        ? "text-white"
+                        : "text-[#5C646D] hover:bg-[#F7F5F0] hover:text-[#16181A]"
+                    )}
+                  >
+                    {isActive && (
+                      <motion.span
+                        layoutId="doc-overview-filter-pill"
+                        aria-hidden="true"
+                        transition={
+                          shouldReduceMotion
+                            ? { duration: 0.01 }
+                            : { type: "spring", stiffness: 420, damping: 34 }
+                        }
+                        className="pointer-events-none absolute inset-0 rounded-[7px] bg-[#0B5D6B]"
+                      />
+                    )}
+                    <span className="relative z-10">{pill.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <search className="relative w-full sm:w-[17rem]">
+              <label htmlFor="element-search" className="sr-only">
+                Filter slide elements by slide number, topic, or LaTeX
+              </label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#5C646D]"
+              />
+              <input
+                id="element-search"
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Filter slides or LaTeX..."
+                className="min-h-[2.5rem] w-full rounded-[10px] border border-[#D4D1C9] bg-white py-1.5 pr-3 pl-9 text-[1rem] text-[#16181A] placeholder:text-[#5C646D] transition-colors focus:border-[#0B5D6B] sm:text-[0.875rem]"
+              />
+            </search>
+          </div>
+
+          {/* 5. Semantic Container-Query Responsive Audited Elements Table */}
+          <div
+            data-eq-enter
+            className="mt-4 overflow-hidden rounded-[16px] border border-[#E4E2DC] bg-white shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)]"
+          >
+            {filteredItems.length === 0 ? (
+              <div className="px-6 py-12 text-center">
+                <p className="text-[0.9375rem] font-semibold text-[#16181A]">
+                  No inspected elements match this filter
+                </p>
+                <p className="mt-1 text-[0.8125rem] text-[#5C646D]">
+                  Switch back to &ldquo;All&rdquo; or clear the search query to inspect every slide element.
+                </p>
+              </div>
+            ) : (
+              <div
+                tabIndex={0}
+                role="region"
+                aria-labelledby="doc-elements-caption"
+                className="equadoc-table-wrapper"
+              >
+                <table className="equadoc-responsive-table w-full border-collapse text-left">
+                  <caption id="doc-elements-caption" className="sr-only">
+                    {`Extracted accessibility elements and MathML verification queue for ${doc.title}`}
+                  </caption>
+                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.6875rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
+                    <tr>
+                      <th scope="col" className="px-5 py-3.5">
+                        Slide
+                      </th>
+                      <th scope="col" className="px-4 py-3.5">
+                        Element &amp; WCAG
+                      </th>
+                      <th scope="col" className="px-4 py-3.5">
+                        Remediated Output Preview
+                      </th>
+                      <th scope="col" className="px-4 py-3.5">
+                        Status
+                      </th>
+                      <th scope="col" className="px-5 py-3.5 text-right">
+                        Action
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEAE4]">
+                    {filteredItems.map((item) => {
+                      const isFormula = isFormulaIssue(item.issueType);
+                      const renderedMathMl = isFormula
+                        ? compiledMathMap.get(item.id)
+                        : null;
+                      const itemReviewHref = `${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`;
+                      const itemReadHref = `${ROUTES.documentRead(course.id, doc.id)}#slide-${item.slideNumber}`;
+
+                      return (
+                        <tr
+                          key={item.id}
+                          className="transition-colors hover:bg-[#FAF9F5]/80"
+                        >
+                          {/* Col 1: Slide Number & Heading */}
+                          <th
+                            scope="row"
+                            className="px-5 py-4 align-top font-normal"
+                          >
+                            <div className="flex items-start gap-2.5">
+                              <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-1 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                                Slide {item.slideNumber}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="text-[0.875rem] font-bold leading-[1.35] text-[#16181A]">
+                                  {item.slideTitle}
+                                </div>
+                                <div className="mt-0.5 text-[0.75rem] text-[#5C646D]">
+                                  {item.contextCaption}
+                                </div>
+                              </div>
+                            </div>
+                          </th>
+
+                          {/* Col 2: Issue Type & WCAG */}
+                          <td
+                            data-label="Element & WCAG"
+                            className="px-4 py-4 align-top whitespace-nowrap"
+                          >
+                            <div className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#E4E2DC] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A]">
+                              {isFormula ? (
+                                <Sigma
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              ) : item.issueType === "missing_title" ? (
+                                <Heading2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              ) : (
+                                <ImageIcon
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              )}
+                              <span>{getIssueTypeLabel(item.issueType)}</span>
+                            </div>
+                            <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[#5C646D]">
+                              <span>WCAG {item.wcagRef}</span>
+                              <span aria-hidden="true">&bull;</span>
+                              <span>{getOriginLabel(item.extractionOrigin)}</span>
+                            </div>
+                          </td>
+
+                          {/* Col 3: Live Temml MathML or Alt-Text Preview */}
+                          <td
+                            data-label="Remediated Output"
+                            className="max-w-[24rem] px-4 py-4 align-top"
+                          >
+                            {isFormula ? (
+                              <div className="space-y-1.5">
+                                {renderedMathMl ? (
+                                  <div
+                                    className="overflow-x-auto rounded-[9px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.9375rem] text-[#16181A]"
+                                    dangerouslySetInnerHTML={{
+                                      __html: renderedMathMl,
+                                    }}
+                                  />
+                                ) : (
+                                  <div className="rounded-[9px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3 py-2 text-[0.75rem] font-semibold text-[#991B1B]">
+                                    Temml syntax error — requires manual edit
+                                  </div>
+                                )}
+                                <code className="block truncate font-mono text-[0.6875rem] text-[#5C646D]">
+                                  {item.latexOrText}
+                                </code>
+                              </div>
+                            ) : (
+                              <div className="space-y-1.5">
+                                <p className="text-[0.8125rem] leading-[1.45] text-[#16181A]">
+                                  {item.latexOrText}
+                                </p>
+                              </div>
+                            )}
+
+                            {item.flagNote && (
+                              <p className="mt-2 rounded-[8px] border border-[#DC2626]/25 bg-[#FEF2F2] px-2.5 py-1.5 text-[0.75rem] font-medium text-[#991B1B]">
+                                {item.flagNote}
+                              </p>
+                            )}
+                          </td>
+
+                          {/* Col 4: Semantic Status Badge */}
+                          <td
+                            data-label="Status"
+                            className="px-4 py-4 align-top whitespace-nowrap"
+                          >
+                            {item.status === "verified" ? (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-1 text-[0.75rem] font-semibold text-[#0A5C44]">
+                                <CheckCircle2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5"
+                                />
+                                <span>Verified</span>
+                              </span>
+                            ) : item.status === "flagged_by_student" ? (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2.5 py-1 text-[0.75rem] font-semibold text-[#991B1B]">
+                                <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>Student Flag</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2.5 py-1 text-[0.75rem] font-semibold text-[#92400E]">
+                                <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>Pending Review</span>
+                              </span>
+                            )}
+
+                            {item.verifiedBy && item.status === "verified" && (
+                              <div className="mt-1 text-[0.6875rem] font-medium text-[#5C646D]">
+                                by {item.verifiedBy}
+                              </div>
+                            )}
+                          </td>
+
+                          {/* Col 5: Action Link */}
+                          <td
+                            data-label="Action"
+                            className="px-5 py-4 align-top whitespace-nowrap md:text-right"
+                          >
+                            {isStudent ? (
+                              <Link
+                                href={itemReadHref}
+                                className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[8px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                              >
+                                <span>Read Slide {item.slideNumber}</span>
+                                <ArrowRight
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5"
+                                />
+                              </Link>
+                            ) : item.status === "verified" ? (
+                              <Link
+                                href={itemReviewHref}
+                                className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[8px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                              >
+                                <span>Inspect</span>
+                              </Link>
+                            ) : (
+                              <Link
+                                href={itemReviewHref}
+                                className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[8px] bg-[#0B5D6B] px-3 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                              >
+                                <span>Verify</span>
+                                <ArrowRight
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5"
+                                />
+                              </Link>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </main>
+
+      {/* Native <dialog> Upload Lecture Deck Modal (Accessible from Sidebar CTA) */}
+      <UploadDeckModal
+        open={isUploadOpen}
+        courseId={course.id}
+        courseCode={course.courseCode}
+        uploaderName={session.user.full_name}
+        workspaceMode={course.workspaceMode}
+        onClose={() => setIsUploadOpen(false)}
+        onUploaded={(newDoc, slides, items) => {
+          recordUploadedDocumentInStore(course.id, newDoc, slides, items);
+          setIsUploadOpen(false);
+          router.push(ROUTES.documentOverview(course.id, newDoc.id));
+        }}
+      />
+    </>
+  );
+}
