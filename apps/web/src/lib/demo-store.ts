@@ -1,0 +1,953 @@
+"use client";
+
+import { useMemo, useSyncExternalStore } from "react";
+import {
+  getDocumentInspectionItems,
+  getFlagsByCourseId,
+  getMembersByCourseId,
+  getRolePermissionSummary,
+  type ActiveRemediationItem,
+  type CourseCardItem,
+  type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
+  type DocumentInspectionItem,
+} from "@/lib/mock-data";
+import type { SlideDocument } from "@/types/worker";
+import {
+  isFormulaIssue,
+  type CourseRole,
+  type ReaderReportCategory,
+  type WorkspaceMode,
+} from "@/types/database";
+
+export const DEMO_WORKSPACE_STORAGE_KEY = "equadoc_demo_workspace_v2";
+const WORKSPACE_STORE_EVENT = "equadoc-workspace-store-change";
+
+export interface DemoWorkspaceState {
+  customCourses: CourseCardItem[];
+  courseOverrides: Record<string, Partial<CourseCardItem>>;
+  customDocuments: CourseDocumentItem[];
+  documentOverrides: Record<string, Partial<CourseDocumentItem>>;
+  slidesByDocId: Record<string, SlideDocument[]>;
+  itemsByDocId: Record<string, DocumentInspectionItem[]>;
+  flagsByCourseId: Record<string, CourseFlagItem[]>;
+  membersByCourseId: Record<string, CourseMemberItem[]>;
+}
+
+const EMPTY_STATE: DemoWorkspaceState = {
+  customCourses: [],
+  courseOverrides: {},
+  customDocuments: [],
+  documentOverrides: {},
+  slidesByDocId: {},
+  itemsByDocId: {},
+  flagsByCourseId: {},
+  membersByCourseId: {},
+};
+
+/**
+ * In-memory module store ensures zero-latency cross-route sync even when
+ * FastAPI returns large base64 PNG crops that exceed localStorage 5MB quota.
+ * All mutations are also persisted permanently on the Next.js server via POST /api/workspace.
+ */
+let memoryState: DemoWorkspaceState = EMPTY_STATE;
+let memoryInitialized = false;
+let stateVersion = 0;
+
+function normalizeState(
+  parsed: Partial<DemoWorkspaceState> | null | undefined
+): DemoWorkspaceState {
+  if (!parsed) return EMPTY_STATE;
+  return {
+    customCourses: Array.isArray(parsed.customCourses)
+      ? parsed.customCourses
+      : [],
+    courseOverrides: parsed.courseOverrides ?? {},
+    customDocuments: Array.isArray(parsed.customDocuments)
+      ? parsed.customDocuments
+      : [],
+    documentOverrides: parsed.documentOverrides ?? {},
+    slidesByDocId: parsed.slidesByDocId ?? {},
+    itemsByDocId: parsed.itemsByDocId ?? {},
+    flagsByCourseId: parsed.flagsByCourseId ?? {},
+    membersByCourseId: parsed.membersByCourseId ?? {},
+  };
+}
+
+function ensureMemoryHydrated(): DemoWorkspaceState {
+  if (typeof window === "undefined") return EMPTY_STATE;
+  if (!memoryInitialized) {
+    memoryInitialized = true;
+    try {
+      const raw = window.localStorage.getItem(DEMO_WORKSPACE_STORAGE_KEY);
+      if (raw) {
+        memoryState = normalizeState(
+          JSON.parse(raw) as Partial<DemoWorkspaceState>
+        );
+      }
+    } catch {
+      memoryState = EMPTY_STATE;
+    }
+  }
+  return memoryState;
+}
+
+function subscribeWorkspaceStore(callback: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => callback();
+  window.addEventListener("storage", handler);
+  window.addEventListener(WORKSPACE_STORE_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(WORKSPACE_STORE_EVENT, handler);
+  };
+}
+
+function getWorkspaceStoreVersion(): number {
+  if (typeof window === "undefined") return 0;
+  ensureMemoryHydrated();
+  return stateVersion;
+}
+
+function writeState(next: DemoWorkspaceState): void {
+  if (typeof window === "undefined") return;
+  memoryInitialized = true;
+  memoryState = next;
+  stateVersion += 1;
+
+  try {
+    window.localStorage.setItem(
+      DEMO_WORKSPACE_STORAGE_KEY,
+      JSON.stringify(next)
+    );
+  } catch {
+    // If large crop_image_base64 payloads exceed 5MB localStorage quota, store lightweight mirror
+    try {
+      const strippedItems: Record<string, DocumentInspectionItem[]> = {};
+      for (const [docId, items] of Object.entries(next.itemsByDocId)) {
+        strippedItems[docId] = items.map((item) => ({
+          ...item,
+          cropImageBase64: null,
+        }));
+      }
+      window.localStorage.setItem(
+        DEMO_WORKSPACE_STORAGE_KEY,
+        JSON.stringify({ ...next, itemsByDocId: strippedItems })
+      );
+    } catch {
+      // Server database (.data/equadoc-db.json) remains authoritative
+    }
+  }
+
+  window.dispatchEvent(new Event(WORKSPACE_STORE_EVENT));
+}
+
+function updateState(
+  updater: (prev: DemoWorkspaceState) => DemoWorkspaceState
+): void {
+  const prev = ensureMemoryHydrated();
+  const next = updater(prev);
+  writeState(next);
+}
+
+function persistMutationToServer(payload: Record<string, unknown>): void {
+  if (typeof window === "undefined") return;
+  void fetch("/api/workspace", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  }).catch(() => {
+    // Optimistic client state stays intact if network temporarily unavailable
+  });
+}
+
+/**
+ * Fetches authoritative server database state (.data/equadoc-db.json) into the
+ * client store so refreshes and multi-tab sessions stay 100% synced.
+ */
+export async function syncWorkspaceFromServer(): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const res = await fetch("/api/workspace", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = (await res.json()) as {
+      state?: Partial<DemoWorkspaceState>;
+    };
+    if (data.state) {
+      writeState(normalizeState(data.state));
+    }
+  } catch {
+    // Ignore transient errors
+  }
+}
+
+/**
+ * SSR-safe React 19 hook returning the synchronized workspace state.
+ */
+export function useWorkspaceStore(): DemoWorkspaceState {
+  const version = useSyncExternalStore(
+    subscribeWorkspaceStore,
+    getWorkspaceStoreVersion,
+    () => -1
+  );
+
+  return useMemo<DemoWorkspaceState>(() => {
+    if (version < 0) return EMPTY_STATE;
+    return ensureMemoryHydrated();
+  }, [version]);
+}
+
+/* ─────────────────────────── Selectors ─────────────────────────── */
+
+export function selectDocumentsByCourseId(
+  state: DemoWorkspaceState,
+  courseId: string,
+  fallbackDocs: readonly CourseDocumentItem[]
+): CourseDocumentItem[] {
+  const custom = state.customDocuments.filter((d) => d.courseId === courseId);
+  const isWorkspaceCourse = state.customCourses.some((c) => c.id === courseId);
+  const combined = isWorkspaceCourse ? custom : [...custom, ...fallbackDocs];
+  const seen = new Set<string>();
+  const result: CourseDocumentItem[] = [];
+
+  for (const doc of combined) {
+    if (seen.has(doc.id)) continue;
+    seen.add(doc.id);
+    const override = state.documentOverrides[doc.id];
+    result.push(override ? { ...doc, ...override } : doc);
+  }
+  return result;
+}
+
+export function selectDocumentById(
+  state: DemoWorkspaceState,
+  courseId: string,
+  docId: string,
+  fallbackDoc: CourseDocumentItem
+): CourseDocumentItem {
+  const custom = state.customDocuments.find((d) => d.id === docId);
+  const base = custom ?? fallbackDoc;
+  const override = state.documentOverrides[docId];
+  const merged = override ? { ...base, ...override } : base;
+  return merged.courseId === courseId ? merged : { ...merged, courseId };
+}
+
+export function selectCourseById(
+  state: DemoWorkspaceState,
+  courseId: string,
+  fallbackCourse: CourseCardItem
+): CourseCardItem {
+  const custom = state.customCourses.find((c) => c.id === courseId);
+  const base = custom ?? fallbackCourse;
+  const override = state.courseOverrides[courseId];
+  return override ? { ...base, ...override } : base;
+}
+
+export function selectAllCourses(state: DemoWorkspaceState): CourseCardItem[] {
+  const seen = new Set<string>();
+  const result: CourseCardItem[] = [];
+
+  for (const base of state.customCourses) {
+    if (seen.has(base.id)) continue;
+    seen.add(base.id);
+    const override = state.courseOverrides[base.id];
+    const merged = override ? { ...base, ...override } : base;
+    const liveDocs = selectDocumentsByCourseId(state, merged.id, []);
+
+    if (liveDocs.length > 0) {
+      const deckCount = liveDocs.length;
+      const slideCount = liveDocs.reduce((sum, d) => sum + d.slideCount, 0);
+      const equationCount = liveDocs.reduce(
+        (sum, d) => sum + d.equationsTotal,
+        0
+      );
+      const avgReadiness = Math.round(
+        liveDocs.reduce((sum, d) => sum + d.readinessScore, 0) / liveDocs.length
+      );
+      const allPublished = liveDocs.every((d) => d.status === "published");
+      result.push({
+        ...merged,
+        deckCount,
+        slideCount,
+        equationCount,
+        readinessScore: avgReadiness,
+        status: allPublished ? "verified" : "reviewing",
+        featuredDocId: liveDocs[0].id,
+      });
+    } else {
+      result.push({
+        ...merged,
+        deckCount: 0,
+        slideCount: 0,
+        equationCount: 0,
+        readinessScore: 0,
+        status: "reviewing",
+      });
+    }
+  }
+
+  return result;
+}
+
+export function selectInspectionItems(
+  state: DemoWorkspaceState,
+  docId: string,
+  fallbackItems: readonly DocumentInspectionItem[]
+): DocumentInspectionItem[] {
+  const stored = state.itemsByDocId[docId];
+  if (stored && stored.length > 0) {
+    // Re-attach cropImageBase64 from server fallback if stripped in localStorage mirror
+    const fallbackById = new Map(fallbackItems.map((i) => [i.id, i]));
+    return stored.map((item) => {
+      if (!item.cropImageBase64) {
+        const fb = fallbackById.get(item.id);
+        if (fb?.cropImageBase64) {
+          return { ...item, cropImageBase64: fb.cropImageBase64 };
+        }
+      }
+      return item;
+    });
+  }
+  return [...fallbackItems];
+}
+
+export function selectSlidesByDocId(
+  state: DemoWorkspaceState,
+  docId: string,
+  fallbackSlides: readonly SlideDocument[]
+): SlideDocument[] {
+  const stored = state.slidesByDocId[docId];
+  if (stored && stored.length > 0) return stored;
+  return [...fallbackSlides];
+}
+
+export function selectFlagsByCourseId(
+  state: DemoWorkspaceState,
+  courseId: string,
+  fallbackFlags: readonly CourseFlagItem[]
+): CourseFlagItem[] {
+  const stored = state.flagsByCourseId[courseId];
+  if (stored) return stored;
+  if (state.customCourses.some((c) => c.id === courseId)) {
+    return [];
+  }
+  return [...fallbackFlags];
+}
+
+export function selectTotalOpenFlags(state: DemoWorkspaceState): number {
+  const allCourses = selectAllCourses(state);
+  let total = 0;
+  for (const course of allCourses) {
+    const flags = selectFlagsByCourseId(state, course.id, []);
+    total += flags.filter((f) => f.status === "open").length;
+  }
+  return total;
+}
+
+export function selectMembersByCourseId(
+  state: DemoWorkspaceState,
+  courseId: string,
+  fallbackMembers: readonly CourseMemberItem[]
+): CourseMemberItem[] {
+  const stored = state.membersByCourseId[courseId];
+  if (stored) return stored;
+  const customCourse = state.customCourses.find((c) => c.id === courseId);
+  if (customCourse) {
+    const initials =
+      customCourse.coordinator
+        .replace(/^(Dr\.|Prof\.|Ir\.)\s*/i, "")
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? "")
+        .join("") || "CR";
+    return [
+      {
+        id: `member-owner-${courseId}`,
+        courseId,
+        fullName: customCourse.coordinator,
+        email: "coordinator@itb.ac.id",
+        initials,
+        role: "lecturer",
+        permissionSummary: getRolePermissionSummary("lecturer"),
+        contributionStat: "Course coordinator",
+        joinedAt: "Just created",
+      },
+    ];
+  }
+  return [...fallbackMembers];
+}
+
+export function selectActiveRemediations(
+  state: DemoWorkspaceState
+): ActiveRemediationItem[] {
+  const courses = selectAllCourses(state);
+  if (courses.length === 0) return [];
+
+  const activeCards: ActiveRemediationItem[] = [];
+  for (const course of courses) {
+    const docs = selectDocumentsByCourseId(state, course.id, []);
+    for (const doc of docs) {
+      if (doc.status === "published") continue;
+      const items = state.itemsByDocId[doc.id] ?? [];
+      const hasItems = items.length > 0;
+      const totalCount = hasItems
+        ? items.length
+        : Math.max(1, doc.equationsTotal + doc.imagesTotal);
+      const verifiedCount = hasItems
+        ? items.filter((item) => item.status === "verified").length
+        : Math.min(
+            totalCount,
+            doc.equationsVerified + doc.imagesWithAltVerified
+          );
+      const pendingCount = Math.max(0, totalCount - verifiedCount);
+      const formulaCount = hasItems
+        ? items.filter((item) => isFormulaIssue(item.issueType)).length
+        : doc.equationsTotal;
+      const itemUnit: "Equations" | "Visuals" =
+        formulaCount >= totalCount / 2 ? "Equations" : "Visuals";
+
+      activeCards.push({
+        id: `rem-${doc.id}`,
+        courseId: course.id,
+        docId: doc.id,
+        courseCode: course.courseCode,
+        categoryLabel: `${course.department} • ${doc.weekLabel}`,
+        title: doc.title,
+        verifiedCount,
+        totalCount,
+        pendingCount,
+        itemUnit,
+        iconKind: itemUnit === "Equations" ? "integral" : "shield",
+      });
+
+      if (activeCards.length >= 2) {
+        return activeCards;
+      }
+    }
+  }
+
+  return activeCards;
+}
+
+/* ─────────────────────────── Mutations ─────────────────────────── */
+
+export function addOrJoinCourseInStore(course: CourseCardItem): void {
+  updateState((prev) => {
+    if (prev.customCourses.some((c) => c.id === course.id)) {
+      return prev;
+    }
+    return {
+      ...prev,
+      customCourses: [course, ...prev.customCourses],
+    };
+  });
+  persistMutationToServer({ type: "add_or_join_course", course });
+}
+
+export function updateCourseMetaInStore(
+  courseId: string,
+  patch: Partial<Pick<CourseCardItem, "inviteCode" | "workspaceMode">>
+): void {
+  updateState((prev) => ({
+    ...prev,
+    courseOverrides: {
+      ...prev.courseOverrides,
+      [courseId]: {
+        ...(prev.courseOverrides[courseId] ?? {}),
+        ...patch,
+      },
+    },
+  }));
+  persistMutationToServer({ type: "update_course_meta", courseId, patch });
+}
+
+/**
+ * Records a real FastAPI-inspected document, its slides[] AST, and its
+ * validated issues[] (already persisted on server by POST /api/documents/inspect).
+ */
+export function recordInspectedDocumentInStore(params: {
+  courseId: string;
+  document: CourseDocumentItem;
+  slides: SlideDocument[];
+  items: DocumentInspectionItem[];
+}): void {
+  updateState((prev) => ({
+    ...prev,
+    customDocuments: [
+      { ...params.document, courseId: params.courseId },
+      ...prev.customDocuments.filter((d) => d.id !== params.document.id),
+    ],
+    slidesByDocId: {
+      ...prev.slidesByDocId,
+      [params.document.id]: params.slides,
+    },
+    itemsByDocId: {
+      ...prev.itemsByDocId,
+      [params.document.id]: params.items,
+    },
+  }));
+}
+
+export function recordUploadedDocumentInStore(
+  courseId: string,
+  newDoc: CourseDocumentItem,
+  slides: SlideDocument[] = [],
+  items?: DocumentInspectionItem[]
+): void {
+  if (items && items.length > 0) {
+    recordInspectedDocumentInStore({
+      courseId,
+      document: newDoc,
+      slides,
+      items,
+    });
+    return;
+  }
+
+  updateState((prev) => ({
+    ...prev,
+    customDocuments: [
+      { ...newDoc, courseId },
+      ...prev.customDocuments.filter((d) => d.id !== newDoc.id),
+    ],
+  }));
+}
+
+export function updateInspectionItemInStore(params: {
+  courseId: string;
+  docId: string;
+  fallbackDoc: CourseDocumentItem;
+  fallbackItems: readonly DocumentInspectionItem[];
+  itemId: string;
+  patch: Partial<DocumentInspectionItem>;
+}): void {
+  const { courseId, docId, fallbackDoc, fallbackItems, itemId, patch } = params;
+
+  updateState((prev) => {
+    const currentItems = selectInspectionItems(prev, docId, fallbackItems);
+    const prevItem = currentItems.find((i) => i.id === itemId);
+    const nextItems = currentItems.map((item) =>
+      item.id === itemId ? { ...item, ...patch } : item
+    );
+
+    const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
+    let equationsVerified = currentDoc.equationsVerified;
+    let imagesWithAltVerified = currentDoc.imagesWithAltVerified;
+    let headingsVerified = currentDoc.headingsVerified;
+
+    if (prevItem && patch.status && patch.status !== prevItem.status) {
+      const becameVerified = patch.status === "verified";
+      const wasVerified = prevItem.status === "verified";
+      const delta = becameVerified ? 1 : wasVerified ? -1 : 0;
+
+      if (isFormulaIssue(prevItem.issueType)) {
+        equationsVerified = Math.max(
+          0,
+          Math.min(currentDoc.equationsTotal, equationsVerified + delta)
+        );
+      } else if (prevItem.issueType === "missing_title") {
+        headingsVerified = Math.max(
+          0,
+          Math.min(currentDoc.headingsTotal, headingsVerified + delta)
+        );
+      } else {
+        imagesWithAltVerified = Math.max(
+          0,
+          Math.min(currentDoc.imagesTotal, imagesWithAltVerified + delta)
+        );
+      }
+    }
+
+    const totalChecks =
+      currentDoc.equationsTotal +
+      currentDoc.imagesTotal +
+      currentDoc.headingsTotal;
+    const passedChecks =
+      equationsVerified + imagesWithAltVerified + headingsVerified;
+    const readinessScore =
+      totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 100;
+
+    let nextFlagsByCourse = prev.flagsByCourseId;
+    let openFlags = currentDoc.openFlags;
+
+    if (patch.status === "verified") {
+      const existingFlags = selectFlagsByCourseId(
+        prev,
+        courseId,
+        getFlagsByCourseId(courseId)
+      );
+      const hasMatchingOpen = existingFlags.some(
+        (f) => f.issueId === itemId && f.status === "open"
+      );
+      if (hasMatchingOpen) {
+        const updatedFlags = existingFlags.map((f) =>
+          f.issueId === itemId && f.status === "open"
+            ? {
+                ...f,
+                status: "resolved" as const,
+                resolvedBy: patch.verifiedBy ?? "Teaching Assistant",
+                resolutionNote:
+                  "Verified in Side-by-Side Review and synced to Accessible HTML5 Reader.",
+              }
+            : f
+        );
+        nextFlagsByCourse = {
+          ...prev.flagsByCourseId,
+          [courseId]: updatedFlags,
+        };
+        openFlags = updatedFlags.filter(
+          (f) => f.documentId === docId && f.status === "open"
+        ).length;
+      }
+    }
+
+    return {
+      ...prev,
+      itemsByDocId: {
+        ...prev.itemsByDocId,
+        [docId]: nextItems,
+      },
+      documentOverrides: {
+        ...prev.documentOverrides,
+        [docId]: {
+          ...(prev.documentOverrides[docId] ?? {}),
+          equationsVerified,
+          imagesWithAltVerified,
+          headingsVerified,
+          readinessScore,
+          openFlags,
+          updatedAt: "Just now",
+        },
+      },
+      flagsByCourseId: nextFlagsByCourse,
+    };
+  });
+
+  persistMutationToServer({
+    type: "update_inspection_item",
+    courseId,
+    docId,
+    itemId,
+    patch,
+  });
+}
+
+export function publishDocumentInStore(
+  courseId: string,
+  docId: string,
+  fallbackDoc: CourseDocumentItem
+): void {
+  updateState((prev) => {
+    const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
+    return {
+      ...prev,
+      documentOverrides: {
+        ...prev.documentOverrides,
+        [docId]: {
+          ...(prev.documentOverrides[docId] ?? {}),
+          status: "published",
+          readinessScore: 100,
+          equationsVerified: currentDoc.equationsTotal,
+          updatedAt: "Just published",
+        },
+      },
+    };
+  });
+
+  persistMutationToServer({ type: "publish_document", courseId, docId });
+}
+
+export function submitStudentFlagInStore(params: {
+  courseId: string;
+  doc: CourseDocumentItem;
+  fallbackItems: readonly DocumentInspectionItem[];
+  item: DocumentInspectionItem;
+  category: ReaderReportCategory;
+  categoryLabel: string;
+  note: string;
+  reportedBy: string;
+}): void {
+  const {
+    courseId,
+    doc,
+    fallbackItems,
+    item,
+    category,
+    categoryLabel,
+    note,
+    reportedBy,
+  } = params;
+
+  updateState((prev) => {
+    const currentItems = selectInspectionItems(prev, doc.id, fallbackItems);
+    const formattedNote = `Student flag (${reportedBy} • ${categoryLabel}): ${note}`;
+
+    const nextItems = currentItems.map((entry) =>
+      entry.id === item.id
+        ? {
+            ...entry,
+            status: "flagged_by_student" as const,
+            flagNote: formattedNote,
+          }
+        : entry
+    );
+
+    const existingFlags = selectFlagsByCourseId(
+      prev,
+      courseId,
+      getFlagsByCourseId(courseId)
+    );
+
+    const wcagRef: "1.1.1" | "1.3.1" | "1.3.2" =
+      category === "math_readout_issue"
+        ? "1.3.1"
+        : category === "unclear_alt"
+          ? "1.1.1"
+          : "1.3.2";
+
+    const newFlag: CourseFlagItem = {
+      id: `flag-${doc.id}-${item.slideNumber}-${Date.now().toString().slice(-4)}`,
+      courseId,
+      documentId: doc.id,
+      docWeekLabel: doc.weekLabel,
+      docTitle: doc.title,
+      issueId: item.id,
+      slideNumber: item.slideNumber,
+      slideTitle: item.slideTitle,
+      category,
+      wcagRef,
+      isFormula: isFormulaIssue(item.issueType),
+      latexOrText: item.latexOrText,
+      studentNote: note,
+      reportedBy,
+      reportedAt: "Just now",
+      status: "open",
+    };
+
+    const nextFlags = [newFlag, ...existingFlags];
+    const docOpenFlags = nextFlags.filter(
+      (f) => f.documentId === doc.id && f.status === "open"
+    ).length;
+
+    return {
+      ...prev,
+      itemsByDocId: {
+        ...prev.itemsByDocId,
+        [doc.id]: nextItems,
+      },
+      flagsByCourseId: {
+        ...prev.flagsByCourseId,
+        [courseId]: nextFlags,
+      },
+      documentOverrides: {
+        ...prev.documentOverrides,
+        [doc.id]: {
+          ...(prev.documentOverrides[doc.id] ?? {}),
+          openFlags: docOpenFlags,
+        },
+      },
+    };
+  });
+
+  persistMutationToServer({
+    type: "submit_student_flag",
+    courseId,
+    docId: doc.id,
+    itemId: item.id,
+    category,
+    categoryLabel,
+    note,
+    reportedBy,
+  });
+}
+
+export function toggleCourseFlagStatusInStore(params: {
+  courseId: string;
+  fallbackFlags: readonly CourseFlagItem[];
+  flagId: string;
+  resolvedBy: string;
+}): CourseFlagItem | null {
+  const { courseId, fallbackFlags, flagId, resolvedBy } = params;
+  let updatedTarget: CourseFlagItem | null = null;
+
+  updateState((prev) => {
+    const existingFlags = selectFlagsByCourseId(prev, courseId, fallbackFlags);
+    const target = existingFlags.find((f) => f.id === flagId);
+    if (!target) return prev;
+
+    const nextStatus: "open" | "resolved" =
+      target.status === "open" ? "resolved" : "open";
+
+    const nextFlags = existingFlags.map((flag) => {
+      if (flag.id !== flagId) return flag;
+      const next: CourseFlagItem = {
+        ...flag,
+        status: nextStatus,
+        resolvedBy: nextStatus === "resolved" ? resolvedBy : undefined,
+        resolutionNote:
+          nextStatus === "resolved"
+            ? "Verified in triage queue and synced to Accessible HTML5 Reader."
+            : undefined,
+      };
+      updatedTarget = next;
+      return next;
+    });
+
+    const docItems = selectInspectionItems(
+      prev,
+      target.documentId,
+      getDocumentInspectionItems(target.documentId)
+    );
+    const nextDocItems = docItems.map((entry) => {
+      if (entry.id !== target.issueId) return entry;
+      if (nextStatus === "resolved") {
+        return {
+          ...entry,
+          status: "verified" as const,
+          verifiedBy: resolvedBy,
+          flagNote: undefined,
+        };
+      }
+      return {
+        ...entry,
+        status: "flagged_by_student" as const,
+        flagNote: `Student flag (${target.reportedBy}): ${target.studentNote}`,
+      };
+    });
+
+    const docOpenFlags = nextFlags.filter(
+      (f) => f.documentId === target.documentId && f.status === "open"
+    ).length;
+
+    return {
+      ...prev,
+      flagsByCourseId: {
+        ...prev.flagsByCourseId,
+        [courseId]: nextFlags,
+      },
+      itemsByDocId: {
+        ...prev.itemsByDocId,
+        [target.documentId]: nextDocItems,
+      },
+      documentOverrides: {
+        ...prev.documentOverrides,
+        [target.documentId]: {
+          ...(prev.documentOverrides[target.documentId] ?? {}),
+          openFlags: docOpenFlags,
+        },
+      },
+    };
+  });
+
+  persistMutationToServer({
+    type: "toggle_course_flag",
+    courseId,
+    flagId,
+    resolvedBy,
+  });
+
+  return updatedTarget;
+}
+
+export function addCourseMemberInStore(
+  courseId: string,
+  member: CourseMemberItem
+): void {
+  updateState((prev) => {
+    const existing = selectMembersByCourseId(
+      prev,
+      courseId,
+      getMembersByCourseId(courseId)
+    );
+    return {
+      ...prev,
+      membersByCourseId: {
+        ...prev.membersByCourseId,
+        [courseId]: [member, ...existing],
+      },
+    };
+  });
+
+  persistMutationToServer({ type: "add_member", courseId, member });
+}
+
+export function updateCourseMemberRoleInStore(
+  courseId: string,
+  memberId: string,
+  role: CourseRole
+): void {
+  updateState((prev) => {
+    const existing = selectMembersByCourseId(
+      prev,
+      courseId,
+      getMembersByCourseId(courseId)
+    );
+    return {
+      ...prev,
+      membersByCourseId: {
+        ...prev.membersByCourseId,
+        [courseId]: existing.map((m) =>
+          m.id === memberId
+            ? { ...m, role, permissionSummary: getRolePermissionSummary(role) }
+            : m
+        ),
+      },
+    };
+  });
+
+  persistMutationToServer({
+    type: "update_member_role",
+    courseId,
+    memberId,
+    role,
+  });
+}
+
+export function removeCourseMemberInStore(
+  courseId: string,
+  memberId: string
+): void {
+  updateState((prev) => {
+    const existing = selectMembersByCourseId(
+      prev,
+      courseId,
+      getMembersByCourseId(courseId)
+    );
+    return {
+      ...prev,
+      membersByCourseId: {
+        ...prev.membersByCourseId,
+        [courseId]: existing.filter((m) => m.id !== memberId),
+      },
+    };
+  });
+
+  persistMutationToServer({ type: "remove_member", courseId, memberId });
+}
+
+export function resetDemoWorkspaceStore(options?: {
+  resetTour?: boolean;
+}): void {
+  if (typeof window === "undefined") return;
+  memoryState = EMPTY_STATE;
+  stateVersion += 1;
+  try {
+    window.localStorage.removeItem(DEMO_WORKSPACE_STORAGE_KEY);
+    if (options?.resetTour) {
+      window.localStorage.removeItem("equadoc_tour_progress_v1");
+    }
+    window.dispatchEvent(new Event(WORKSPACE_STORE_EVENT));
+  } catch {
+    // Ignore
+  }
+  persistMutationToServer({ type: "reset_all" });
+}
+
+export function getCourseModeOverride(
+  state: DemoWorkspaceState,
+  courseId: string,
+  fallbackMode: WorkspaceMode
+): WorkspaceMode {
+  return state.courseOverrides[courseId]?.workspaceMode ?? fallbackMode;
+}
