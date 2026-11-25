@@ -214,7 +214,7 @@ function SidebarInnerContent({
           >
             <span className="flex w-12 shrink-0 items-center justify-center">
               <span className="flex h-9 w-9 items-center justify-center rounded-[10px] border border-[#0B5D6B]/15 bg-[#F7F5F0]">
-                <LogoPlaceholder size={22} />
+                <LogoPlaceholder size={24} />
               </span>
             </span>
             <motion.span

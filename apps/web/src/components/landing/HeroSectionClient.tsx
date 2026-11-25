@@ -87,7 +87,7 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
           animate={heroVisible(0.0, 0.6)}
           className="mb-4 flex h-[3.5rem] w-[3.5rem] items-center justify-center rounded-full border border-[#0B5D6B]/10 bg-white shadow-[0_14px_34px_-4px_rgba(11,93,107,0.16),0_4px_10px_-2px_rgba(22,24,26,0.05)] sm:mb-7 sm:h-[4.25rem] sm:w-[4.25rem]"
         >
-          <LogoPlaceholder size={32} />
+          <LogoPlaceholder size={48} />
         </motion.div>
 
         {/* 2. Main 2-Line Geometric Headline (Staggered Line Reveal: 0.08s -> 0.18s) */}
