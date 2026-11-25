@@ -17,8 +17,10 @@ export async function generateMetadata({
   params,
 }: DocumentReviewPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
 
   return {
     title: `Review: ${document.title} — ${course.courseCode} | Equadoc`,
@@ -32,9 +34,11 @@ export default async function DocumentReviewPage({
 }: DocumentReviewPageProps) {
   const { courseId, docId } = await params;
   const { item } = await searchParams;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
-  const items = getServerInspectionItems(document.id);
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
+  const items = await getServerInspectionItems(document.id);
 
   return (
     <DocumentReviewClient

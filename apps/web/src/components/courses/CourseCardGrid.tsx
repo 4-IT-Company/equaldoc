@@ -14,6 +14,7 @@ import {
   Network,
   Plus,
   Sigma,
+  Sparkles,
 } from "lucide-react";
 import { compileLatexToMathML } from "@/lib/temml";
 import type { CourseCardItem } from "@/lib/mock-data";
@@ -28,9 +29,12 @@ export interface CourseCardGridProps {
   totalCourseCount: number;
   allowCreate: boolean;
   isSeedingSample?: boolean;
+  isLoadingDemo?: boolean;
+  demoProgressLabel?: string | null;
   filterMode: CourseFilterMode;
   onFilterModeChange: (mode: CourseFilterMode) => void;
   searchQuery: string;
+  onLoadFullDemo?: () => void;
   onAddSamplePptx: () => void;
   onCreateCourse: () => void;
   onJoinCourse: () => void;
@@ -120,9 +124,12 @@ export function CourseCardGrid({
   totalCourseCount,
   allowCreate,
   isSeedingSample = false,
+  isLoadingDemo = false,
+  demoProgressLabel = null,
   filterMode,
   onFilterModeChange,
   searchQuery,
+  onLoadFullDemo,
   onAddSamplePptx,
   onCreateCourse,
   onJoinCourse,
@@ -198,7 +205,7 @@ export function CourseCardGrid({
       {isWorkspaceEmpty ? (
         <div
           data-eq-enter
-          className="mt-4 rounded-[20px] border border-[#E4E2DC] bg-white px-6 py-12 text-center shadow-[0_2px_14px_-6px_rgba(22,24,26,0.06)] sm:px-10"
+          className="mt-4 rounded-[20px] border border-[#E4E2DC] bg-white px-6 py-7 text-center shadow-[0_2px_14px_-6px_rgba(22,24,26,0.06)] sm:px-10 sm:py-8"
         >
           <div
             aria-hidden="true"
@@ -215,18 +222,40 @@ export function CourseCardGrid({
           <h3 className="mt-5 text-[1.125rem] font-bold tracking-[-0.02em] text-[#16181A]">
             No courses in your workspace yet
           </h3>
-          <p className="mx-auto mt-2 max-w-[32rem] text-[0.875rem] leading-[1.6] text-[#5C646D]">
+          <p className="mx-auto mt-2 max-w-[34rem] text-[0.875rem] leading-[1.6] text-[#5C646D]">
             {allowCreate
-              ? "Start with a blank STEM course or add 1 sample PowerPoint deck (.pptx) to test live OpenXML MathML extraction, side-by-side review, and WCAG 2.2 AA export."
-              : "Join a sample STEM course with 1 accessible PowerPoint deck (.pptx) ready to read, or enter an invite code from your lecturer."}
+              ? "Load the full multi-user demo to explore every screen right away, or start fresh with 1 sample PowerPoint deck (.pptx) or a blank course."
+              : "Load the full demo workspace to explore accessible lessons and student tools right away, or enter an invite code from your lecturer."}
           </p>
 
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+            {onLoadFullDemo && (
+              <button
+                type="button"
+                disabled={isLoadingDemo || isSeedingSample}
+                onClick={onLoadFullDemo}
+                data-equadoc-load-demo="true"
+                className="inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-[11px] bg-[#0B5D6B] px-5 py-2.5 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#084853] disabled:cursor-wait disabled:opacity-75"
+              >
+                {isLoadingDemo ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
+                    <span>{demoProgressLabel ?? "Loading Full Demo..."}</span>
+                  </>
+                ) : (
+                  <>
+                    <Sparkles aria-hidden="true" className="h-4 w-4" />
+                    <span>Load Full Demo</span>
+                  </>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
-              disabled={isSeedingSample}
+              disabled={isSeedingSample || isLoadingDemo}
               onClick={onAddSamplePptx}
-              className="inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-[11px] bg-[#0B5D6B] px-5 py-2.5 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#084853] disabled:cursor-wait disabled:opacity-75"
+              className="inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-[#0B5D6B]/30 bg-[#F3F8F9] px-4 py-2.5 text-[0.875rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4] disabled:cursor-wait disabled:opacity-75"
             >
               {isSeedingSample ? (
                 <>
@@ -238,8 +267,8 @@ export function CourseCardGrid({
                   <Plus aria-hidden="true" className="h-4 w-4" />
                   <span>
                     {allowCreate
-                      ? "Add Sample Deck (1 .pptx)"
-                      : "Join Sample Course (1 .pptx)"}
+                      ? "Add 1 Sample (.pptx)"
+                      : "Join Sample (1 .pptx)"}
                   </span>
                 </>
               )}
@@ -248,7 +277,7 @@ export function CourseCardGrid({
             {allowCreate ? (
               <button
                 type="button"
-                disabled={isSeedingSample}
+                disabled={isSeedingSample || isLoadingDemo}
                 onClick={onCreateCourse}
                 className="inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-[#D4D1C9] bg-white px-4 py-2.5 text-[0.875rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0] disabled:opacity-60"
               >
@@ -257,7 +286,7 @@ export function CourseCardGrid({
             ) : (
               <button
                 type="button"
-                disabled={isSeedingSample}
+                disabled={isSeedingSample || isLoadingDemo}
                 onClick={onJoinCourse}
                 className="inline-flex min-h-[2.75rem] cursor-pointer items-center justify-center gap-2 rounded-[11px] border border-[#D4D1C9] bg-white px-4 py-2.5 text-[0.875rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0] disabled:opacity-60"
               >
@@ -268,7 +297,7 @@ export function CourseCardGrid({
           </div>
 
           <p className="mt-5 font-mono text-[0.75rem] text-[#5C646D]">
-            Adds strictly 1 course (MA1201) + 1 real .pptx deck (10 slides &bull; 11 formulas)
+            Full Demo loads 2 courses (Official + Private), 3 .pptx decks, 4 user roles, and student flags
           </p>
         </div>
       ) : courses.length === 0 ? (

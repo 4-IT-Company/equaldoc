@@ -29,14 +29,18 @@ import { cn } from "@/lib/utils";
 
 const SIDEBAR_EASE = [0.22, 1, 0.36, 1] as const;
 
+export type LockedSidebarNavId = "review" | "reader" | "flags" | "members";
+
 export interface WorkspaceSidebarProps {
-  activeNav: "courses" | "review" | "reader" | "flags" | "members";
+  activeNav: "courses" | LockedSidebarNavId;
   currentCourseId?: string;
   currentDocId?: string;
   openFlagCount?: number;
+  allowStaffTools?: boolean;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
   onOpenUpload?: () => void;
+  onLockedNav?: (navId: LockedSidebarNavId) => void;
 }
 
 function SidebarInnerContent({
@@ -44,8 +48,10 @@ function SidebarInnerContent({
   currentCourseId,
   currentDocId,
   openFlagCount,
+  allowStaffTools = true,
   onCloseMobile,
   onOpenUpload,
+  onLockedNav,
   isMobileDrawer = false,
 }: Required<
   Pick<
@@ -53,7 +59,10 @@ function SidebarInnerContent({
     "activeNav" | "currentCourseId" | "currentDocId" | "openFlagCount"
   >
 > &
-  Pick<WorkspaceSidebarProps, "onCloseMobile" | "onOpenUpload"> & {
+  Pick<
+    WorkspaceSidebarProps,
+    "allowStaffTools" | "onCloseMobile" | "onOpenUpload" | "onLockedNav"
+  > & {
     isMobileDrawer?: boolean;
   }) {
   const { open, toggleOpen } = useSidebar();
@@ -93,32 +102,44 @@ function SidebarInnerContent({
         />
       ),
     },
-    {
-      id: "review",
-      label: "Review Queue",
-      href: hasActiveDoc
-        ? ROUTES.documentReview(currentCourseId, currentDocId)
-        : hasActiveCourse
-          ? ROUTES.courseDetail(currentCourseId)
-          : ROUTES.courses,
-      icon: (
-        <ClipboardCheck
-          aria-hidden="true"
-          className={cn(
-            "h-4 w-4 shrink-0 transition-colors",
-            activeNav === "review" ? "text-[#0B5D6B]" : "text-[#5C646D]"
-          )}
-        />
-      ),
-    },
+    ...(allowStaffTools
+      ? [
+          {
+            id: "review",
+            label: "Review Queue",
+            href: hasActiveDoc
+              ? ROUTES.documentReview(currentCourseId, currentDocId)
+              : ROUTES.courses,
+            lockedReason: !hasActiveDoc
+              ? "Add or upload a lecture deck first"
+              : undefined,
+            onLockedClick: !hasActiveDoc
+              ? () => onLockedNav?.("review")
+              : undefined,
+            icon: (
+              <ClipboardCheck
+                aria-hidden="true"
+                className={cn(
+                  "h-4 w-4 shrink-0 transition-colors",
+                  activeNav === "review" ? "text-[#0B5D6B]" : "text-[#5C646D]"
+                )}
+              />
+            ),
+          } satisfies SidebarLinkItem,
+        ]
+      : []),
     {
       id: "reader",
       label: "Accessible Reader",
       href: hasActiveDoc
         ? ROUTES.documentRead(currentCourseId, currentDocId)
-        : hasActiveCourse
-          ? ROUTES.courseDetail(currentCourseId)
-          : ROUTES.courses,
+        : ROUTES.courses,
+      lockedReason: !hasActiveDoc
+        ? "Add or upload a lecture deck first"
+        : undefined,
+      onLockedClick: !hasActiveDoc
+        ? () => onLockedNav?.("reader")
+        : undefined,
       icon: (
         <BookOpen
           aria-hidden="true"
@@ -135,6 +156,12 @@ function SidebarInnerContent({
       href: hasActiveCourse
         ? ROUTES.courseFlags(currentCourseId)
         : ROUTES.courses,
+      lockedReason: !hasActiveCourse
+        ? "Create a course or load a demo first"
+        : undefined,
+      onLockedClick: !hasActiveCourse
+        ? () => onLockedNav?.("flags")
+        : undefined,
       icon: (
         <Flag
           aria-hidden="true"
@@ -152,6 +179,12 @@ function SidebarInnerContent({
       href: hasActiveCourse
         ? ROUTES.courseMembers(currentCourseId)
         : ROUTES.courses,
+      lockedReason: !hasActiveCourse
+        ? "Create a course or load a demo first"
+        : undefined,
+      onLockedClick: !hasActiveCourse
+        ? () => onLockedNav?.("members")
+        : undefined,
       icon: (
         <Users
           aria-hidden="true"
@@ -295,12 +328,13 @@ function SidebarInnerContent({
         </nav>
       </div>
 
-      {/* Bottom Quick-Action Card: Zero mount in-animation; morphs cleanly only on explicit collapse/expand */}
-      <div className="group/upload relative mt-6">
+      {/* Bottom Quick-Action Card (Staff only; hidden for Student Readers) */}
+      {allowStaffTools && (
+        <div className="group/upload relative mt-6">
         <motion.div
           initial={false}
           animate={{
-            width: isMobileDrawer ? "100%" : isExpanded ? 208 : 48,
+            width: isMobileDrawer ? "100%" : isExpanded ? 224 : 48,
             height: isMobileDrawer || isExpanded ? "auto" : 48,
             borderRadius: isExpanded ? 16 : 12,
           }}
@@ -333,7 +367,7 @@ function SidebarInnerContent({
             }
             aria-hidden={!isExpanded}
             className={cn(
-              isMobileDrawer ? "w-full p-4" : "w-[208px] p-4",
+              isMobileDrawer ? "w-full p-4" : "w-[224px] p-4",
               !isExpanded && "pointer-events-none"
             )}
           >
@@ -344,7 +378,7 @@ function SidebarInnerContent({
               Remediate New Deck
             </h2>
             <p className="mt-1 text-[0.75rem] leading-[1.45] text-white/85">
-              Upload .pptx or .pdf lecture slides for deterministic inspection.
+              Upload .pptx or .pdf lecture slides for accessibility checks.
             </p>
             {onOpenUpload ? (
               <button
@@ -425,7 +459,8 @@ function SidebarInnerContent({
             Upload Slides
           </span>
         )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -435,21 +470,25 @@ export function WorkspaceSidebar({
   currentCourseId = "",
   currentDocId = "",
   openFlagCount = 0,
+  allowStaffTools = true,
   mobileOpen = false,
   onCloseMobile,
   onOpenUpload,
+  onLockedNav,
 }: WorkspaceSidebarProps) {
   return (
     <Sidebar>
-      {/* Desktop Collapsible Left Sidebar (236px <-> 76px Mini-Rail) */}
-      <DesktopSidebar expandedWidth={236} collapsedWidth={76}>
+      {/* Desktop Collapsible Left Sidebar (252px <-> 76px Mini-Rail) */}
+      <DesktopSidebar expandedWidth={252} collapsedWidth={76}>
         <SidebarInnerContent
           activeNav={activeNav}
           currentCourseId={currentCourseId}
           currentDocId={currentDocId}
           openFlagCount={openFlagCount}
+          allowStaffTools={allowStaffTools}
           onCloseMobile={onCloseMobile}
           onOpenUpload={onOpenUpload}
+          onLockedNav={onLockedNav}
         />
       </DesktopSidebar>
 
@@ -463,8 +502,10 @@ export function WorkspaceSidebar({
           currentCourseId={currentCourseId}
           currentDocId={currentDocId}
           openFlagCount={openFlagCount}
+          allowStaffTools={allowStaffTools}
           onCloseMobile={onCloseMobile}
           onOpenUpload={onOpenUpload}
+          onLockedNav={onLockedNav}
           isMobileDrawer
         />
       </MobileSidebarDrawer>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -34,10 +34,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   canCreateOrUpload,
   type CourseCardItem,
@@ -90,6 +93,10 @@ export function CourseFlagsClient({
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -186,8 +193,17 @@ export function CourseFlagsClient({
     window.setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
     setStatusAnnouncement(null);
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -392,7 +408,7 @@ export function CourseFlagsClient({
                   >
                     {course.workspaceMode === "classroom_official"
                       ? "Classroom Official"
-                      : "Private Study (ULD)"}
+                      : "Private Study"}
                   </span>
                   <span className="text-[0.75rem] font-medium text-[#5C646D]">
                     {course.department}

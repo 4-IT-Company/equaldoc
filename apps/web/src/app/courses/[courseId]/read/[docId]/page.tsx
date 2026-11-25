@@ -6,6 +6,8 @@ import {
   getServerInspectionItems,
   getServerSlidesByDocId,
 } from "@/lib/server-db";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +19,10 @@ export async function generateMetadata({
   params,
 }: AccessibleReaderPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
 
   return {
     title: `Reader: ${document.title} — ${course.courseCode} | Equadoc`,
@@ -30,12 +34,27 @@ export default async function AccessibleReaderPage({
   params,
 }: AccessibleReaderPageProps) {
   const { courseId, docId } = await params;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
-  const sortedItems = [...getServerInspectionItems(document.id)].sort(
+
+  let isAuthenticatedSession = false;
+  if (isSupabaseServerConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    isAuthenticatedSession = Boolean(user);
+  }
+
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
+  const [rawItems, slides] = await Promise.all([
+    getServerInspectionItems(document.id),
+    getServerSlidesByDocId(document.id),
+  ]);
+  const sortedItems = [...rawItems].sort(
     (a, b) => a.slideNumber - b.slideNumber
   );
-  const slides = getServerSlidesByDocId(document.id);
 
   return (
     <AccessibleReaderClient
@@ -43,6 +62,7 @@ export default async function AccessibleReaderPage({
       document={document}
       initialItems={sortedItems}
       initialSlides={slides}
+      isAuthenticatedSession={isAuthenticatedSession}
     />
   );
 }

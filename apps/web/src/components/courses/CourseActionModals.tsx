@@ -14,8 +14,12 @@ export interface CreateCoursePayload {
 export interface CourseActionModalsProps {
   activeModal: "create" | "join" | null;
   onClose: () => void;
-  onCreateCourse: (payload: CreateCoursePayload) => void;
-  onJoinCourse: (inviteCode: string) => { ok: boolean; message: string };
+  onCreateCourse: (payload: CreateCoursePayload) => void | Promise<void>;
+  onJoinCourse: (
+    inviteCode: string
+  ) =>
+    | { ok: boolean; message: string }
+    | Promise<{ ok: boolean; message: string }>;
 }
 
 /**
@@ -42,6 +46,7 @@ export function CourseActionModals({
 
   const [inviteCode, setInviteCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [isJoining, setIsJoining] = useState(false);
 
   // Sync native showModal() / close() with React state
   useEffect(() => {
@@ -122,23 +127,28 @@ export function CourseActionModals({
     onClose();
   };
 
-  const handleJoinSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleJoinSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const code = inviteCode.trim().toUpperCase();
     if (code.length < 4) {
-      setJoinError("Enter a valid invite code (try LIN26 or CALC26).");
+      setJoinError("Enter a valid invite code (try CALC26 or LIN26).");
       return;
     }
 
-    const result = onJoinCourse(code);
-    if (!result.ok) {
-      setJoinError(result.message);
-      return;
-    }
+    setIsJoining(true);
+    try {
+      const result = await onJoinCourse(code);
+      if (!result.ok) {
+        setJoinError(result.message);
+        return;
+      }
 
-    setJoinError(null);
-    setInviteCode("");
-    onClose();
+      setJoinError(null);
+      setInviteCode("");
+      onClose();
+    } finally {
+      setIsJoining(false);
+    }
   };
 
   const closedByProps = { closedby: "any" } as Record<string, string>;
@@ -243,7 +253,7 @@ export function CourseActionModals({
                   {
                     value: "private_accommodation" as const,
                     title: "Private Study",
-                    desc: "Restricted ULD accommodation",
+                    desc: "Restricted volunteer & reader access",
                   },
                 ] as const
               ).map((option) => {
@@ -410,9 +420,10 @@ export function CourseActionModals({
             </button>
             <button
               type="submit"
-              className="min-h-[2.75rem] cursor-pointer rounded-[10px] bg-[#0B5D6B] px-5 py-2 text-[0.875rem] font-semibold text-white hover:bg-[#084853]"
+              disabled={isJoining}
+              className="min-h-[2.75rem] cursor-pointer rounded-[10px] bg-[#0B5D6B] px-5 py-2 text-[0.875rem] font-semibold text-white hover:bg-[#084853] disabled:cursor-wait disabled:opacity-75"
             >
-              Join Course
+              {isJoining ? "Joining..." : "Join Course"}
             </button>
           </div>
         </form>

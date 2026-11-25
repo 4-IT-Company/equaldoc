@@ -13,6 +13,7 @@ import {
   MotionConfig,
   useReducedMotion,
 } from "framer-motion";
+import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "equadoc_sidebar_open";
@@ -55,6 +56,8 @@ export interface SidebarLinkItem {
   href: string;
   icon: React.ReactNode;
   badge?: number;
+  lockedReason?: string;
+  onLockedClick?: () => void;
 }
 
 interface SidebarContextProps {
@@ -239,25 +242,20 @@ export function SidebarLink({
   const { open, animate } = useSidebar();
   const shouldReduceMotion = useReducedMotion();
   const isExpanded = forceExpanded || !animate || open;
+  const isLocked = typeof link.onLockedClick === "function";
 
-  return (
-    <Link
-      href={link.href}
-      aria-current={isActive ? "page" : undefined}
-      aria-label={
-        !isExpanded
-          ? `${link.label}${typeof link.badge === "number" && link.badge > 0 ? ` (${link.badge} open)` : ""}`
-          : undefined
-      }
-      onClick={onClick}
-      className={cn(
-        "group/sidebar relative flex min-h-[2.75rem] items-center rounded-[10px] py-2 pr-3 pl-0 text-[0.875rem] transition-colors",
-        isActive
-          ? "font-semibold text-[#0B5D6B]"
-          : "font-medium text-[#5C646D] hover:bg-[#F7F5F0] hover:text-[#16181A]",
-        className
-      )}
-    >
+  const sharedClassName = cn(
+    "group/sidebar relative flex min-h-[2.75rem] w-full items-center rounded-[10px] py-2 pr-3 pl-0 text-left text-[0.875rem] transition-colors",
+    isActive
+      ? "font-semibold text-[#0B5D6B]"
+      : isLocked
+        ? "cursor-pointer font-medium text-[#7B838B] hover:bg-[#F7F5F0] hover:text-[#16181A]"
+        : "font-medium text-[#5C646D] hover:bg-[#F7F5F0] hover:text-[#16181A]",
+    className
+  );
+
+  const linkInnerContent = (
+    <>
       {/* Smooth sliding active indicator pill */}
       {isActive && (
         <motion.span
@@ -277,7 +275,12 @@ export function SidebarLink({
 
       {/* Fixed-width left icon rail (48px) so icons NEVER jump horizontally on open/close */}
       <span className="relative z-10 flex w-12 shrink-0 items-center justify-center">
-        <span className="relative flex items-center justify-center">
+        <span
+          className={cn(
+            "relative flex items-center justify-center",
+            isLocked && "opacity-75"
+          )}
+        >
           {link.icon}
           {/* Compact red notification dot fades in smoothly when collapsed */}
           <motion.span
@@ -323,10 +326,18 @@ export function SidebarLink({
           {link.label}
         </span>
 
-        {typeof link.badge === "number" && link.badge > 0 && (
-          <span className="inline-flex min-w-[1.375rem] shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1.5 py-0.5 text-[0.6875rem] font-bold text-white">
-            {link.badge}
-          </span>
+        {isLocked ? (
+          <Lock
+            aria-hidden="true"
+            className="h-3 w-3 shrink-0 text-[#8C939B]"
+          />
+        ) : (
+          typeof link.badge === "number" &&
+          link.badge > 0 && (
+            <span className="inline-flex min-w-[1.375rem] shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1.5 py-0.5 text-[0.6875rem] font-bold text-white">
+              {link.badge}
+            </span>
+          )
         )}
       </motion.span>
 
@@ -337,11 +348,50 @@ export function SidebarLink({
           className="pointer-events-none absolute left-full z-50 ml-3 translate-x-1 whitespace-nowrap rounded-[8px] bg-[#16181A] px-2.5 py-1.5 text-[0.75rem] font-semibold text-white opacity-0 shadow-[0_10px_24px_-6px_rgba(22,24,26,0.32)] transition-all duration-150 group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100 group-focus-visible/sidebar:translate-x-0 group-focus-visible/sidebar:opacity-100"
         >
           {link.label}
-          {typeof link.badge === "number" && link.badge > 0
-            ? ` (${link.badge})`
-            : ""}
+          {isLocked
+            ? " (Requires deck)"
+            : typeof link.badge === "number" && link.badge > 0
+              ? ` (${link.badge})`
+              : ""}
         </span>
       )}
+    </>
+  );
+
+  if (isLocked) {
+    return (
+      <button
+        type="button"
+        aria-disabled="true"
+        aria-label={
+          !isExpanded
+            ? `${link.label} — ${link.lockedReason ?? "Add a deck first"}`
+            : `${link.label} (${link.lockedReason ?? "Add a deck first"})`
+        }
+        onClick={() => {
+          link.onLockedClick?.();
+          onClick?.();
+        }}
+        className={sharedClassName}
+      >
+        {linkInnerContent}
+      </button>
+    );
+  }
+
+  return (
+    <Link
+      href={link.href}
+      aria-current={isActive ? "page" : undefined}
+      aria-label={
+        !isExpanded
+          ? `${link.label}${typeof link.badge === "number" && link.badge > 0 ? ` (${link.badge} open)` : ""}`
+          : undefined
+      }
+      onClick={onClick}
+      className={sharedClassName}
+    >
+      {linkInnerContent}
     </Link>
   );
 }

@@ -5,9 +5,11 @@ import {
   Clock,
   FileText,
   Flag,
+  Loader2,
   PanelRightClose,
   RotateCcw,
   Sigma,
+  Sparkles,
 } from "lucide-react";
 import { AnimatedCounter } from "@/components/ui/workspace-motion";
 import {
@@ -24,9 +26,11 @@ export interface WorkspaceRightPanelProps {
   courses: readonly CourseCardItem[];
   schedule: readonly WeeklyScheduleDay[];
   openFlagCount: number;
+  isLoadingDemo?: boolean;
   onSwitchDemoRole: (account: DemoAccount) => void;
   onClosePanel: () => void;
   onResetWorkspace?: () => void;
+  onLoadFullDemo?: () => void;
 }
 
 function getInitials(name: string): string {
@@ -47,9 +51,11 @@ export function WorkspaceRightPanel({
   courses,
   schedule,
   openFlagCount,
+  isLoadingDemo = false,
   onSwitchDemoRole,
   onClosePanel,
   onResetWorkspace,
+  onLoadFullDemo,
 }: WorkspaceRightPanelProps) {
   const totalDecks = courses.reduce((acc, c) => acc + c.deckCount, 0);
   const totalEquations = courses.reduce((acc, c) => acc + c.equationCount, 0);
@@ -83,7 +89,7 @@ export function WorkspaceRightPanel({
           <span>Close Details</span>
         </button>
         <span className="font-mono text-[0.6875rem] font-medium text-[#5C646D]">
-          Demo Session
+          {session.isSimulated ? "Preview Role" : "Signed In"}
         </span>
       </div>
 
@@ -145,22 +151,39 @@ export function WorkspaceRightPanel({
         <div className="mt-3.5 border-t border-[#F0EEE8] pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="whitespace-nowrap text-[0.6875rem] font-semibold text-[#5C646D]">
-              Switch role (demo)
+              Preview role
             </p>
-            {onResetWorkspace && (
-              <button
-                type="button"
-                onClick={onResetWorkspace}
-                aria-label="Reset workspace to empty"
-                title="Reset workspace to empty"
-                className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
-              >
-                <RotateCcw aria-hidden="true" className="h-3 w-3" />
-                <span>Reset</span>
-              </button>
-            )}
+            <div className="flex items-center gap-1.5">
+              {courses.length === 0 && onLoadFullDemo && (
+                <button
+                  type="button"
+                  disabled={isLoadingDemo}
+                  onClick={onLoadFullDemo}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white disabled:opacity-60"
+                >
+                  {isLoadingDemo ? (
+                    <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
+                  ) : (
+                    <Sparkles aria-hidden="true" className="h-3 w-3" />
+                  )}
+                  <span>{isLoadingDemo ? "Loading..." : "Load Demo"}</span>
+                </button>
+              )}
+              {onResetWorkspace && (
+                <button
+                  type="button"
+                  onClick={onResetWorkspace}
+                  aria-label="Reset workspace to empty"
+                  title="Reset workspace to empty"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
+                >
+                  <RotateCcw aria-hidden="true" className="h-3 w-3" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
           </div>
-          <div className="mt-1.5 grid grid-cols-4 gap-1">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:flex-nowrap">
             {DEMO_ACCOUNTS.map((account) => {
               const isCurrent = session.role === (account.role as CourseRole);
               return (
@@ -170,7 +193,7 @@ export function WorkspaceRightPanel({
                   aria-pressed={isCurrent}
                   onClick={() => onSwitchDemoRole(account)}
                   className={cn(
-                    "min-h-[1.875rem] cursor-pointer rounded-[7px] px-1.5 py-1 text-[0.6875rem] font-semibold transition-colors",
+                    "min-h-[1.875rem] flex-auto cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold whitespace-nowrap transition-colors",
                     isCurrent
                       ? "bg-[#0B5D6B] text-white"
                       : "bg-[#F7F5F0] text-[#5C646D] hover:bg-[#E6F2F4] hover:text-[#0B5D6B]"
@@ -239,7 +262,10 @@ export function WorkspaceRightPanel({
             <Clock aria-hidden="true" className="h-4 w-4" />
           </span>
           <div className="mt-3 text-[1rem] font-bold text-[#16181A]">
-            <AnimatedCounter value={reviewingDecks} suffix=" Decks" />
+            <AnimatedCounter
+              value={reviewingDecks}
+              suffix={reviewingDecks === 1 ? " Deck" : " Decks"}
+            />
           </div>
           <div className="text-[0.75rem] font-medium text-[#5C646D]">
             In Review
@@ -251,7 +277,10 @@ export function WorkspaceRightPanel({
             <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
           </span>
           <div className="mt-3 text-[1rem] font-bold text-[#16181A]">
-            <AnimatedCounter value={publishedDecks} suffix=" Decks" />
+            <AnimatedCounter
+              value={publishedDecks}
+              suffix={publishedDecks === 1 ? " Deck" : " Decks"}
+            />
           </div>
           <div className="text-[0.75rem] font-medium text-[#5C646D]">
             Published
@@ -329,7 +358,7 @@ export function WorkspaceRightPanel({
                     />
                   </div>
                   <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                    {course.shortCode}
+                    {course.courseCode}
                   </span>
                 </div>
               );

@@ -101,7 +101,7 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
             animate={heroVisible(0.08)}
             className="block"
           >
-            Slides your students&apos; screen readers
+            Slides your students&apos; screen readers{" "}
           </motion.span>
           <motion.span
             initial={heroInitial}

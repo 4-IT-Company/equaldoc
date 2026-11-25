@@ -2,7 +2,7 @@
 
 import type { DemoSession } from "@/lib/demo-auth";
 import {
-  addOrJoinCourseInStore,
+  addOrJoinCourseAsync,
   publishDocumentInStore,
   recordInspectedDocumentInStore,
 } from "@/lib/demo-store";
@@ -67,19 +67,30 @@ export async function seedOneSamplePptxDeck(
     starterCourseOverride,
   } = options;
 
+  const starterTemplate = starterCourseOverride ?? SAMPLE_STARTER_COURSE_TEMPLATE;
+  const generatedCourseId =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : starterTemplate.id;
+
   const targetCourse: CourseCardItem = existingCourse
     ? existingCourse
     : {
-        ...(starterCourseOverride ?? SAMPLE_STARTER_COURSE_TEMPLATE),
+        ...starterTemplate,
+        id: generatedCourseId,
         coordinator:
           session.role === "lecturer" || session.role === "assistant"
             ? session.user.full_name
-            : (starterCourseOverride ?? SAMPLE_STARTER_COURSE_TEMPLATE)
-                .coordinator,
+            : starterTemplate.coordinator,
       };
 
   if (!existingCourse) {
-    addOrJoinCourseInStore(targetCourse);
+    const createRes = await addOrJoinCourseAsync(targetCourse);
+    if (!createRes.ok) {
+      throw new Error(
+        createRes.error || "Failed to create sample course in Supabase."
+      );
+    }
   }
 
   let sampleFile: File;
@@ -154,7 +165,11 @@ export async function seedOneSamplePptxDeck(
 
   let finalDocument = payload.document;
   if (autoPublishForStudent) {
-    publishDocumentInStore(targetCourse.id, payload.document.id, payload.document);
+    await publishDocumentInStore(
+      targetCourse.id,
+      payload.document.id,
+      payload.document
+    );
     finalDocument = {
       ...payload.document,
       status: "published",

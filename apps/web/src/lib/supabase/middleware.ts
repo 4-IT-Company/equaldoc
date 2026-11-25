@@ -4,9 +4,38 @@ import { NextResponse, type NextRequest } from "next/server";
 const FALLBACK_URL = "http://127.0.0.1:54321";
 const FALLBACK_ANON_KEY = "demo-fallback-anon-key";
 
+const PUBLIC_EXACT_ROUTES = new Set<string>([
+  "/",
+  "/login",
+  "/courses/calc-2/read/bab-4-integral",
+]);
+
+function isPublicPath(pathname: string): boolean {
+  if (PUBLIC_EXACT_ROUTES.has(pathname)) return true;
+  if (pathname.startsWith("/api/auth")) return true;
+  if (pathname.startsWith("/api/documents/sample")) return true;
+  if (pathname.startsWith("/api/math/validate")) return true;
+  return false;
+}
+
+function isProtectedWorkspacePath(pathname: string): boolean {
+  if (PUBLIC_EXACT_ROUTES.has(pathname)) return false;
+  return pathname === "/courses" || pathname.startsWith("/courses/");
+}
+
+function isProtectedApiPath(pathname: string): boolean {
+  if (isPublicPath(pathname)) return false;
+  return (
+    pathname.startsWith("/api/workspace") ||
+    pathname.startsWith("/api/documents/inspect") ||
+    pathname.startsWith("/api/documents/publish")
+  );
+}
+
 /**
- * Refreshes Supabase SSR auth session cookies on incoming requests.
- * Wire this into `src/proxy.ts` (Next.js 16) when enabling P0-06 RBAC auth.
+ * Refreshes Supabase SSR auth session cookies on incoming requests and
+ * enforces route-level authentication across `/courses/**` and protected APIs.
+ * Wired via `src/proxy.ts` (Next.js 16).
  */
 export async function updateSupabaseSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
@@ -14,28 +43,62 @@ export async function updateSupabaseSession(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // Skip live session check when running in local demo fallback mode without Supabase creds
+  // Skip live session enforcement only if Supabase env vars are missing
   if (!url || !key || key === "your-supabase-anon-key") {
     return supabaseResponse;
   }
 
-  const supabase = createServerClient(url || FALLBACK_URL, key || FALLBACK_ANON_KEY, {
-    cookies: {
-      getAll() {
-        return request.cookies.getAll();
+  const supabase = createServerClient(
+    url || FALLBACK_URL,
+    key || FALLBACK_ANON_KEY,
+    {
+      cookies: {
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet) {
+          cookiesToSet.forEach(({ name, value }) =>
+            request.cookies.set(name, value)
+          );
+          supabaseResponse = NextResponse.next({ request });
+          cookiesToSet.forEach(({ name, value, options }) =>
+            supabaseResponse.cookies.set(name, value, options)
+          );
+        },
       },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
-        supabaseResponse = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(name, value, options)
-        );
-      },
-    },
-  });
+    }
+  );
 
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname, search } = request.nextUrl;
+
+  if (!user && isProtectedApiPath(pathname)) {
+    return NextResponse.json(
+      { error: "Authentication required. Please sign in at /login." },
+      { status: 401 }
+    );
+  }
+
+  if (!user && isProtectedWorkspacePath(pathname)) {
+    const loginUrl = request.nextUrl.clone();
+    loginUrl.pathname = "/login";
+    loginUrl.searchParams.set("next", `${pathname}${search}`);
+    return NextResponse.redirect(loginUrl);
+  }
+
+  if (
+    user &&
+    pathname === "/login" &&
+    request.nextUrl.searchParams.get("switch") !== "1"
+  ) {
+    const coursesUrl = request.nextUrl.clone();
+    coursesUrl.pathname = "/courses";
+    coursesUrl.search = "";
+    return NextResponse.redirect(coursesUrl);
+  }
+
   return supabaseResponse;
 }

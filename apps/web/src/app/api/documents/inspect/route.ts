@@ -5,6 +5,9 @@ import {
   mapWorkerIssueToItem,
   saveInspectedDocumentToServerDb,
 } from "@/lib/server-db";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { normalizeUuidOrNew } from "@/lib/supabase/workspace-repo";
 import { compileLatexToMathML } from "@/lib/temml";
 import {
   inspectDocumentWithWorker,
@@ -19,11 +22,26 @@ import type { InspectionResult, SlideDocument } from "@/types/worker";
  * Accepts multipart/form-data containing a real .pptx or .pdf binary file,
  * forwards it to Python FastAPI POST /worker/inspect, validates every extracted
  * equation via Node.js Temml (with max 1x /worker/retry-formula self-correction),
- * and persists the parsed slides[] AST + issues[] + real crop_image_base64
- * into the Next.js server database (.data/equadoc-db.json).
+ * uploads binary + PNG crops to Supabase Private Storage (`equadoc-slides`),
+ * and persists documents/issues/fixes into Supabase PostgreSQL.
  */
 export async function POST(request: Request) {
   try {
+    let authenticatedUserId: string | null = null;
+    if (isSupabaseServerConfigured()) {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json(
+          { error: "Authentication required" },
+          { status: 401 }
+        );
+      }
+      authenticatedUserId = user.id;
+    }
+
     const contentType = request.headers.get("content-type") || "";
     if (!contentType.includes("multipart/form-data")) {
       return NextResponse.json(
@@ -79,15 +97,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const documentId =
-      String(formData.get("documentId") || "").trim() ||
-      `deck-${Date.now().toString().slice(-6)}`;
+    const documentId = normalizeUuidOrNew(
+      String(formData.get("documentId") || "").trim()
+    );
     const title =
       titleRaw ||
       fileName
         .replace(/\.(pptx|pdf)$/i, "")
         .replace(/[_-]+/g, " ")
         .trim();
+
+    const fileArrayBuffer = await fileEntry.arrayBuffer();
+    const fileBuffer = Buffer.from(fileArrayBuffer);
 
     // 1. Forward real binary to Python FastAPI Worker (with optional deterministic sample fallback if port 8000 is offline)
     let inspection: InspectionResult;
@@ -181,8 +202,8 @@ export async function POST(request: Request) {
       }
     }
 
-    // 3. Build Document record & persist on server (.data/equadoc-db.json)
-    const documentRecord = buildDocumentFromWorkerInspection({
+    // 3. Build Document record & persist on Supabase Postgres + Private Storage (or local JSON fallback)
+    const builtDocument = await buildDocumentFromWorkerInspection({
       courseId,
       documentId,
       title,
@@ -194,19 +215,22 @@ export async function POST(request: Request) {
       items: mappedItems,
     });
 
-    saveInspectedDocumentToServerDb({
+    const persisted = await saveInspectedDocumentToServerDb({
       courseId,
-      document: documentRecord,
+      document: builtDocument,
       slides: inspection.slides,
       items: mappedItems,
+      userId: authenticatedUserId,
+      fileBuffer,
+      contentType: fileEntry.type || undefined,
     });
 
     return NextResponse.json(
       {
         mode: inspectionMode,
-        document: documentRecord,
+        document: persisted.document,
         slides: inspection.slides,
-        items: mappedItems,
+        items: persisted.items,
         stats: inspection.stats,
         temmlRetriedCount,
       },

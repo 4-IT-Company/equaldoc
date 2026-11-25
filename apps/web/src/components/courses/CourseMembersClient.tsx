@@ -46,10 +46,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   canCreateOrUpload,
   getFlagsByCourseId,
@@ -97,7 +100,7 @@ const ROLE_OPTIONS: readonly {
   },
   {
     value: "volunteer",
-    label: "Peer Volunteer (ULD)",
+    label: "Peer Volunteer",
     hint: "Draft technical alt-text and resolve student flags.",
   },
   {
@@ -155,6 +158,10 @@ export function CourseMembersClient({
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -342,7 +349,7 @@ export function CourseMembersClient({
     setStatusAnnouncement(
       mode === "classroom_official"
         ? "Workspace mode switched to Classroom Official (Author Authorized)."
-        : "Workspace mode switched to Private Study (ULD Accommodation — restricted RLS)."
+        : "Workspace mode switched to Private Study (restricted volunteer & reader access)."
     );
   };
 
@@ -417,8 +424,17 @@ export function CourseMembersClient({
     );
   };
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
     setStatusAnnouncement(null);
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -603,7 +619,7 @@ export function CourseMembersClient({
                   >
                     {workspaceMode === "classroom_official"
                       ? "Classroom Official"
-                      : "Private Study (ULD)"}
+                      : "Private Study"}
                   </span>
                   <span className="text-[0.75rem] font-medium text-[#5C646D]">
                     {course.department}
@@ -619,7 +635,7 @@ export function CourseMembersClient({
                 </h1>
 
                 <p className="mt-1.5 text-[0.875rem] font-medium text-[#5C646D]">
-                  Functional RBAC &amp; invite code governance &bull;{" "}
+                  Role-based access &amp; invite code governance &bull;{" "}
                   {counts.all} enrolled members
                 </p>
               </div>
@@ -638,7 +654,7 @@ export function CourseMembersClient({
                     <AnimatedCounter value={counts.volunteer} />
                   </div>
                   <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
-                    ULD Peers
+                    Volunteers
                   </div>
                 </div>
                 <div className="px-4">
@@ -763,10 +779,10 @@ export function CourseMembersClient({
                 </div>
               </div>
 
-              {/* Workspace Mode Toggle (ADR-005 Copyright Boundary) */}
+              {/* Workspace Mode Toggle (Copyright & Access Boundary) */}
               <div className="mt-4 border-t border-[#ECEAE4] pt-4">
                 <div className="text-[0.75rem] font-bold text-[#16181A]">
-                  Courseware Distribution Boundary (ADR-005)
+                  Courseware Access &amp; Copyright Boundary
                 </div>
                 <div
                   role="group"
@@ -812,10 +828,10 @@ export function CourseMembersClient({
                     )}
                   >
                     <div className="text-[0.8125rem] font-bold text-[#16181A]">
-                      Private Study (ULD)
+                      Private Study
                     </div>
                     <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
-                      Restricted RLS accommodation for ULD peer volunteers &amp; authorized readers.
+                      Restricted accommodation access for peer volunteers &amp; authorized readers.
                     </p>
                   </button>
                 </div>
@@ -832,14 +848,12 @@ export function CourseMembersClient({
                   aria-hidden="true"
                   className="h-4 w-4 shrink-0 text-[#0A5C44]"
                 />
-                <span>Privacy-by-Design (UU PDP No. 27/2022)</span>
+                <span>Privacy-First Access Control</span>
               </div>
               <p className="mt-2 text-pretty text-[0.8125rem] leading-[1.5] text-[#5C646D]">
-                Access is governed strictly by functional classroom roles (
-                <code className="font-mono text-[0.75rem] text-[#16181A]">
-                  course_members.role
-                </code>
-                ). Equadoc stores zero medical records or disability status flags.
+                Aligned with UU PDP No. 27/2022. Access is governed strictly by
+                functional classroom roles—Equadoc stores zero medical records
+                or disability status flags.
               </p>
 
               <ul className="mt-3.5 space-y-1.5 border-t border-[#ECEAE4] pt-3 text-[0.75rem] text-[#5C646D]">

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -37,10 +38,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   canCreateOrUpload,
   getFlagsByCourseId,
@@ -74,11 +78,17 @@ export function CourseDetailClient({
   documents: initialDocuments,
   initialUploadOpen = false,
 }: CourseDetailClientProps) {
+  const router = useRouter();
+
   const rawSession = useSyncExternalStore(
     subscribeDemoSession,
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -187,7 +197,16 @@ export function CourseDetailClient({
     }
   };
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -237,6 +256,7 @@ export function CourseDetailClient({
     currentCourseId: course.id,
     currentDocId: featuredDocId,
     openFlagCount: totalOpenFlags,
+    allowStaffTools: allowUpload,
     onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
@@ -383,7 +403,7 @@ export function CourseDetailClient({
                   >
                     {course.workspaceMode === "classroom_official"
                       ? "Classroom Official"
-                      : "Private Study (ULD)"}
+                      : "Private Study"}
                   </span>
                   <span className="text-[0.75rem] font-medium text-[#5C646D]">
                     {course.department}
@@ -426,7 +446,7 @@ export function CourseDetailClient({
                   </div>
                   <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
                     {pendingEquations > 0
-                      ? `${pendingEquations} Pending`
+                      ? `Equations (${pendingEquations} pending)`
                       : "Equations"}
                   </div>
                 </div>
@@ -616,7 +636,7 @@ export function CourseDetailClient({
                 </p>
                 <p className="mx-auto mt-1.5 max-w-[30rem] text-[0.8125rem] leading-[1.55] text-[#5C646D]">
                   {documents.length === 0
-                    ? "Upload your own .pptx or .pdf slide deck, or add 1 sample STEM PowerPoint (.pptx) to try deterministic MathML inspection immediately."
+                    ? "Upload your own .pptx or .pdf slide deck, or add 1 sample STEM PowerPoint (.pptx) to try instant MathML extraction immediately."
                     : "Try clearing the filter or searching another module name."}
                 </p>
                 {allowUpload && documents.length === 0 && (
@@ -761,7 +781,7 @@ export function CourseDetailClient({
                                   />
                                   <span>
                                     {doc.equationsVerified}/{doc.equationsTotal}{" "}
-                                    MathML
+                                    Eq.
                                   </span>
                                 </span>
                               )}
@@ -772,7 +792,7 @@ export function CourseDetailClient({
                                 />
                                 <span>
                                   {doc.imagesWithAltVerified}/{doc.imagesTotal}{" "}
-                                  Alt
+                                  Alt Text
                                 </span>
                               </span>
                               <span className="inline-flex items-center gap-1 rounded-[6px] bg-[#F7F5F0] px-2 py-1">
@@ -781,7 +801,7 @@ export function CourseDetailClient({
                                   className="h-3 w-3 text-[#0B5D6B]"
                                 />
                                 <span>
-                                  {doc.headingsVerified}/{doc.headingsTotal} H2
+                                  {doc.headingsVerified}/{doc.headingsTotal} Titles
                                 </span>
                               </span>
                             </div>
@@ -796,8 +816,8 @@ export function CourseDetailClient({
                               <div className="flex items-center justify-between font-mono text-[0.75rem] font-bold text-[#16181A]">
                                 <span>{doc.readinessScore}%</span>
                                 <span className="text-[0.625rem] font-medium text-[#5C646D]">
-                                  {doc.rightsLabel === "ULD Private"
-                                    ? "ULD"
+                                  {doc.rightsLabel === "Private Study"
+                                    ? "Private"
                                     : "Class"}
                                 </span>
                               </div>

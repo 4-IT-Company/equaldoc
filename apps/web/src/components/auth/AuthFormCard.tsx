@@ -25,11 +25,19 @@ import {
 import {
   DEMO_ACCOUNTS,
   buildSessionFromAccount,
+  getDemoAccountByRole,
   registerDemoAccount,
   saveDemoSession,
   signInWithDemoCredentials,
+  signInWithSupabaseDemoPersona,
   type DemoAccount,
+  type DemoSession,
 } from "@/lib/demo-auth";
+import { clearClientWorkspaceCache } from "@/lib/demo-store";
+import {
+  createSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 import type { CourseRole } from "@/types/database";
@@ -59,6 +67,7 @@ export function AuthFormCard() {
   const [selectedRole, setSelectedRole] = useState<CourseRole>("assistant");
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [authError, setAuthError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -71,16 +80,32 @@ export function AuthFormCard() {
 
   useWorkspaceEntrance(formScopeRef);
 
+  const getSafeRedirectTarget = (): string => {
+    if (typeof window === "undefined") return ROUTES.courses;
+    const nextParam = new URLSearchParams(window.location.search).get("next");
+    if (
+      nextParam &&
+      nextParam.startsWith("/") &&
+      !nextParam.startsWith("//") &&
+      !nextParam.startsWith("/login")
+    ) {
+      return nextParam;
+    }
+    return ROUTES.courses;
+  };
+
   const switchMode = (nextMode: AuthMode) => {
     setMode(nextMode);
     setErrors({});
+    setAuthError(null);
     setStatusMessage(null);
     requestAnimationFrame(() => headingRef.current?.focus());
   };
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setStatusMessage(null);
+    setAuthError(null);
 
     const nextErrors: FormErrors = {};
 
@@ -111,6 +136,106 @@ export function AuthFormCard() {
 
     setErrors({});
     setIsSubmitting(true);
+    const redirectTo = getSafeRedirectTarget();
+
+    if (isSupabaseConfigured()) {
+      try {
+        const supabase = createSupabaseBrowserClient();
+
+        if (mode === "register") {
+          const { data, error } = await supabase.auth.signUp({
+            email: trimmedEmail.toLowerCase(),
+            password,
+            options: {
+              data: {
+                full_name: fullName.trim(),
+                role: selectedRole,
+              },
+            },
+          });
+
+          if (error || !data.user) {
+            setAuthError(
+              error?.message || "Could not create account in Supabase Auth."
+            );
+            setIsSubmitting(false);
+            return;
+          }
+
+          if (!data.session) {
+            setAuthError(
+              "Account created, please confirm your email before signing in."
+            );
+            setIsSubmitting(false);
+            return;
+          }
+
+          const template = getDemoAccountByRole(selectedRole);
+          const nextSession: DemoSession = {
+            user: {
+              id: data.user.id,
+              email: data.user.email ?? trimmedEmail.toLowerCase(),
+              full_name: fullName.trim(),
+              created_at: data.user.created_at || new Date().toISOString(),
+            },
+            role: selectedRole,
+            roleLabel: template.roleLabel,
+            workspaceMode:
+              selectedRole === "volunteer"
+                ? "private_accommodation"
+                : "classroom_official",
+            isSimulated: false,
+            signedInAt: new Date().toISOString(),
+          };
+          clearClientWorkspaceCache();
+          saveDemoSession(nextSession);
+          setStatusMessage(
+            `Account created in Supabase as ${template.roleLabel}. Opening workspace...`
+          );
+          router.push(redirectTo);
+          router.refresh();
+          return;
+        }
+
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail.toLowerCase(),
+          password,
+        });
+
+        if (error || !data.user) {
+          setAuthError(
+            error?.message || "Invalid campus email or password."
+          );
+          setIsSubmitting(false);
+          return;
+        }
+
+        const sessionRes = await fetch("/api/auth/session", {
+          cache: "no-store",
+        });
+        const sessionData = (await sessionRes.json().catch(() => ({}))) as {
+          session?: DemoSession;
+        };
+
+        clearClientWorkspaceCache();
+        if (sessionData.session) {
+          saveDemoSession(sessionData.session);
+          setStatusMessage(
+            `Signed in as ${sessionData.session.user.full_name} (${sessionData.session.roleLabel}). Opening workspace...`
+          );
+        }
+
+        router.push(redirectTo);
+        router.refresh();
+        return;
+      } catch (err) {
+        setAuthError(
+          err instanceof Error ? err.message : "Authentication failed."
+        );
+        setIsSubmitting(false);
+        return;
+      }
+    }
 
     if (mode === "register") {
       const session = registerDemoAccount({
@@ -128,15 +253,37 @@ export function AuthFormCard() {
       );
     }
 
-    router.push(ROUTES.courses);
+    router.push(redirectTo);
   };
 
-  const handleDemoAutoLogin = (account: DemoAccount) => {
+  const handleDemoAutoLogin = async (account: DemoAccount) => {
     setMode("signin");
     setErrors({});
+    setAuthError(null);
     setEmail(account.email);
     setPassword(account.password);
     setIsSubmitting(true);
+
+    const redirectTo = getSafeRedirectTarget();
+
+    if (isSupabaseConfigured()) {
+      try {
+        clearClientWorkspaceCache();
+        await signInWithSupabaseDemoPersona(account.role);
+        setStatusMessage(
+          `Signed in via Supabase as ${account.fullName} (${account.roleLabel}). Redirecting...`
+        );
+        router.push(redirectTo);
+        router.refresh();
+        return;
+      } catch (err) {
+        setAuthError(
+          err instanceof Error ? err.message : "Demo login failed."
+        );
+        setIsSubmitting(false);
+        return;
+      }
+    }
 
     const session = buildSessionFromAccount(account);
     saveDemoSession(session);
@@ -145,13 +292,14 @@ export function AuthFormCard() {
     );
 
     window.setTimeout(() => {
-      router.push(ROUTES.courses);
+      router.push(redirectTo);
     }, 240);
   };
 
   const handleForgotPassword = () => {
+    setAuthError(null);
     setStatusMessage(
-      "Demo mode: click any 1-click persona below or enter any 8+ char password."
+      "Use any registered Supabase account or click one of the 1-click campus personas below."
     );
   };
 
@@ -210,6 +358,20 @@ export function AuthFormCard() {
               className="h-3.5 w-3.5 shrink-0 text-[#0F9D76]"
             />
             <span className="truncate">{statusMessage}</span>
+          </div>
+        )}
+
+        {/* Auth Error Region */}
+        {authError && (
+          <div
+            role="alert"
+            className="mt-2.5 flex items-center gap-2 rounded-[9px] border border-[#DC2626]/40 bg-[#FEF2F2] px-3 py-2 text-[0.75rem] font-medium text-[#991B1B]"
+          >
+            <AlertCircle
+              aria-hidden="true"
+              className="h-4 w-4 shrink-0 text-[#DC2626]"
+            />
+            <span>{authError}</span>
           </div>
         )}
 
@@ -391,7 +553,7 @@ export function AuthFormCard() {
                   </span>
                 </legend>
                 <span className="font-mono text-[0.6875rem] text-[#5C646D]">
-                  UU PDP: zero medical data
+                  Privacy-first: zero medical data
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -600,7 +762,7 @@ export function AuthFormCard() {
                   key={account.id}
                   type="button"
                   disabled={isSubmitting}
-                  onClick={() => handleDemoAutoLogin(account)}
+                  onClick={() => void handleDemoAutoLogin(account)}
                   className="flex min-h-[2.75rem] cursor-pointer items-center gap-2 rounded-[9px] border border-[#D4D1C9] bg-white px-2.5 py-1.5 text-left transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/40 disabled:cursor-wait disabled:opacity-65"
                 >
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] bg-[#E6F2F4] text-[#0B5D6B]">
@@ -620,7 +782,7 @@ export function AuthFormCard() {
           </div>
 
           <p className="mt-2 text-center font-mono text-[0.6875rem] text-[#5C646D]">
-            Simulated demo accounts for offline judging (STACK 2026)
+            Instant 1-click role login for demo walkthroughs
           </p>
         </div>
         </div>

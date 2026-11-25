@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { PublishDocumentRequestSchema } from "@/lib/schemas";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isFormulaIssue } from "@/types/database";
 
 /**
@@ -10,6 +12,19 @@ import { isFormulaIssue } from "@/types/database";
  */
 export async function POST(request: Request) {
   try {
+    if (isSupabaseServerConfigured()) {
+      const supabase = await createSupabaseServerClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        return NextResponse.json(
+          { error: "Authentication required" },
+          { status: 401 }
+        );
+      }
+    }
+
     const body: unknown = await request.json();
     const parsed = PublishDocumentRequestSchema.safeParse(body);
 
@@ -31,7 +46,7 @@ export async function POST(request: Request) {
         {
           published: false,
           error:
-            "Publish locked (ADR-004): every mathematical equation must pass Temml compilation and be individually verified by a human reviewer.",
+            "Publish locked: Every mathematical equation must pass validation and be individually verified by a reviewer first.",
           blockingIssueIds: unverifiedFormulas.map((item) => item.id),
         },
         { status: 422 }

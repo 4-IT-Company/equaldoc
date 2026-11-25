@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { randomUUID } from "node:crypto";
 import {
   COURSE_DOCUMENTS,
   getCourseById,
@@ -15,6 +16,14 @@ import {
   type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import {
+  applySupabaseWorkspaceMutation,
+  getSupabaseCourseBundle,
+  getSupabaseDocumentBundle,
+  loadSupabaseWorkspaceState,
+  saveInspectedDocumentToSupabase,
+} from "@/lib/supabase/workspace-repo";
 import type { IssueDraft, InspectionResult, SlideDocument } from "@/types/worker";
 import {
   isFormulaIssue,
@@ -95,7 +104,13 @@ export function writeServerDb(next: ServerWorkspaceDb): void {
 
 /* ─────────────────────────── Server Read Helpers ─────────────────────────── */
 
-export function getServerCourseById(courseId: string): CourseCardItem {
+export async function getServerCourseById(
+  courseId: string
+): Promise<CourseCardItem> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseCourseBundle(courseId);
+    if (bundle) return bundle.course;
+  }
   const db = readServerDb();
   const custom = db.customCourses.find((c) => c.id === courseId);
   const base = custom ?? getCourseById(courseId);
@@ -103,9 +118,13 @@ export function getServerCourseById(courseId: string): CourseCardItem {
   return override ? { ...base, ...override } : base;
 }
 
-export function getServerDocumentsByCourseId(
+export async function getServerDocumentsByCourseId(
   courseId: string
-): CourseDocumentItem[] {
+): Promise<CourseDocumentItem[]> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseCourseBundle(courseId);
+    if (bundle) return bundle.documents;
+  }
   const db = readServerDb();
   const custom = db.customDocuments.filter((d) => d.courseId === courseId);
   const isWorkspaceCourse = db.customCourses.some((c) => c.id === courseId);
@@ -123,10 +142,14 @@ export function getServerDocumentsByCourseId(
   return result;
 }
 
-export function getServerDocumentById(
+export async function getServerDocumentById(
   courseId: string,
   docId: string
-): CourseDocumentItem {
+): Promise<CourseDocumentItem> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseDocumentBundle(courseId, docId);
+    if (bundle) return bundle.document;
+  }
   const db = readServerDb();
   const custom = db.customDocuments.find((d) => d.id === docId);
   const base = custom ?? getDocumentById(courseId, docId);
@@ -135,9 +158,13 @@ export function getServerDocumentById(
   return merged.courseId === courseId ? merged : { ...merged, courseId };
 }
 
-export function getServerInspectionItems(
+export async function getServerInspectionItems(
   docId: string
-): DocumentInspectionItem[] {
+): Promise<DocumentInspectionItem[]> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseDocumentBundle("", docId);
+    if (bundle) return bundle.items;
+  }
   const db = readServerDb();
   if (db.itemsByDocId[docId]) {
     return db.itemsByDocId[docId];
@@ -145,12 +172,24 @@ export function getServerInspectionItems(
   return [...getDocumentInspectionItems(docId)];
 }
 
-export function getServerSlidesByDocId(docId: string): SlideDocument[] {
+export async function getServerSlidesByDocId(
+  docId: string
+): Promise<SlideDocument[]> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseDocumentBundle("", docId);
+    if (bundle) return bundle.slides;
+  }
   const db = readServerDb();
   return db.slidesByDocId[docId] ?? [];
 }
 
-export function getServerFlagsByCourseId(courseId: string): CourseFlagItem[] {
+export async function getServerFlagsByCourseId(
+  courseId: string
+): Promise<CourseFlagItem[]> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseCourseBundle(courseId);
+    if (bundle) return bundle.flags;
+  }
   const db = readServerDb();
   if (db.flagsByCourseId[courseId]) {
     return db.flagsByCourseId[courseId];
@@ -161,9 +200,13 @@ export function getServerFlagsByCourseId(courseId: string): CourseFlagItem[] {
   return [...getFlagsByCourseId(courseId)];
 }
 
-export function getServerMembersByCourseId(
+export async function getServerMembersByCourseId(
   courseId: string
-): CourseMemberItem[] {
+): Promise<CourseMemberItem[]> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseCourseBundle(courseId);
+    if (bundle) return bundle.members;
+  }
   const db = readServerDb();
   if (db.membersByCourseId[courseId]) {
     return db.membersByCourseId[courseId];
@@ -192,6 +235,15 @@ export function getServerMembersByCourseId(
     ];
   }
   return [...getMembersByCourseId(courseId)];
+}
+
+export async function getServerWorkspaceSnapshot(
+  userId?: string | null
+): Promise<ServerWorkspaceDb> {
+  if (isSupabaseServerConfigured() && userId) {
+    return loadSupabaseWorkspaceState(userId);
+  }
+  return readServerDb();
 }
 
 /* ─────────────────────────── Worker Result Mapping ─────────────────────────── */
@@ -268,7 +320,7 @@ export function mapWorkerIssueToItem(params: {
   };
 }
 
-export function buildDocumentFromWorkerInspection(params: {
+export async function buildDocumentFromWorkerInspection(params: {
   courseId: string;
   documentId: string;
   title: string;
@@ -278,7 +330,7 @@ export function buildDocumentFromWorkerInspection(params: {
   workspaceMode: "classroom_official" | "private_accommodation";
   inspection: InspectionResult;
   items: DocumentInspectionItem[];
-}): CourseDocumentItem {
+}): Promise<CourseDocumentItem> {
   const {
     courseId,
     documentId,
@@ -297,7 +349,18 @@ export function buildDocumentFromWorkerInspection(params: {
   const imagesWithAltVerified = Math.max(0, imagesTotal - stats.missing_alt);
   const headingsTotal = inspection.total_slides;
   const headingsVerified = Math.max(0, headingsTotal - stats.missing_titles);
-  const existingCount = getServerDocumentsByCourseId(courseId).length;
+  const existingCount = (await getServerDocumentsByCourseId(courseId)).length;
+
+  const equationsVerifiedCount = items.filter(
+    (i) => isFormulaIssue(i.issueType) && i.status === "verified"
+  ).length;
+  const totalChecks = equationsTotal + imagesTotal + headingsTotal;
+  const passedChecks =
+    equationsVerifiedCount + imagesWithAltVerified + headingsVerified;
+  const computedReadiness =
+    totalChecks > 0
+      ? Math.round((passedChecks / totalChecks) * 100)
+      : Math.round(inspection.readiness_score_initial);
 
   return {
     id: documentId,
@@ -308,35 +371,48 @@ export function buildDocumentFromWorkerInspection(params: {
     fileType,
     slideCount: inspection.total_slides,
     equationsTotal,
-    equationsVerified: items.filter(
-      (i) => isFormulaIssue(i.issueType) && i.status === "verified"
-    ).length,
+    equationsVerified: equationsVerifiedCount,
     imagesTotal,
     imagesWithAltVerified,
     headingsTotal,
     headingsVerified,
     imageOnlySlides: stats.image_only_slides,
     openFlags: 0,
-    readinessScore: Math.max(
-      0,
-      Math.min(100, Math.round(inspection.readiness_score_initial))
-    ),
+    readinessScore: Math.max(0, Math.min(100, computedReadiness)),
     status: "reviewing",
     rightsLabel:
       workspaceMode === "private_accommodation"
-        ? "ULD Private"
+        ? "Private Study"
         : "Author Authorized",
     uploadedBy: uploaderName,
     updatedAt: "Just inspected",
   };
 }
 
-export function saveInspectedDocumentToServerDb(params: {
+export async function saveInspectedDocumentToServerDb(params: {
   courseId: string;
   document: CourseDocumentItem;
   slides: SlideDocument[];
   items: DocumentInspectionItem[];
-}): ServerWorkspaceDb {
+  userId?: string | null;
+  fileBuffer?: Buffer;
+  contentType?: string;
+}): Promise<{
+  document: CourseDocumentItem;
+  items: DocumentInspectionItem[];
+}> {
+  if (isSupabaseServerConfigured() && params.userId) {
+    return saveInspectedDocumentToSupabase({
+      userId: params.userId,
+      courseId: params.courseId,
+      document: params.document,
+      slides: params.slides,
+      items: params.items,
+      fileBuffer: params.fileBuffer,
+      contentType: params.contentType,
+    });
+  }
+
   const db = readServerDb();
   const next: ServerWorkspaceDb = {
     ...db,
@@ -354,13 +430,14 @@ export function saveInspectedDocumentToServerDb(params: {
     },
   };
   writeServerDb(next);
-  return next;
+  return { document: params.document, items: params.items };
 }
 
 /* ─────────────────────────── Server Mutations ─────────────────────────── */
 
 export type ServerWorkspaceMutation =
   | { type: "add_or_join_course"; course: CourseCardItem }
+  | { type: "join_by_invite_code"; inviteCode: string; role?: CourseRole }
   | {
       type: "update_course_meta";
       courseId: string;
@@ -400,12 +477,21 @@ export type ServerWorkspaceMutation =
   | { type: "remove_member"; courseId: string; memberId: string }
   | { type: "reset_all" };
 
-export function applyServerWorkspaceMutation(
-  mutation: ServerWorkspaceMutation
-): ServerWorkspaceDb {
+export async function applyServerWorkspaceMutation(
+  mutation: ServerWorkspaceMutation,
+  userId?: string | null
+): Promise<{
+  state: ServerWorkspaceDb;
+  joinedCourseId?: string;
+  error?: string;
+}> {
+  if (isSupabaseServerConfigured() && userId) {
+    return applySupabaseWorkspaceMutation(userId, mutation);
+  }
+
   if (mutation.type === "reset_all") {
     writeServerDb({ ...EMPTY_DB });
-    return { ...EMPTY_DB };
+    return { state: { ...EMPTY_DB } };
   }
 
   const db = readServerDb();
@@ -423,6 +509,21 @@ export function applyServerWorkspaceMutation(
       break;
     }
 
+    case "join_by_invite_code": {
+      const cleanCode = mutation.inviteCode.trim().toUpperCase();
+      const found = db.customCourses.find(
+        (c) => c.inviteCode.toUpperCase() === cleanCode
+      );
+      if (!found) {
+        return {
+          state: db,
+          error: `No course matches invite code ${cleanCode}.`,
+        };
+      }
+      writeServerDb(db);
+      return { state: db, joinedCourseId: found.id };
+    }
+
     case "update_course_meta": {
       next = {
         ...db,
@@ -438,13 +539,16 @@ export function applyServerWorkspaceMutation(
     }
 
     case "update_inspection_item": {
-      const currentItems = getServerInspectionItems(mutation.docId);
+      const currentItems = await getServerInspectionItems(mutation.docId);
       const prevItem = currentItems.find((i) => i.id === mutation.itemId);
       const nextItems = currentItems.map((item) =>
         item.id === mutation.itemId ? { ...item, ...mutation.patch } : item
       );
 
-      const currentDoc = getServerDocumentById(mutation.courseId, mutation.docId);
+      const currentDoc = await getServerDocumentById(
+        mutation.courseId,
+        mutation.docId
+      );
       let equationsVerified = currentDoc.equationsVerified;
       let imagesWithAltVerified = currentDoc.imagesWithAltVerified;
       let headingsVerified = currentDoc.headingsVerified;
@@ -489,7 +593,7 @@ export function applyServerWorkspaceMutation(
       let openFlags = currentDoc.openFlags;
 
       if (mutation.patch.status === "verified") {
-        const existingFlags = getServerFlagsByCourseId(mutation.courseId);
+        const existingFlags = await getServerFlagsByCourseId(mutation.courseId);
         const hasOpen = existingFlags.some(
           (f) => f.issueId === mutation.itemId && f.status === "open"
         );
@@ -539,7 +643,10 @@ export function applyServerWorkspaceMutation(
     }
 
     case "publish_document": {
-      const currentDoc = getServerDocumentById(mutation.courseId, mutation.docId);
+      const currentDoc = await getServerDocumentById(
+        mutation.courseId,
+        mutation.docId
+      );
       const currentItems = db.itemsByDocId[mutation.docId];
       const nextItemsByDocId = currentItems
         ? {
@@ -576,8 +683,11 @@ export function applyServerWorkspaceMutation(
     }
 
     case "submit_student_flag": {
-      const currentDoc = getServerDocumentById(mutation.courseId, mutation.docId);
-      const currentItems = getServerInspectionItems(mutation.docId);
+      const currentDoc = await getServerDocumentById(
+        mutation.courseId,
+        mutation.docId
+      );
+      const currentItems = await getServerInspectionItems(mutation.docId);
       const targetItem = currentItems.find((i) => i.id === mutation.itemId);
       if (!targetItem) break;
 
@@ -592,7 +702,7 @@ export function applyServerWorkspaceMutation(
           : entry
       );
 
-      const existingFlags = getServerFlagsByCourseId(mutation.courseId);
+      const existingFlags = await getServerFlagsByCourseId(mutation.courseId);
       const wcagRef: "1.1.1" | "1.3.1" | "1.3.2" =
         mutation.category === "math_readout_issue"
           ? "1.3.1"
@@ -601,7 +711,7 @@ export function applyServerWorkspaceMutation(
             : "1.3.2";
 
       const newFlag: CourseFlagItem = {
-        id: `flag-${mutation.docId}-${targetItem.slideNumber}-${Date.now().toString().slice(-4)}`,
+        id: randomUUID(),
         courseId: mutation.courseId,
         documentId: mutation.docId,
         docWeekLabel: currentDoc.weekLabel,
@@ -646,7 +756,7 @@ export function applyServerWorkspaceMutation(
     }
 
     case "toggle_course_flag": {
-      const existingFlags = getServerFlagsByCourseId(mutation.courseId);
+      const existingFlags = await getServerFlagsByCourseId(mutation.courseId);
       const target = existingFlags.find((f) => f.id === mutation.flagId);
       if (!target) break;
 
@@ -668,7 +778,7 @@ export function applyServerWorkspaceMutation(
           : flag
       );
 
-      const docItems = getServerInspectionItems(target.documentId);
+      const docItems = await getServerInspectionItems(target.documentId);
       const nextDocItems = docItems.map((entry) => {
         if (entry.id !== target.issueId) return entry;
         if (nextStatus === "resolved") {
@@ -712,7 +822,7 @@ export function applyServerWorkspaceMutation(
     }
 
     case "add_member": {
-      const existing = getServerMembersByCourseId(mutation.courseId);
+      const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,
         membersByCourseId: {
@@ -724,7 +834,7 @@ export function applyServerWorkspaceMutation(
     }
 
     case "update_member_role": {
-      const existing = getServerMembersByCourseId(mutation.courseId);
+      const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,
         membersByCourseId: {
@@ -744,7 +854,7 @@ export function applyServerWorkspaceMutation(
     }
 
     case "remove_member": {
-      const existing = getServerMembersByCourseId(mutation.courseId);
+      const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,
         membersByCourseId: {
@@ -757,7 +867,7 @@ export function applyServerWorkspaceMutation(
   }
 
   writeServerDb(next);
-  return next;
+  return { state: next };
 }
 
 export function getSeededDocumentCount(): number {

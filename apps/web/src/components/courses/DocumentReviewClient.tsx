@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -42,10 +43,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { useReviewHotkeys } from "@/lib/hotkeys";
 import {
   canCreateOrUpload,
@@ -65,7 +69,8 @@ import {
   useWorkspaceStore,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
-import { compileLatexToMathML } from "@/lib/temml";
+import { formatHumanQualityNote } from "@/lib/quality-notes";
+import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import {
   isFormulaIssue,
@@ -95,9 +100,9 @@ const LATEX_SNIPPETS: readonly { label: string; snippet: string }[] = [
 function getIssueTypeLabel(issueType: IssueType): string {
   switch (issueType) {
     case "formula_omml":
-      return "OMML Equation";
+      return "Slide Equation";
     case "formula_bitmap":
-      return "Bitmap Formula";
+      return "Image Equation";
     case "missing_alt":
       return "Technical Figure";
     case "missing_title":
@@ -112,50 +117,14 @@ function getIssueTypeLabel(issueType: IssueType): string {
 function getOriginLabel(origin: DocumentInspectionItem["extractionOrigin"]): string {
   switch (origin) {
     case "deterministic_omml":
-      return "OpenXML <m:oMath>";
+      return "Native Slide Math";
     case "vision_llm_draft":
-      return "Vision Draft";
+      return "AI Draft";
     case "heuristic_candidate":
-      return "Heuristic Candidate";
+      return "Suggested Title";
     case "manual_author":
       return "Author / TA";
   }
-}
-
-/**
- * Generates a readable spoken English preview approximating NVDA + MathCAT
- * speech output so sighted TAs can audit how a blind student hears the formula.
- */
-function buildMathCatSpeechPreview(latex: string): string {
-  const cleaned = latex
-    .replace(/\\iint_\{([^}]+)\}/g, "double integral over $1 of ")
-    .replace(/\\int_\{([^}]+)\}\^\{([^}]+)\}/g, "integral from $1 to $2 of ")
-    .replace(/\\sum_\{([^}]+)\}\^\{([^}]+)\}/g, "sum from $1 to $2 of ")
-    .replace(/\\lim_\{([^}]+)\}/g, "limit as $1 of ")
-    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1 over $2")
-    .replace(/\\sqrt\{([^}]+)\}/g, "square root of $1, end root")
-    .replace(/\\to/g, " approaches ")
-    .replace(/\\infty/g, "infinity")
-    .replace(/\\pi/g, "pi")
-    .replace(/\\theta/g, "theta")
-    .replace(/\\alpha/g, "alpha")
-    .replace(/\\beta/g, "beta")
-    .replace(/\\Delta/g, "delta ")
-    .replace(/\\oplus/g, " XOR ")
-    .replace(/\\bullet/g, " times ")
-    .replace(/\\cos/g, " cosine ")
-    .replace(/\\sin/g, " sine ")
-    .replace(/\\left|\\right|\\bigl|\\bigr|\\quad|\\,|\\;/g, " ")
-    .replace(/\^2/g, " squared")
-    .replace(/\^\{([^}]+)\}/g, " to the power of $1")
-    .replace(/_\{([^}]+)\}/g, " sub $1")
-    .replace(/[{}]/g, "")
-    .replace(/=/g, " equals ")
-    .replace(/\+/g, " plus ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return cleaned || "Empty expression";
 }
 
 function SlideDiagramSpecimen({
@@ -284,6 +253,10 @@ export function DocumentReviewClient({
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -744,7 +717,7 @@ export function DocumentReviewClient({
           tone: "locked",
           text:
             data.error ??
-            `Publish locked (ADR-004): Verify ${counts.blockingFormulas} remaining equation${counts.blockingFormulas === 1 ? "" : "s"} individually first.`,
+            `Publish locked: Verify ${counts.blockingFormulas} remaining equation${counts.blockingFormulas === 1 ? "" : "s"} individually first.`,
         });
         return;
       }
@@ -764,9 +737,18 @@ export function DocumentReviewClient({
     }
   };
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
     setStatusMessage(null);
     setEditorError(null);
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -921,7 +903,7 @@ export function DocumentReviewClient({
                   <>
                     <Send aria-hidden="true" className="h-3.5 w-3.5" />
                     <span>
-                      {isPublishing ? "Publishing..." : "Publish HTML5 Reader"}
+                      {isPublishing ? "Publishing..." : "Publish Accessible Edition"}
                     </span>
                   </>
                 )}
@@ -1212,7 +1194,7 @@ export function DocumentReviewClient({
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                         <span className="inline-block rounded-[5px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.625rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                           {activeItem.cropImageBase64
-                            ? "Original Visual Crop (FastAPI)"
+                            ? "Original Slide Crop"
                             : "Extracted Bounding Box"}
                         </span>
                         {activeItem.suggestedDecorative && (
@@ -1266,9 +1248,9 @@ export function DocumentReviewClient({
                       )}
                     </div>
 
-                    {activeItem.qualityNote && (
-                      <p className="mt-2.5 rounded-[8px] border border-[#D97706]/30 bg-[#FEF3C7]/55 px-3 py-2 font-mono text-[0.75rem] text-[#92400E]">
-                        Worker diagnostic: {activeItem.qualityNote}
+                    {formatHumanQualityNote(activeItem.qualityNote) && (
+                      <p className="mt-2.5 rounded-[8px] border border-[#D97706]/30 bg-[#FEF3C7]/55 px-3 py-2 text-[0.75rem] font-medium leading-[1.45] text-[#92400E]">
+                        {formatHumanQualityNote(activeItem.qualityNote)}
                       </p>
                     )}
 
@@ -1373,15 +1355,15 @@ export function DocumentReviewClient({
                       className="text-[0.9375rem] font-bold text-[#16181A]"
                     >
                       {isFormula
-                        ? "Live Presentation MathML Output (Temml W3C)"
-                        : "Live Accessible HTML5 Output Preview"}
+                        ? "Live Screen-Reader Math Preview"
+                        : "Live Accessible Reader Preview"}
                     </h2>
 
                     {isFormula ? (
                       liveCompile?.valid ? (
                         <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
                           <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span>Temml Valid • MathML Ready</span>
+                          <span>Valid • Screen-Reader Ready</span>
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
@@ -1432,7 +1414,7 @@ export function DocumentReviewClient({
                       <div className="rounded-[10px] border border-[#ECEAE4] bg-[#FAF9F5] px-3.5 py-2.5">
                         <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                           <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
-                          <span>NVDA + MathCAT Spoken Readout Preview</span>
+                          <span>Spoken Readout Preview (Screen Reader)</span>
                         </div>
                         <p className="mt-1 font-mono text-[0.75rem] leading-[1.5] text-[#16181A]">
                           &ldquo;{speechPreview}&rdquo;
@@ -1443,8 +1425,8 @@ export function DocumentReviewClient({
                     <div className="mt-3 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
                       <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
                         {activeItem.issueType === "missing_title"
-                          ? "<h2> SEMANTIC SLIDE HEADING"
-                          : "<figure> / <figcaption> SCREEN-READER OUTPUT"}
+                          ? "SLIDE HEADING PREVIEW"
+                          : "SCREEN-READER DESCRIPTION PREVIEW"}
                       </div>
                       <p className="mt-1.5 text-[0.9375rem] font-medium leading-[1.55] text-[#16181A]">
                         {activeDraft.trim() || "Enter accessible text below..."}
@@ -1475,7 +1457,7 @@ export function DocumentReviewClient({
                       className="mt-1 text-[0.75rem] text-[#5C646D]"
                     >
                       {isFormula
-                        ? "Compare the live MathML output above against the original slide crop on the left. Every equation emits <annotation encoding=\"application/x-tex\">."
+                        ? "Compare the live preview above against the original slide crop on the left. Students can navigate every term by audio or copy the LaTeX source."
                         : "Describe diagram type, axes or inputs, and the core STEM relationship concisely without redundant 'Image of' prefixes."}
                     </p>
 
@@ -1548,7 +1530,7 @@ export function DocumentReviewClient({
                   <div className="mt-5 flex flex-col gap-3 border-t border-[#ECEAE4] pt-4 sm:flex-row sm:items-center sm:justify-between">
                     <p className="max-w-[20rem] text-[0.75rem] font-medium text-[#5C646D]">
                       {isFormula
-                        ? "ADR-004: Individual human sign-off required per equation (no bulk approval)."
+                        ? "Human sign-off is required individually for each equation (no bulk approval)."
                         : "Verified descriptions sync directly to the Accessible HTML5 Reader."}
                     </p>
 
@@ -1561,7 +1543,7 @@ export function DocumentReviewClient({
                             onClick={() => void handleRetryFormulaViaWorker()}
                             className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#92400E]/40 bg-[#FEF3C7] px-3 py-1.5 text-[0.8125rem] font-semibold text-[#92400E] transition-colors hover:bg-[#FDE68A] disabled:opacity-60"
                           >
-                            <span>Try 1x Worker Auto-Fix</span>
+                            <span>Auto-Fix Formula</span>
                           </button>
                         )}
 

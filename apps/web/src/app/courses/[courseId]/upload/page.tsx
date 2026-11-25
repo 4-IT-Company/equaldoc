@@ -15,7 +15,7 @@ export async function generateMetadata({
   params,
 }: CourseUploadPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
+  const course = await getServerCourseById(courseId);
 
   return {
     title: `Upload Lecture Deck — ${course.courseCode} | Equadoc`,
@@ -27,8 +27,8 @@ export default async function CourseUploadPage({
   params,
 }: CourseUploadPageProps) {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
-  const documents = getServerDocumentsByCourseId(course.id);
+  const course = await getServerCourseById(courseId);
+  const documents = await getServerDocumentsByCourseId(course.id);
 
   return (
     <CourseDetailClient

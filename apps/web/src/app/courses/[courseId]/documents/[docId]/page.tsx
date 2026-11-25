@@ -16,8 +16,10 @@ export async function generateMetadata({
   params,
 }: DocumentOverviewPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
 
   return {
     title: `${document.title} — ${course.courseCode} | Equadoc`,
@@ -29,9 +31,11 @@ export default async function DocumentOverviewPage({
   params,
 }: DocumentOverviewPageProps) {
   const { courseId, docId } = await params;
-  const course = getServerCourseById(courseId);
-  const document = getServerDocumentById(courseId, docId);
-  const items = getServerInspectionItems(document.id);
+  const [course, document] = await Promise.all([
+    getServerCourseById(courseId),
+    getServerDocumentById(courseId, docId),
+  ]);
+  const items = await getServerInspectionItems(document.id);
 
   return (
     <DocumentOverviewClient

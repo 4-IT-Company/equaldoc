@@ -18,7 +18,7 @@ export interface DemoSession {
   role: CourseRole;
   roleLabel: string;
   workspaceMode: WorkspaceMode;
-  isSimulated: true;
+  isSimulated: boolean;
   signedInAt: string;
 }
 
@@ -71,7 +71,7 @@ export const DEMO_ACCOUNTS: readonly DemoAccount[] = [
     password: "Equadoc2026!",
     role: "volunteer",
     roleLabel: "Peer Volunteer",
-    roleBadge: "ULD",
+    roleBadge: "Volunteer",
     roleDescription: "Refine technical alt-text & flagged items",
     workspaceMode: "private_accommodation",
   },
@@ -227,4 +227,70 @@ export function registerDemoAccount(input: {
 
   saveDemoSession(session);
   return session;
+}
+
+/**
+ * Synchronizes client session state from the authoritative Supabase SSR
+ * session (`GET /api/auth/session`). Returns null if signed out on server.
+ */
+export async function syncAuthSessionFromServer(): Promise<DemoSession | null> {
+  if (typeof window === "undefined") return null;
+  try {
+    const res = await fetch("/api/auth/session", { cache: "no-store" });
+    if (!res.ok) return getDemoSession();
+    const data = (await res.json()) as {
+      authenticated?: boolean;
+      supabaseConfigured?: boolean;
+      session?: DemoSession | null;
+    };
+    if (!data.supabaseConfigured) {
+      return getDemoSession();
+    }
+    if (data.authenticated && data.session) {
+      saveDemoSession(data.session);
+      return data.session;
+    }
+    clearDemoSession();
+    return null;
+  } catch {
+    return getDemoSession();
+  }
+}
+
+/**
+ * Signs into a real Supabase Auth demo persona via `POST /api/auth/demo-login`
+ * so even 1-click role switches hold real Supabase JWT cookies & `auth.uid()`.
+ */
+export async function signInWithSupabaseDemoPersona(
+  role: CourseRole
+): Promise<{ session: DemoSession; mode: string }> {
+  const res = await fetch("/api/auth/demo-login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    mode?: string;
+    session?: DemoSession;
+    error?: string;
+  };
+  if (!res.ok || !payload.session) {
+    throw new Error(payload.error || "Failed to switch Supabase demo role.");
+  }
+  saveDemoSession(payload.session);
+  return { session: payload.session, mode: payload.mode ?? "supabase_auth" };
+}
+
+/**
+ * Destroys Supabase SSR session cookies and clears local session storage.
+ */
+export async function signOutCompletely(): Promise<void> {
+  clearDemoSession();
+  if (typeof window === "undefined") return;
+  try {
+    await fetch("/api/auth/signout", { method: "POST" });
+  } catch {
+    // Best-effort cookie cleanup
+  }
 }

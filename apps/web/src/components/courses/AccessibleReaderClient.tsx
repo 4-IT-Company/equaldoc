@@ -39,10 +39,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   canCreateOrUpload,
   getFlagsByCourseId,
@@ -62,7 +65,7 @@ import {
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
 import { ReaderReportRequestSchema } from "@/lib/schemas";
-import { compileLatexToMathML } from "@/lib/temml";
+import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import type { SlideDocument } from "@/types/worker";
 import {
@@ -78,6 +81,7 @@ export interface AccessibleReaderClientProps {
   document: CourseDocumentItem;
   initialItems: readonly DocumentInspectionItem[];
   initialSlides?: readonly SlideDocument[];
+  isAuthenticatedSession?: boolean;
 }
 
 const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[2]);
@@ -103,38 +107,6 @@ const REPORT_CATEGORIES: readonly {
     hint: "Slide headings, captions, or equations read out of logical sequence.",
   },
 ] as const;
-
-function buildMathCatSpeechPreview(latex: string): string {
-  const cleaned = latex
-    .replace(/\\iint_\{([^}]+)\}/g, "double integral over $1 of ")
-    .replace(/\\int_\{([^}]+)\}\^\{([^}]+)\}/g, "integral from $1 to $2 of ")
-    .replace(/\\sum_\{([^}]+)\}\^\{([^}]+)\}/g, "sum from $1 to $2 of ")
-    .replace(/\\lim_\{([^}]+)\}/g, "limit as $1 of ")
-    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, "$1 over $2")
-    .replace(/\\sqrt\{([^}]+)\}/g, "square root of $1, end root")
-    .replace(/\\to/g, " approaches ")
-    .replace(/\\infty/g, "infinity")
-    .replace(/\\pi/g, "pi")
-    .replace(/\\theta/g, "theta")
-    .replace(/\\alpha/g, "alpha")
-    .replace(/\\beta/g, "beta")
-    .replace(/\\Delta/g, "delta ")
-    .replace(/\\oplus/g, " XOR ")
-    .replace(/\\bullet/g, " times ")
-    .replace(/\\cos/g, " cosine ")
-    .replace(/\\sin/g, " sine ")
-    .replace(/\\left|\\right|\\bigl|\\bigr|\\quad|\\,|\\;/g, " ")
-    .replace(/\^2/g, " squared")
-    .replace(/\^\{([^}]+)\}/g, " to the power of $1")
-    .replace(/_\{([^}]+)\}/g, " sub $1")
-    .replace(/[{}]/g, "")
-    .replace(/=/g, " equals ")
-    .replace(/\+/g, " plus ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  return cleaned || "Empty expression";
-}
 
 function ReaderFigureSvg({
   courseId,
@@ -243,6 +215,7 @@ export function AccessibleReaderClient({
   document: initialDoc,
   initialItems,
   initialSlides = [],
+  isAuthenticatedSession = false,
 }: AccessibleReaderClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
@@ -256,6 +229,10 @@ export function AccessibleReaderClient({
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -346,7 +323,12 @@ export function AccessibleReaderClient({
   const [flagNote, setFlagNote] = useState("");
   const [flagError, setFlagError] = useState<string | null>(null);
 
-  const allowEdit = canCreateOrUpload(session.role);
+  const isPublicShowcase =
+    initialCourse.id === "calc-2" &&
+    initialDoc.id === "bab-4-integral" &&
+    (isSupabaseConfigured() ? !isAuthenticatedSession : !rawSession);
+
+  const allowEdit = !isPublicShowcase && canCreateOrUpload(session.role);
   const openFlagCount = courseOpenFlagCount;
 
   const compiledMathMap = useMemo(() => {
@@ -426,6 +408,12 @@ export function AccessibleReaderClient({
   }, []);
 
   const handleOpenFlagModal = (item: DocumentInspectionItem) => {
+    if (isPublicShowcase) {
+      setLiveAnnouncement(
+        "This is a read-only public sample lesson. Sign in to flag items in your courses."
+      );
+      return;
+    }
     setFlagCategory(
       isFormulaIssue(item.issueType) ? "math_readout_issue" : "unclear_alt"
     );
@@ -507,7 +495,16 @@ export function AccessibleReaderClient({
     }
   };
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -535,6 +532,8 @@ export function AccessibleReaderClient({
     currentCourseId: course.id,
     currentDocId: doc.id,
     openFlagCount,
+    allowStaffTools: allowEdit,
+    hideSidebar: isPublicShowcase,
     onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
   });
 
@@ -550,45 +549,62 @@ export function AccessibleReaderClient({
       {/* Sticky Top Reader Toolbar */}
       <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
-            onClick={openMobileMenu}
-            aria-label="Open navigation menu"
-            className="flex min-h-[2.5rem] min-w-[2.5rem] shrink-0 cursor-pointer items-center justify-center rounded-[9px] border border-[#E4E2DC] text-[#16181A] hover:bg-[#F7F5F0] lg:hidden"
-          >
-              <Menu aria-hidden="true" className="h-5 w-5" />
-            </button>
+          {isPublicShowcase ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <Link
+                href={ROUTES.home}
+                className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] border border-[#E4E2DC] bg-[#FAF9F5] px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+              >
+                <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Back to Home</span>
+              </Link>
+              <span className="rounded-full border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                Sample Accessible Lesson
+              </span>
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={openMobileMenu}
+                aria-label="Open navigation menu"
+                className="flex min-h-[2.5rem] min-w-[2.5rem] shrink-0 cursor-pointer items-center justify-center rounded-[9px] border border-[#E4E2DC] text-[#16181A] hover:bg-[#F7F5F0] lg:hidden"
+              >
+                <Menu aria-hidden="true" className="h-5 w-5" />
+              </button>
 
-            <nav aria-label="Breadcrumbs" className="equadoc-breadcrumb min-w-0">
-              <ol className="flex flex-wrap items-center gap-2 text-[0.875rem]">
-                <li>
-                  <Link
-                    href={ROUTES.courses}
-                    className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
-                  >
-                    Courses
-                  </Link>
-                </li>
-                <li className="flex items-center">
-                  <Link
-                    href={ROUTES.courseDetail(course.id)}
-                    className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
-                  >
-                    {course.courseCode}
-                  </Link>
-                </li>
-                <li className="flex items-center">
-                  <Link
-                    href={ROUTES.documentRead(course.id, doc.id)}
-                    aria-current="page"
-                    className="font-bold text-[#16181A] underline-offset-4 hover:underline"
-                  >
-                    {doc.weekLabel} Reader
-                  </Link>
-                </li>
-              </ol>
-            </nav>
-          </div>
+              <nav aria-label="Breadcrumbs" className="equadoc-breadcrumb min-w-0">
+                <ol className="flex flex-wrap items-center gap-2 text-[0.875rem]">
+                  <li>
+                    <Link
+                      href={ROUTES.courses}
+                      className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
+                    >
+                      Courses
+                    </Link>
+                  </li>
+                  <li className="flex items-center">
+                    <Link
+                      href={ROUTES.courseDetail(course.id)}
+                      className="font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
+                    >
+                      {course.courseCode}
+                    </Link>
+                  </li>
+                  <li className="flex items-center">
+                    <Link
+                      href={ROUTES.documentRead(course.id, doc.id)}
+                      aria-current="page"
+                      className="font-bold text-[#16181A] underline-offset-4 hover:underline"
+                    >
+                      {doc.weekLabel} Reader
+                    </Link>
+                  </li>
+                </ol>
+              </nav>
+            </>
+          )}
+        </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Low-Vision Text Scale & High Contrast Controls (WCAG 1.4.4) */}
@@ -639,45 +655,57 @@ export function AccessibleReaderClient({
               </button>
             </div>
 
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Staff Quick Shortcut to Side-by-Side Review */}
-            {allowEdit && (
+            {isPublicShowcase ? (
               <Link
-                href={ROUTES.documentReview(course.id, doc.id)}
-                className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                href={ROUTES.login}
+                className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
               >
-                <ClipboardEdit aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Edit in Review</span>
+                <span>Sign In to Workspace</span>
+                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
               </Link>
-            )}
+            ) : (
+              <>
+                {/* Compact Demo Role Switcher */}
+                <div
+                  role="group"
+                  aria-label="Switch active demo role"
+                  className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
+                >
+                  {DEMO_ACCOUNTS.map((account) => {
+                    const isCurrent = session.role === (account.role as CourseRole);
+                    return (
+                      <button
+                        key={account.role}
+                        type="button"
+                        aria-pressed={isCurrent}
+                        onClick={() => handleRoleSwitch(account)}
+                        className={cn(
+                          "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
+                          isCurrent
+                            ? "bg-[#0B5D6B] text-white"
+                            : "text-[#5C646D] hover:text-[#16181A]"
+                        )}
+                      >
+                        {account.roleBadge}
+                      </button>
+                    );
+                  })}
+                </div>
 
-            <WorkspaceGuideButton pageId="accessible-reader" />
+                {/* Staff Quick Shortcut to Side-by-Side Review */}
+                {allowEdit && (
+                  <Link
+                    href={ROUTES.documentReview(course.id, doc.id)}
+                    className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                  >
+                    <ClipboardEdit aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Edit in Review</span>
+                  </Link>
+                )}
+
+                <WorkspaceGuideButton pageId="accessible-reader" />
+              </>
+            )}
           </div>
         </header>
 
@@ -952,20 +980,22 @@ export function AccessibleReaderClient({
                           </button>
                         )}
 
-                        <button
-                          type="button"
-                          onClick={() => handleOpenFlagModal(item)}
-                          className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
-                        >
-                          <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                          <span>
-                            Flag Element
-                            <span className="sr-only">
-                              {" "}
-                              on Slide {item.slideNumber}
+                        {!isPublicShowcase && (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenFlagModal(item)}
+                            className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                          >
+                            <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                            <span>
+                              Flag Element
+                              <span className="sr-only">
+                                {" "}
+                                on Slide {item.slideNumber}
+                              </span>
                             </span>
-                          </span>
-                        </button>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -978,15 +1008,19 @@ export function AccessibleReaderClient({
                       {item.slideTitle}
                     </h2>
 
-                    <p
-                      className={cn(
-                        "mt-2 text-pretty",
-                        bodySizeClass,
-                        highContrast ? "text-[#000000]" : "text-[#5C646D]"
+                    {item.contextCaption &&
+                      item.contextCaption.trim().toLowerCase() !==
+                        item.slideTitle.trim().toLowerCase() && (
+                        <p
+                          className={cn(
+                            "mt-2 text-pretty",
+                            bodySizeClass,
+                            highContrast ? "text-[#000000]" : "text-[#5C646D]"
+                          )}
+                        >
+                          {item.contextCaption}
+                        </p>
                       )}
-                    >
-                      {item.contextCaption}
-                    </p>
 
                     {/* Native MathML Block OR Semantic <figure> / <figcaption> Block */}
                     {isFormula ? (
@@ -1020,7 +1054,7 @@ export function AccessibleReaderClient({
                               aria-hidden="true"
                               className="h-3.5 w-3.5 text-[#0B5D6B]"
                             />
-                            <span>Spoken Math Readout (NVDA + MathCAT)</span>
+                            <span>Spoken Readout Preview (Screen Reader)</span>
                           </div>
                           <p className="mt-1 text-pretty font-mono text-[0.75rem] leading-[1.5] text-[#16181A]">
                             &ldquo;{buildMathCatSpeechPreview(item.latexOrText)}
@@ -1098,7 +1132,7 @@ export function AccessibleReaderClient({
                       Slide {tbl.slideIndex}
                     </span>
                     <span className="rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
-                      OpenXML Native Table &bull; WCAG 1.3.1
+                      Slide Native Table &bull; WCAG 1.3.1
                     </span>
                   </div>
                   <h2

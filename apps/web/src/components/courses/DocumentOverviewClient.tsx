@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -35,10 +35,13 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   canCreateOrUpload,
   getFlagsByCourseId,
@@ -77,9 +80,9 @@ const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
 function getIssueTypeLabel(issueType: IssueType): string {
   switch (issueType) {
     case "formula_omml":
-      return "OMML Equation";
+      return "Slide Equation";
     case "formula_bitmap":
-      return "Bitmap Formula";
+      return "Image Equation";
     case "missing_alt":
       return "Technical Figure";
     case "missing_title":
@@ -94,11 +97,11 @@ function getIssueTypeLabel(issueType: IssueType): string {
 function getOriginLabel(origin: DocumentInspectionItem["extractionOrigin"]): string {
   switch (origin) {
     case "deterministic_omml":
-      return "OpenXML <m:oMath>";
+      return "Native Slide Math";
     case "vision_llm_draft":
-      return "Vision Draft";
+      return "AI Draft";
     case "heuristic_candidate":
-      return "Heuristic Candidate";
+      return "Suggested Title";
     case "manual_author":
       return "Author / TA";
   }
@@ -116,6 +119,10 @@ export function DocumentOverviewClient({
     getDemoSessionSnapshot,
     () => null
   );
+
+  useEffect(() => {
+    void syncAuthSessionFromServer();
+  }, []);
 
   const session = useMemo<DemoSession>(() => {
     if (!rawSession) return DEFAULT_SESSION;
@@ -253,8 +260,17 @@ export function DocumentOverviewClient({
     });
   }, [items, activeFilter, searchQuery]);
 
-  const handleRoleSwitch = (account: DemoAccount) => {
+  const handleRoleSwitch = async (account: DemoAccount) => {
     setPublishFeedback(null);
+    if (isSupabaseConfigured()) {
+      try {
+        await signInWithSupabaseDemoPersona(account.role);
+        router.refresh();
+        return;
+      } catch {
+        // Fallback below
+      }
+    }
     saveDemoSession(buildSessionFromAccount(account));
   };
 
@@ -305,9 +321,9 @@ export function DocumentOverviewClient({
         setPublishFeedback({
           tone: "locked",
           message: slidesList
-            ? `Publish locked (ADR-004): Verify ${blockingFormulaCount} pending equation${blockingFormulaCount === 1 ? "" : "s"} (${slidesList}) side-by-side before publishing.`
+            ? `Publish locked: Verify ${blockingFormulaCount} pending equation${blockingFormulaCount === 1 ? "" : "s"} (${slidesList}) side-by-side before publishing.`
             : data.error ??
-              "Publish locked (ADR-004): All mathematical equations must be verified side-by-side first.",
+              "Publish locked: All mathematical equations must be verified side-by-side first.",
         });
         return;
       }
@@ -557,7 +573,7 @@ export function DocumentOverviewClient({
                             <span>
                               {isPublishing
                                 ? "Publishing..."
-                                : "Publish HTML5 Reader"}
+                                : "Publish Accessible Edition"}
                             </span>
                           </>
                         )}
@@ -596,7 +612,7 @@ export function DocumentOverviewClient({
                 )}
                 <div className="min-w-0">
                   <div className="text-[0.75rem] font-bold text-[#16181A]">
-                    MathML Equation Gate (ADR-004)
+                    MathML Equation Sign-Off Gate
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
                     {doc.equationsTotal === 0
@@ -778,7 +794,7 @@ export function DocumentOverviewClient({
                 {doc.equationsTotal === 0
                   ? "No formulas in this deck"
                   : blockingFormulaCount === 0
-                    ? "All expressions passed Temml"
+                    ? "All formulas passed validation"
                     : `${blockingFormulaCount} blocking equation${blockingFormulaCount === 1 ? "" : "s"}`}
               </p>
             </div>
@@ -832,7 +848,7 @@ export function DocumentOverviewClient({
               </div>
               <p className="mt-2 text-[0.75rem] font-medium text-[#5C646D]">
                 {doc.imageOnlySlides > 0
-                  ? `${doc.imageOnlySlides} image-only • ${doc.openFlags} flags`
+                  ? `${doc.imageOnlySlides} image-only • ${doc.openFlags} ${doc.openFlags === 1 ? "flag" : "flags"}`
                   : `${doc.openFlags} open student flag${doc.openFlags === 1 ? "" : "s"}`}
               </p>
             </div>
@@ -1048,7 +1064,7 @@ export function DocumentOverviewClient({
                                   />
                                 ) : (
                                   <div className="rounded-[9px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3 py-2 text-[0.75rem] font-semibold text-[#991B1B]">
-                                    Temml syntax error — requires manual edit
+                                    Formula syntax needs manual edit
                                   </div>
                                 )}
                                 <code className="block truncate font-mono text-[0.6875rem] text-[#5C646D]">

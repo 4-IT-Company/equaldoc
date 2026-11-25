@@ -151,15 +151,54 @@ function updateState(
   writeState(next);
 }
 
-function persistMutationToServer(payload: Record<string, unknown>): void {
-  if (typeof window === "undefined") return;
-  void fetch("/api/workspace", {
+function persistMutationToServer(
+  payload: Record<string, unknown>,
+  options?: { syncBack?: boolean }
+): Promise<{
+  ok: boolean;
+  joinedCourseId?: string;
+  error?: string;
+  state?: Partial<DemoWorkspaceState>;
+}> {
+  if (typeof window === "undefined") {
+    return Promise.resolve({ ok: true });
+  }
+  return fetch("/api/workspace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-  }).catch(() => {
-    // Optimistic client state stays intact if network temporarily unavailable
-  });
+  })
+    .then(async (res) => {
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        joinedCourseId?: string;
+        error?: string;
+        state?: Partial<DemoWorkspaceState>;
+      };
+      if (res.ok && options?.syncBack && data.state) {
+        writeState(normalizeState(data.state));
+      }
+      return {
+        ok: res.ok,
+        joinedCourseId: data.joinedCourseId,
+        error: data.error,
+        state: data.state,
+      };
+    })
+    .catch(() => ({ ok: false, error: "Network error reaching workspace API." }));
+}
+
+export function clearClientWorkspaceCache(): void {
+  if (typeof window === "undefined") return;
+  memoryState = EMPTY_STATE;
+  memoryInitialized = true;
+  stateVersion += 1;
+  try {
+    window.localStorage.removeItem(DEMO_WORKSPACE_STORAGE_KEY);
+    window.dispatchEvent(new Event(WORKSPACE_STORE_EVENT));
+  } catch {
+    // Ignore storage access errors
+  }
 }
 
 /**
@@ -404,8 +443,8 @@ export function selectActiveRemediations(
       const formulaCount = hasItems
         ? items.filter((item) => isFormulaIssue(item.issueType)).length
         : doc.equationsTotal;
-      const itemUnit: "Equations" | "Visuals" =
-        formulaCount >= totalCount / 2 ? "Equations" : "Visuals";
+      const itemUnit: "Equations" | "Items" =
+        formulaCount >= totalCount / 2 ? "Equations" : "Items";
 
       activeCards.push({
         id: `rem-${doc.id}`,
@@ -442,7 +481,39 @@ export function addOrJoinCourseInStore(course: CourseCardItem): void {
       customCourses: [course, ...prev.customCourses],
     };
   });
-  persistMutationToServer({ type: "add_or_join_course", course });
+  void persistMutationToServer({ type: "add_or_join_course", course });
+}
+
+export async function addOrJoinCourseAsync(
+  course: CourseCardItem
+): Promise<{ ok: boolean; error?: string }> {
+  updateState((prev) => {
+    if (prev.customCourses.some((c) => c.id === course.id)) {
+      return prev;
+    }
+    return {
+      ...prev,
+      customCourses: [course, ...prev.customCourses],
+    };
+  });
+  return persistMutationToServer({ type: "add_or_join_course", course });
+}
+
+export async function joinByInviteCodeAsync(
+  inviteCode: string,
+  role?: CourseRole
+): Promise<{ ok: boolean; joinedCourseId?: string; message: string }> {
+  const result = await persistMutationToServer(
+    { type: "join_by_invite_code", inviteCode, role },
+    { syncBack: true }
+  );
+  if (result.ok && result.joinedCourseId) {
+    return { ok: true, joinedCourseId: result.joinedCourseId, message: "Joined" };
+  }
+  return {
+    ok: false,
+    message: result.error || `Invite code ${inviteCode} was not found.`,
+  };
 }
 
 export function updateCourseMetaInStore(
@@ -637,7 +708,7 @@ export function publishDocumentInStore(
   courseId: string,
   docId: string,
   fallbackDoc: CourseDocumentItem
-): void {
+): Promise<{ ok: boolean }> {
   updateState((prev) => {
     const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
     return {
@@ -655,7 +726,10 @@ export function publishDocumentInStore(
     };
   });
 
-  persistMutationToServer({ type: "publish_document", courseId, docId });
+  return persistMutationToServer(
+    { type: "publish_document", courseId, docId },
+    { syncBack: true }
+  );
 }
 
 export function submitStudentFlagInStore(params: {
@@ -750,16 +824,19 @@ export function submitStudentFlagInStore(params: {
     };
   });
 
-  persistMutationToServer({
-    type: "submit_student_flag",
-    courseId,
-    docId: doc.id,
-    itemId: item.id,
-    category,
-    categoryLabel,
-    note,
-    reportedBy,
-  });
+  void persistMutationToServer(
+    {
+      type: "submit_student_flag",
+      courseId,
+      docId: doc.id,
+      itemId: item.id,
+      category,
+      categoryLabel,
+      note,
+      reportedBy,
+    },
+    { syncBack: true }
+  );
 }
 
 export function toggleCourseFlagStatusInStore(params: {
@@ -840,12 +917,15 @@ export function toggleCourseFlagStatusInStore(params: {
     };
   });
 
-  persistMutationToServer({
-    type: "toggle_course_flag",
-    courseId,
-    flagId,
-    resolvedBy,
-  });
+  void persistMutationToServer(
+    {
+      type: "toggle_course_flag",
+      courseId,
+      flagId,
+      resolvedBy,
+    },
+    { syncBack: true }
+  );
 
   return updatedTarget;
 }
@@ -869,7 +949,10 @@ export function addCourseMemberInStore(
     };
   });
 
-  persistMutationToServer({ type: "add_member", courseId, member });
+  void persistMutationToServer(
+    { type: "add_member", courseId, member },
+    { syncBack: true }
+  );
 }
 
 export function updateCourseMemberRoleInStore(
@@ -942,6 +1025,30 @@ export function resetDemoWorkspaceStore(options?: {
     // Ignore
   }
   persistMutationToServer({ type: "reset_all" });
+}
+
+export async function loadFullDemoWorkspace(): Promise<{
+  state: DemoWorkspaceState;
+  mode: string;
+}> {
+  const res = await fetch("/api/workspace/demo", {
+    method: "POST",
+  });
+  const payload = (await res.json()) as {
+    ok?: boolean;
+    mode?: string;
+    state?: Partial<DemoWorkspaceState>;
+    error?: string;
+  };
+  if (!res.ok || !payload.state) {
+    throw new Error(payload.error || "Could not load the full demo workspace.");
+  }
+  const normalized = normalizeState(payload.state);
+  writeState(normalized);
+  return {
+    state: normalized,
+    mode: payload.mode ?? "live_worker",
+  };
 }
 
 export function getCourseModeOverride(

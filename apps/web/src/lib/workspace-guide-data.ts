@@ -64,7 +64,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Upload & Inspect Slides",
         detail:
-          "Add .pptx or .pdf decks inside any course so Equadoc extracts equations, diagrams, and slide headings deterministically.",
+          "Add .pptx or .pdf decks inside any course so Equadoc extracts equations, diagrams, and slide headings cleanly.",
       },
       {
         title: "Verify Side-by-Side",
@@ -81,12 +81,12 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
   volunteer: {
     role: "volunteer",
     roleLabel: "Peer Volunteer",
-    roleBadge: "ULD",
+    roleBadge: "Volunteer",
     tagline: "Alt-text drafting & flag resolution",
     summary:
-      "Support campus disability units by writing clear technical alt-text for STEM diagrams and resolving student-flagged blocks.",
+      "Support campus disability teams by writing clear technical alt-text for STEM diagrams and resolving student-flagged blocks.",
     capabilities: [
-      "Private ULD Decks",
+      "Private Study Decks",
       "Draft Alt-Text",
       "Mark Decorative",
       "Resolve Flags",
@@ -95,7 +95,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Open Assigned Study Decks",
         detail:
-          "Filter courses by Private mode to work inside restricted ULD accommodation decks or collaborative classroom courses.",
+          "Filter courses by Private mode to work inside restricted accommodation decks or collaborative classroom courses.",
       },
       {
         title: "Describe Figures Clearly",
@@ -157,12 +157,12 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Set Up Official Classrooms",
         detail:
-          "Create Classroom Official courses, share or rotate invite codes, and manage TA, ULD Volunteer, and Student access.",
+          "Create Classroom Official courses, share or rotate invite codes, and manage TA, Peer Volunteer, and Student access.",
       },
       {
         title: "Monitor Readiness & Gates",
         detail:
-          "Track course-wide WCAG 2.2 AA readiness bars and inspect ADR-004 formula verification gates on every deck.",
+          "Track course-wide WCAG 2.2 AA readiness bars and verify equation sign-off gates on every deck.",
       },
       {
         title: "Publish Verified Courseware",
@@ -179,7 +179,7 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
     title: "Courses Workspace",
     subtitle: "Overview, live remediation queue, and course directory.",
     tips: [
-      "Use Official and Private filters to separate lecturer-authorized courses from restricted ULD accommodation decks.",
+      "Use Official and Private filters to separate lecturer-authorized courses from restricted private study decks.",
       "Switch demo roles anytime from the topbar link or right-hand profile card to preview role permissions.",
     ],
     shortcuts: [
@@ -204,7 +204,7 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
   "document-overview": {
     id: "document-overview",
     title: "Document Overview",
-    subtitle: "Pre-publish ADR-004 gates and per-slide issue queue.",
+    subtitle: "Pre-publish verification gates and per-slide issue queue.",
     tips: [
       "Publish stays locked until every detected equation is verified individually and passes Temml MathML compilation.",
       "Filter the slide inventory by Action Needed, Equations, or Visuals to prioritize remaining remediation.",
@@ -261,7 +261,7 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
     title: "Members & Access",
     subtitle: "Classroom mode toggle, invite rotation, and role management.",
     tips: [
-      "Switch between Classroom Official and Private Study (ULD) to reflect content rights and RLS isolation.",
+      "Switch between Classroom Official and Private Study to reflect content rights and strict access isolation.",
       "Rotate the invite code whenever you need to revoke an older enrollment link.",
     ],
     shortcuts: [
@@ -301,7 +301,7 @@ export function getTourStepsForPage(
         title: isStudent ? "Join a Course with Code" : "Create or Join Courses",
         description: isStudent
           ? "Enter a classroom invite code (try demo code CALC26 or LIN26) to access verified HTML5 + MathML lecture decks."
-          : "Enroll in a course using Join Code (CALC26 or LIN26), or spin up a new blank Classroom Official or Private ULD course workspace.",
+          : "Enroll in a course using Join Code (CALC26 or LIN26), or spin up a new Classroom Official or Private Study workspace.",
         preferredPlacement: "bottom",
       },
       {
@@ -328,7 +328,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="role-switcher"]',
         title: "Active Role & Quick Switcher",
         description:
-          "See live deck, equation, and flag counts for your current role, or switch between TA, ULD, Reader, and Lecturer views.",
+          "See live deck, equation, and flag counts for your current role, or switch between TA, Volunteer, Reader, and Lecturer previews.",
         preferredPlacement: "left",
       },
       {
@@ -362,7 +362,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="course-upload-cta"]',
         title: "Upload Slide Deck",
         description:
-          "Submit a .pptx or .pdf slide deck for deterministic equation extraction, visual cropping, and WCAG audit.",
+          "Submit a .pptx or .pdf slide deck for structured equation extraction, visual cropping, and accessibility checks.",
         preferredPlacement: "bottom",
         roles: ["assistant", "volunteer", "lecturer"],
       },
@@ -379,7 +379,7 @@ export function getTourStepsForPage(
       {
         id: "overview-gates",
         selector: '[data-tour="doc-publish-gates"]',
-        title: "ADR-004 Pre-Publish Gates",
+        title: "Pre-Publish Verification Gates",
         description:
           "Every detected formula must be individually verified and compiled with Temml before the HTML5 Reader can be published.",
         preferredPlacement: "bottom",
@@ -495,7 +495,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="members-access-controls"]',
         title: "Workspace Mode & Invite Code",
         description:
-          "Switch between Classroom Official and Private Study (ULD) isolation, or copy and rotate the active invite code.",
+          "Switch between Classroom Official and Private Study access isolation, or copy and rotate the active invite code.",
         preferredPlacement: "bottom",
       },
       {
@@ -503,7 +503,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="members-invite-cta"]',
         title: "Invite Collaborators",
         description:
-          "Add Lecturers, Teaching Assistants, ULD Peer Volunteers, or Student Readers by institutional email.",
+          "Add Lecturers, Teaching Assistants, Peer Volunteers, or Student Readers by institutional email.",
         preferredPlacement: "bottom",
         roles: ["lecturer", "assistant"],
       },

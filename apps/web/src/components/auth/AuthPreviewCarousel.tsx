@@ -39,8 +39,8 @@ const PREVIEW_CARDS: PreviewCardConfig[] = [
   {
     id: "definite-integral",
     title: "Slide 8 • Definite Integral",
-    badge: "OpenXML → MathML",
-    bannerText: "Temml Compile Passed • NVDA MathCAT Ready",
+    badge: "Slides → MathML",
+    bannerText: "MathML Validated • Screen-Reader Ready",
     shortcut: "Alt+Shift+A",
     activeChip: "verified",
     footerNote: "No bulk approval",
@@ -48,20 +48,20 @@ const PREVIEW_CARDS: PreviewCardConfig[] = [
   {
     id: "legacy-pdf-cipher",
     title: "Page 1 • Legacy PDF Crop",
-    badge: "PyMuPDF → MathML",
-    bannerText: "U+0DB1 Glyph Repaired • 1x Auto-Fix Valid",
+    badge: "PDF Scan → MathML",
+    bannerText: "Formula Symbols Repaired • Auto-Fix Verified",
     shortcut: "Alt+Shift+A",
     activeChip: "verified",
-    footerNote: "216 DPI verified",
+    footerNote: "Print-ready scan",
   },
   {
     id: "semantic-alt-table",
     title: "Slide 10 • STEM Data & Figure",
     badge: "Alt-Text & Table",
-    bannerText: "WCAG 1.1.1 & 1.3.1 Passed • Semantic HTML5",
+    bannerText: "Alt-Text & Table Checks Passed",
     shortcut: "Alt+Shift+E",
     activeChip: "verified",
-    footerNote: "NVDA ready",
+    footerNote: "Screen-reader ready",
   },
 ];
 
@@ -98,7 +98,7 @@ function PreviewCardBody({
         {card.id === "legacy-pdf-cipher" && (
           <div className="flex w-full flex-col items-center justify-center gap-1">
             <span className="rounded bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.625rem] font-semibold text-[#92400E]">
-              Fixed Sinhala U+0DB1 &rarr; Native MathML
+              Repaired Legacy Symbol &rarr; Native MathML
             </span>
             {cipherMathMl ? (
               <div
@@ -116,8 +116,8 @@ function PreviewCardBody({
         {card.id === "semantic-alt-table" && (
           <div className="flex w-full flex-col justify-center gap-1.5 text-left">
             <div className="flex items-center justify-between font-mono text-[0.625rem] font-semibold text-[#0B5D6B]">
-              <span>&lt;figure&gt; + &lt;table scope=&quot;col&quot;&gt;</span>
-              <span className="text-[#0A7A5B]">11/11 headings H2</span>
+              <span>Accessible Figure &amp; Data Table</span>
+              <span className="text-[#0A7A5B]">11/11 Slide Titles</span>
             </div>
             <p className="line-clamp-2 text-[0.75rem] leading-[1.35] font-medium text-[#16181A]">
               Curve y = 3x intersects y = 4 &minus; x&sup2; at (1, 3); bounded

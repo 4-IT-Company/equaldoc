@@ -8,7 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   CheckCircle2,
@@ -40,10 +40,14 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
+  signOutCompletely,
   subscribeDemoSession,
+  syncAuthSessionFromServer,
   type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   JOINABLE_DEMO_CODES,
   WEEKLY_SCHEDULE,
@@ -51,7 +55,10 @@ import {
   type CourseCardItem,
 } from "@/lib/mock-data";
 import {
-  addOrJoinCourseInStore,
+  addOrJoinCourseAsync,
+  clearClientWorkspaceCache,
+  joinByInviteCodeAsync,
+  loadFullDemoWorkspace,
   resetDemoWorkspaceStore,
   selectActiveRemediations,
   selectAllCourses,
@@ -64,6 +71,7 @@ import {
   SAMPLE_STARTER_COURSE_TEMPLATE,
   seedOneSamplePptxDeck,
 } from "@/lib/sample-seed";
+import type { SupabaseHealthStatus } from "@/lib/supabase/admin";
 import type { HealthResponse } from "@/types/worker";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -84,6 +92,7 @@ function getXlMediaSnapshot(): boolean {
 }
 
 export function CoursesDashboardClient() {
+  const router = useRouter();
   const rawSession = useSyncExternalStore(
     subscribeDemoSession,
     getDemoSessionSnapshot,
@@ -120,6 +129,10 @@ export function CoursesDashboardClient() {
     null
   );
   const [isSeedingSample, setIsSeedingSample] = useState(false);
+  const [isLoadingDemo, setIsLoadingDemo] = useState(false);
+  const [demoProgressLabel, setDemoProgressLabel] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const loadingDemoRef = useRef(false);
 
   const allowCreate = canCreateOrUpload(session.role);
   const firstCourse = courses[0] ?? null;
@@ -132,6 +145,51 @@ export function CoursesDashboardClient() {
   );
   const firstDocId = firstCourseDocs[0]?.id ?? "";
 
+  const showToast = useCallback((msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((cur) => (cur === msg ? null : cur));
+    }, 4500);
+  }, []);
+
+  const handleLoadFullDemo = useCallback(async () => {
+    if (loadingDemoRef.current) return;
+    loadingDemoRef.current = true;
+    setIsLoadingDemo(true);
+    setDemoProgressLabel("Setting up demo courses...");
+    const step1Timer = window.setTimeout(() => {
+      setDemoProgressLabel("Extracting math & slides...");
+    }, 1200);
+    const step2Timer = window.setTimeout(() => {
+      setDemoProgressLabel("Syncing workspace...");
+    }, 3000);
+    try {
+      const res = await loadFullDemoWorkspace();
+      const modeHint =
+        res.mode === "live_worker"
+          ? "live extraction"
+          : res.mode === "already_seeded"
+            ? "workspace refreshed"
+            : "offline sample mode";
+      showToast(
+        `Loaded full demo: 2 courses, 3 .pptx decks, all 4 member roles, and student flags (${modeHint}).`
+      );
+      router.refresh();
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Could not load full demo workspace."
+      );
+    } finally {
+      window.clearTimeout(step1Timer);
+      window.clearTimeout(step2Timer);
+      loadingDemoRef.current = false;
+      setIsLoadingDemo(false);
+      setDemoProgressLabel(null);
+    }
+  }, [router, showToast]);
+
   const handleEmptySidebarUpload = useCallback(() => {
     setActiveModal(allowCreate ? "create" : "join");
   }, [allowCreate]);
@@ -141,10 +199,13 @@ export function CoursesDashboardClient() {
     currentCourseId: firstCourse?.id ?? "",
     currentDocId: firstDocId,
     openFlagCount: totalOpenFlags,
+    allowStaffTools: allowCreate,
     onOpenUpload: courses.length === 0 ? handleEmptySidebarUpload : undefined,
+    onLoadFullDemo: courses.length === 0 ? () => void handleLoadFullDemo() : undefined,
   });
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [workerHealth, setWorkerHealth] = useState<HealthResponse | null>(null);
+  const [databaseHealth, setDatabaseHealth] =
+    useState<SupabaseHealthStatus | null>(null);
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const rightPanelWrapperRef = useRef<HTMLDivElement>(null);
@@ -166,17 +227,25 @@ export function CoursesDashboardClient() {
     }
   }, [showRightPanel]);
 
-  // Sync authoritative server workspace DB & check live FastAPI worker health
+  // Sync live Supabase auth session, workspace DB, and worker/DB health indicators
   useEffect(() => {
     let active = true;
+    void syncAuthSessionFromServer();
     void syncWorkspaceFromServer();
     void fetch("/api/workspace", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { workerHealth?: HealthResponse | null } | null) => {
-        if (active && data?.workerHealth) {
-          setWorkerHealth(data.workerHealth);
+      .then(
+        (
+          data: {
+            workerHealth?: HealthResponse | null;
+            databaseHealth?: SupabaseHealthStatus | null;
+          } | null
+        ) => {
+          if (!active || !data) return;
+          if (data.workerHealth) setWorkerHealth(data.workerHealth);
+          if (data.databaseHealth) setDatabaseHealth(data.databaseHealth);
         }
-      })
+      )
       .catch(() => {});
     return () => {
       active = false;
@@ -211,14 +280,30 @@ export function CoursesDashboardClient() {
     });
   }, [courses, filterMode, searchQuery]);
 
-  const showToast = (msg: string) => {
-    setToastMessage(msg);
+  const handleSignOut = async () => {
+    await signOutCompletely();
+    router.replace(ROUTES.login);
     window.setTimeout(() => {
-      setToastMessage((cur) => (cur === msg ? null : cur));
-    }, 4000);
+      clearClientWorkspaceCache();
+    }, 150);
   };
 
-  const handleSwitchDemoRole = (account: DemoAccount) => {
+  const handleSwitchDemoRole = async (account: DemoAccount) => {
+    if (isSupabaseConfigured()) {
+      try {
+        clearClientWorkspaceCache();
+        await signInWithSupabaseDemoPersona(account.role);
+        await syncWorkspaceFromServer();
+        showToast(`Switched Supabase session to ${account.roleLabel}.`);
+        router.refresh();
+        return;
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Could not switch demo persona."
+        );
+        return;
+      }
+    }
     const nextSession = buildSessionFromAccount(account);
     saveDemoSession(nextSession);
     showToast(`Switched active demo role to ${account.roleLabel}.`);
@@ -234,9 +319,16 @@ export function CoursesDashboardClient() {
       const targetCourse =
         existingTarget ??
         (starterOverride
-          ? courses.find((c) => c.id === starterOverride.id) ?? null
-          : courses.find((c) => c.id === SAMPLE_STARTER_COURSE_TEMPLATE.id) ??
-            null);
+          ? courses.find(
+              (c) =>
+                c.id === starterOverride.id ||
+                c.courseCode === starterOverride.courseCode
+            ) ?? null
+          : courses.find(
+              (c) =>
+                c.id === SAMPLE_STARTER_COURSE_TEMPLATE.id ||
+                c.courseCode === SAMPLE_STARTER_COURSE_TEMPLATE.courseCode
+            ) ?? null);
       const existingDeckCount = targetCourse
         ? selectDocumentsByCourseId(workspaceState, targetCourse.id, []).length
         : 0;
@@ -275,10 +367,14 @@ export function CoursesDashboardClient() {
     showToast("Workspace reset to clean empty state (0 courses, 0 decks).");
   };
 
-  const handleCreateCourse = (payload: CreateCoursePayload) => {
-    const slug = payload.courseCode.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const handleCreateCourse = async (payload: CreateCoursePayload) => {
+    const generatedId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${payload.courseCode.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-3)}`;
+
     const newCourse: CourseCardItem = {
-      id: `${slug}-${Date.now().toString().slice(-3)}`,
+      id: generatedId,
       courseCode: payload.courseCode,
       shortCode: payload.courseCode.slice(0, 4),
       courseName: payload.courseName,
@@ -296,15 +392,19 @@ export function CoursesDashboardClient() {
       featuredDocId: "",
     };
 
-    addOrJoinCourseInStore(newCourse);
+    const res = await addOrJoinCourseAsync(newCourse);
+    if (!res.ok) {
+      showToast(res.error || "Could not create course in database.");
+      return;
+    }
     showToast(
       `Created blank course ${newCourse.courseCode}. Open it to upload slides or add 1 sample .pptx.`
     );
   };
 
-  const handleJoinCourse = (
+  const handleJoinCourse = async (
     inviteCode: string
-  ): { ok: boolean; message: string } => {
+  ): Promise<{ ok: boolean; message: string }> => {
     const alreadyJoined = courses.find(
       (c) => c.inviteCode.toUpperCase() === inviteCode
     );
@@ -315,6 +415,14 @@ export function CoursesDashboardClient() {
       };
     }
 
+    // 1. Check real Supabase courses across users matching this invite code first
+    const dbJoin = await joinByInviteCodeAsync(inviteCode, session.role);
+    if (dbJoin.ok) {
+      showToast(`Joined classroom via invite code ${inviteCode}.`);
+      return { ok: true, message: "Joined" };
+    }
+
+    // 2. Fallback convenience for 1-click CALC26 / LIN26 demo codes when DB is empty
     if (inviteCode === "CALC26") {
       void handleAddSamplePptx(SAMPLE_STARTER_COURSE_TEMPLATE, null);
       return { ok: true, message: "Joined" };
@@ -364,28 +472,46 @@ export function CoursesDashboardClient() {
               >
                 Courses
               </h1>
+              {databaseHealth?.connected && (
+                <span
+                  title={
+                    databaseHealth.bucketReady
+                      ? "Connected to cloud PostgreSQL and private file storage"
+                      : "Connected to cloud PostgreSQL"
+                  }
+                  className="hidden items-center gap-1.5 rounded-full border border-[#0B5D6B]/25 bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B] xl:inline-flex"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-[#0B5D6B]"
+                  />
+                  <span>Cloud DB Synced</span>
+                </span>
+              )}
               {workerHealth && (
-                <span className="hidden items-center gap-1.5 rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44] md:inline-flex">
+                <span
+                  title={`Document inspection service active (Vision: ${workerHealth.vision_provider})`}
+                  className="hidden items-center gap-1.5 rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44] md:inline-flex"
+                >
                   <span
                     aria-hidden="true"
                     className="h-1.5 w-1.5 rounded-full bg-[#0A7A5B]"
                   />
-                  <span>
-                    Worker Live ({workerHealth.vision_provider})
-                  </span>
+                  <span>AI Vision Ready</span>
                 </span>
               )}
             </div>
 
             {/* Mobile-only Sign Out + Role Guidebook */}
             <div className="flex items-center gap-2 sm:hidden">
-              <Link
-                href={ROUTES.login}
-                aria-label="Switch demo account or sign out"
-                className="inline-flex min-h-[2.5rem] min-w-[2.5rem] items-center justify-center rounded-[10px] border border-[#E4E2DC] bg-[#F7F5F0] text-[#16181A] hover:border-[#0B5D6B]"
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                aria-label="Sign out"
+                className="inline-flex min-h-[2.5rem] min-w-[2.5rem] cursor-pointer items-center justify-center rounded-[10px] border border-[#E4E2DC] bg-[#F7F5F0] text-[#16181A] hover:border-[#0B5D6B]"
               >
                 <LogOut aria-hidden="true" className="h-4 w-4 text-[#5C646D]" />
-              </Link>
+              </button>
               <WorkspaceGuideButton pageId="courses" registerPage={false} />
             </div>
           </div>
@@ -468,18 +594,19 @@ export function CoursesDashboardClient() {
                 </button>
               )}
 
-              {/* Desktop Role / Sign Out Link (WCAG 2.5.3 Label-in-Name compliant) */}
-              <Link
-                href={ROUTES.login}
-                aria-label={`${session.roleLabel}, switch demo account or sign out`}
-                className="hidden min-h-[2.5rem] items-center gap-1.5 rounded-[10px] border border-[#E4E2DC] bg-[#F7F5F0] px-2.5 py-1.5 text-[0.75rem] font-semibold text-[#16181A] hover:border-[#0B5D6B] sm:inline-flex"
+              {/* Desktop Role / Real Sign Out Button */}
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                aria-label={`${session.roleLabel}, sign out`}
+                className="hidden min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#E4E2DC] bg-[#F7F5F0] px-2.5 py-1.5 text-[0.75rem] font-semibold text-[#16181A] hover:border-[#0B5D6B] sm:inline-flex"
               >
                 <span className="font-mono">{session.roleLabel}</span>
                 <LogOut
                   aria-hidden="true"
                   className="h-3.5 w-3.5 text-[#5C646D]"
                 />
-              </Link>
+              </button>
 
               {/* Desktop Far-Right Role Guidebook & Page Tour Trigger */}
               <WorkspaceGuideButton
@@ -510,8 +637,8 @@ export function CoursesDashboardClient() {
               </div>
             )}
 
-            {/* Section 1: Continue Remediation (Only shown when >= 1 active deck is in review) */}
-            {activeRemediations.length > 0 && (
+            {/* Section 1: Continue Remediation (Staff only, when >= 1 active deck is in review) */}
+            {allowCreate && activeRemediations.length > 0 && (
               <ContinueRemediationRow items={activeRemediations} />
             )}
 
@@ -521,9 +648,12 @@ export function CoursesDashboardClient() {
               totalCourseCount={courses.length}
               allowCreate={allowCreate}
               isSeedingSample={isSeedingSample}
+              isLoadingDemo={isLoadingDemo}
+              demoProgressLabel={demoProgressLabel}
               filterMode={filterMode}
               onFilterModeChange={setFilterMode}
               searchQuery={searchQuery}
+              onLoadFullDemo={() => void handleLoadFullDemo()}
               onAddSamplePptx={() => void handleAddSamplePptx()}
               onCreateCourse={() => setActiveModal("create")}
               onJoinCourse={() => setActiveModal("join")}
@@ -585,7 +715,9 @@ export function CoursesDashboardClient() {
                 courses={courses}
                 schedule={WEEKLY_SCHEDULE}
                 openFlagCount={totalOpenFlags}
+                isLoadingDemo={isLoadingDemo}
                 onSwitchDemoRole={handleSwitchDemoRole}
+                onLoadFullDemo={() => void handleLoadFullDemo()}
                 onResetWorkspace={
                   courses.length > 0 ? handleResetWorkspace : undefined
                 }

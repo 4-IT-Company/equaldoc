@@ -17,7 +17,7 @@ export async function generateMetadata({
   params,
 }: CourseMembersPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
+  const course = await getServerCourseById(courseId);
 
   return {
     title: `Members & Access — ${course.courseCode} | Equadoc`,
@@ -29,12 +29,13 @@ export default async function CourseMembersPage({
   params,
 }: CourseMembersPageProps) {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
-  const documents = getServerDocumentsByCourseId(course.id);
-  const members = getServerMembersByCourseId(course.id);
-  const openFlagCount = getServerFlagsByCourseId(course.id).filter(
-    (flag) => flag.status === "open"
-  ).length;
+  const course = await getServerCourseById(courseId);
+  const [documents, members, flags] = await Promise.all([
+    getServerDocumentsByCourseId(course.id),
+    getServerMembersByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
+  const openFlagCount = flags.filter((flag) => flag.status === "open").length;
 
   return (
     <CourseMembersClient

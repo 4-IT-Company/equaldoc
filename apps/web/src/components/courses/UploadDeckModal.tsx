@@ -150,11 +150,11 @@ export function UploadDeckModal({
   const applyFile = (file: File) => {
     const lower = file.name.toLowerCase();
     if (!lower.endsWith(".pptx") && !lower.endsWith(".pdf")) {
-      setError("Only .pptx (OpenXML) or .pdf lecture decks are supported.");
+      setError("Only .pptx or .pdf lecture decks are supported.");
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setError("File exceeds the 50MB worker limit.");
+      setError("File exceeds the 50MB upload limit.");
       return;
     }
 
@@ -162,7 +162,7 @@ export function UploadDeckModal({
     setSelectedFile({ name: file.name, sizeBytes: file.size, fileType, file });
     setModuleTitle((prev) => prev.trim() || deriveTitleFromFilename(file.name));
     setProgress(35);
-    setStatusStep("Ready for live FastAPI worker inspection");
+    setStatusStep("Ready for automated accessibility checks");
     setError(null);
   };
 
@@ -218,8 +218,8 @@ export function UploadDeckModal({
       setProgress(48);
       setStatusStep(
         sampleType === "pptx"
-          ? "Real .pptx binary ready • OpenXML <m:oMath> parser"
-          : "Real .pdf binary ready • PyMuPDF glyph & 216 DPI cropper"
+          ? "Sample .pptx deck ready • Native slide math & table extractor"
+          : "Sample .pdf file ready • Equation scanner & 216 DPI cropper"
       );
     } catch (err) {
       setError(
@@ -248,18 +248,21 @@ export function UploadDeckModal({
 
     const title =
       moduleTitle.trim() || deriveTitleFromFilename(selectedFile.name);
-    const docId = `${title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .slice(0, 28)}-${Date.now().toString().slice(-4)}`;
+    const docId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `${title
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .slice(0, 28)}-${Date.now().toString().slice(-4)}`;
 
     setError(null);
     setIsUploading(true);
     setProgress(65);
     setStatusStep(
       selectedFile.fileType === "pptx"
-        ? "Running FastAPI OpenXML <m:oMath> & Temml validation..."
-        : "Running FastAPI PyMuPDF glyph scan, 216 DPI crops & Temml..."
+        ? "Extracting slide formulas, alt text, and headings..."
+        : "Scanning PDF equations, 216 DPI crops, and headings..."
     );
 
     try {
@@ -396,7 +399,7 @@ export function UploadDeckModal({
           </label>
 
           <p className="mt-1 text-[0.8125rem] text-[#5C646D]">
-            PPTX (OpenXML) or PDF (max. 50MB)
+            PPTX or PDF lecture slides (max. 50MB)
           </p>
 
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">

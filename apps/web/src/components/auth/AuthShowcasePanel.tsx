@@ -40,7 +40,7 @@ export function AuthShowcasePanel() {
       {/* Top Tag */}
       <div className="relative z-10 flex items-center justify-between gap-4">
         <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-[0.6875rem] font-medium tracking-[0.02em] text-white/95">
-          STACK 2026 &bull; CASE 1: SMARTER CAMPUS
+          ACCESSIBLE STEM COURSEWARE
         </span>
         <span className="font-mono text-[0.75rem] text-white/80">
           WCAG 2.2 AA

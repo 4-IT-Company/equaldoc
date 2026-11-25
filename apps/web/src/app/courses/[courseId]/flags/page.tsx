@@ -16,7 +16,7 @@ export async function generateMetadata({
   params,
 }: CourseFlagsPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
+  const course = await getServerCourseById(courseId);
 
   return {
     title: `Student Flags — ${course.courseCode} | Equadoc`,
@@ -28,9 +28,11 @@ export default async function CourseFlagsPage({
   params,
 }: CourseFlagsPageProps) {
   const { courseId } = await params;
-  const course = getServerCourseById(courseId);
-  const documents = getServerDocumentsByCourseId(course.id);
-  const flags = getServerFlagsByCourseId(course.id);
+  const course = await getServerCourseById(courseId);
+  const [documents, flags] = await Promise.all([
+    getServerDocumentsByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
 
   return (
     <CourseFlagsClient

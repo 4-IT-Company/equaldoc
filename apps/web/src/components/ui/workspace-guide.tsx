@@ -16,6 +16,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
   BookMarked,
+  BookOpen,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -44,17 +45,17 @@ import {
 } from "@/lib/workspace-guide-data";
 import type { CourseRole } from "@/types/database";
 
-const TOUR_STORAGE_KEY = "equadoc_tour_progress_v1";
+const TOUR_STORAGE_KEY = "equadoc_tour_progress_v2";
 const TOUR_STORAGE_EVENT = "equadoc-tour-progress-change";
 
 interface TourProgressState {
   completedPages: Partial<Record<WorkspacePageId, string>>;
-  dismissedAutoCourses: boolean;
+  introSeenByUser: Record<string, string>;
 }
 
 const DEFAULT_TOUR_PROGRESS: TourProgressState = {
   completedPages: {},
-  dismissedAutoCourses: false,
+  introSeenByUser: {},
 };
 
 const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
@@ -88,7 +89,7 @@ function getTourProgressSnapshot(): TourProgressState {
     const parsed = JSON.parse(raw) as Partial<TourProgressState>;
     cachedParsedProgress = {
       completedPages: parsed.completedPages ?? {},
-      dismissedAutoCourses: Boolean(parsed.dismissedAutoCourses),
+      introSeenByUser: parsed.introSeenByUser ?? {},
     };
     return cachedParsedProgress;
   } catch {
@@ -202,7 +203,8 @@ interface PopoverCoordinates {
 function computePopoverPosition(
   cutout: CutoutRect,
   preferred: TourPlacement = "bottom",
-  popoverHeight = 236
+  popoverHeight = 236,
+  preferredWidth = 352
 ): PopoverCoordinates {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
@@ -218,7 +220,7 @@ function computePopoverPosition(
     };
   }
 
-  const cardWidth = Math.min(352, vw - edgeMargin * 2);
+  const cardWidth = Math.min(preferredWidth, vw - edgeMargin * 2);
 
   const fitsBottom = cutout.y + cutout.height + gap + popoverHeight <= vh - edgeMargin;
   const fitsTop = cutout.y - gap - popoverHeight >= edgeMargin;
@@ -280,6 +282,275 @@ function computePopoverPosition(
     width: cardWidth,
     isBottomSheet: false,
   };
+}
+
+interface GuidebookIntroOverlayProps {
+  onDismiss: () => void;
+  onOpenWrittenGuide: () => void;
+  onStartPageTour: () => void;
+  onAnnounce: (message: string) => void;
+}
+
+/**
+ * One-time first-login spotlight highlighting the top-right Role Guidebook icon
+ * and introducing the two help options: Interactive Page Tour & Written Guide.
+ */
+function GuidebookIntroOverlay({
+  onDismiss,
+  onOpenWrittenGuide,
+  onStartPageTour,
+  onAnnounce,
+}: GuidebookIntroOverlayProps) {
+  const maskId = useId();
+  const rawShouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = Boolean(rawShouldReduceMotion);
+  const [cutout, setCutout] = useState<CutoutRect | null>(null);
+  const [popoverHeight, setPopoverHeight] = useState(320);
+
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const primaryButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const syncCutout = () => {
+      const target = findVisibleTarget('[data-tour="guidebook-trigger"]');
+      if (!target) {
+        setCutout(null);
+        return;
+      }
+      setCutout(getElementCutout(target, 8));
+    };
+
+    const rafId = window.requestAnimationFrame(syncCutout);
+    window.addEventListener("resize", syncCutout);
+    window.addEventListener("scroll", syncCutout, true);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("resize", syncCutout);
+      window.removeEventListener("scroll", syncCutout, true);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cutout || !popoverRef.current) return;
+    const rafId = window.requestAnimationFrame(() => {
+      if (popoverRef.current) {
+        const measured = popoverRef.current.getBoundingClientRect().height;
+        if (measured > 0) setPopoverHeight(measured);
+      }
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [cutout]);
+
+  useEffect(() => {
+    if (!cutout) return;
+    onAnnounce(
+      "Welcome to Equadoc. Spotlight opened on the top-right Guidebook icon with two help modes: Interactive Page Tour or Written Guide."
+    );
+    const rafId = window.requestAnimationFrame(() => {
+      primaryButtonRef.current?.focus();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [cutout, onAnnounce]);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onDismiss();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onDismiss]);
+
+  if (!cutout) return null;
+
+  const morphTransition = shouldReduceMotion
+    ? { duration: 0.01 }
+    : { type: "spring" as const, stiffness: 280, damping: 30, mass: 0.85 };
+
+  const popoverPos = computePopoverPosition(cutout, "bottom", popoverHeight, 368);
+
+  return (
+    <div
+      className="fixed inset-0 z-[90]"
+      data-equadoc-guidebook-intro="true"
+    >
+      <div
+        aria-hidden="true"
+        className="fixed inset-0 cursor-default"
+        onClick={onDismiss}
+      />
+
+      <svg
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 h-full w-full"
+      >
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="100%" height="100%" fill="white" />
+            <motion.rect
+              initial={false}
+              animate={{
+                x: cutout.x,
+                y: cutout.y,
+                width: cutout.width,
+                height: cutout.height,
+                rx: cutout.radius,
+                ry: cutout.radius,
+              }}
+              transition={morphTransition}
+              fill="black"
+            />
+          </mask>
+        </defs>
+        <rect
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+          fill="rgba(22, 24, 26, 0.56)"
+          mask={`url(#${maskId})`}
+        />
+      </svg>
+
+      <motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          left: cutout.x,
+          top: cutout.y,
+          width: cutout.width,
+          height: cutout.height,
+          borderRadius: cutout.radius,
+        }}
+        transition={morphTransition}
+        className="pointer-events-none fixed z-[91] border-2 border-[#0B5D6B] shadow-[0_0_0_4px_rgba(11,93,107,0.24),0_16px_36px_-10px_rgba(11,93,107,0.38)]"
+      />
+
+      <motion.div
+        ref={popoverRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="eq-intro-title"
+        aria-describedby="eq-intro-desc"
+        tabIndex={-1}
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 8, scale: 0.98 }}
+        animate={{
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          left: popoverPos.left,
+          top: popoverPos.top,
+          width: popoverPos.width,
+        }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0.01 }
+            : { type: "spring", stiffness: 290, damping: 30 }
+        }
+        className="fixed z-[92] rounded-[16px] border border-[#E4E2DC] bg-white p-4 text-[#16181A] shadow-[0_22px_50px_-14px_rgba(22,24,26,0.38)] focus:outline-none sm:p-5"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[#0B5D6B] uppercase">
+              First-Time Guide
+            </span>
+            <span className="rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+              Top-Right Help
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="Dismiss welcome guide"
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[7px] text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
+          >
+            <X aria-hidden="true" className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="mt-3">
+          <h2
+            id="eq-intro-title"
+            className="text-[1rem] font-bold leading-[1.3] tracking-[-0.015em] text-[#16181A]"
+          >
+            Ever feel lost? Open the Guidebook icon here.
+          </h2>
+          <p
+            id="eq-intro-desc"
+            className="mt-1.5 text-[0.8125rem] leading-[1.55] text-[#5C646D]"
+          >
+            This top-right bookmark icon is always available on every workspace page and gives you two ways to learn:
+          </p>
+        </div>
+
+        <ul className="mt-3 space-y-2">
+          <li className="flex items-start gap-2.5 rounded-[10px] border border-[#ECEAE4] bg-[#FAF9F6] px-3 py-2">
+            <Compass
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D6B]"
+            />
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] font-semibold text-[#16181A]">
+                1. Interactive Page Tour
+              </p>
+              <p className="text-[0.75rem] leading-[1.45] text-[#5C646D]">
+                Real-time step-by-step spotlights over live buttons on this screen.
+              </p>
+            </div>
+          </li>
+
+          <li className="flex items-start gap-2.5 rounded-[10px] border border-[#ECEAE4] bg-[#FAF9F6] px-3 py-2">
+            <BookOpen
+              aria-hidden="true"
+              className="mt-0.5 h-4 w-4 shrink-0 text-[#0B5D6B]"
+            />
+            <div className="min-w-0">
+              <p className="text-[0.8125rem] font-semibold text-[#16181A]">
+                2. Written Guide &amp; Summary
+              </p>
+              <p className="text-[0.75rem] leading-[1.45] text-[#5C646D]">
+                Quick text summary of how this page works and your role permissions.
+              </p>
+            </div>
+          </li>
+        </ul>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#F0EEE8] pt-3">
+          <button
+            type="button"
+            onClick={onDismiss}
+            className="min-h-[2.125rem] cursor-pointer rounded-[8px] px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
+          >
+            Got it
+          </button>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={onOpenWrittenGuide}
+              className="inline-flex min-h-[2.125rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-3 py-1 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0]"
+            >
+              <BookOpen aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+              <span>Read Text Guide</span>
+            </button>
+
+            <button
+              ref={primaryButtonRef}
+              type="button"
+              onClick={onStartPageTour}
+              className="inline-flex min-h-[2.125rem] cursor-pointer items-center gap-1.5 rounded-[8px] bg-[#0B5D6B] px-3 py-1 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+            >
+              <span>Start Page Tour</span>
+              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </div>
+  );
 }
 
 interface SpotlightTourOverlayProps {
@@ -1096,19 +1367,29 @@ export function WorkspaceGuideProvider({
   const [openTourPage, setOpenTourPage] = useState<WorkspacePageId | null>(null);
   const [openGuidebookPage, setOpenGuidebookPage] =
     useState<WorkspacePageId | null>(null);
+  const [openIntroUserKey, setOpenIntroUserKey] = useState<string | null>(null);
   const [tourSessionId, setTourSessionId] = useState(0);
   const [liveAnnouncement, setLiveAnnouncement] = useState("");
+
+  const introUserKey = rawSession
+    ? (session.user.id || session.user.email || "guest").trim().toLowerCase()
+    : null;
 
   const isTourOpen = openTourPage !== null && openTourPage === activePageId;
   const isGuidebookOpen =
     openGuidebookPage !== null && openGuidebookPage === activePageId;
+  const isIntroOpen =
+    activePageId === "courses" &&
+    Boolean(introUserKey && openIntroUserKey === introUserKey) &&
+    !isTourOpen &&
+    !isGuidebookOpen;
   const tourPageId: WorkspacePageId = openTourPage ?? activePageId ?? "courses";
   const guidebookPageId: WorkspacePageId =
     openGuidebookPage ?? activePageId ?? "courses";
 
   const shellRef = useRef<HTMLDivElement>(null);
   const invokerRef = useRef<HTMLElement | null>(null);
-  const autoTriggeredRef = useRef(false);
+  const autoTriggeredUsersRef = useRef<Set<string>>(new Set());
 
   const registerActivePage = useCallback((pageId: WorkspacePageId) => {
     setRegisteredPages((prev) => [...prev, pageId]);
@@ -1121,15 +1402,15 @@ export function WorkspaceGuideProvider({
     };
   }, []);
 
-  // Toggle inert on background app shell ONLY while Spotlight Tour is open (WCAG 2.2 AA)
+  // Toggle inert on background app shell while Spotlight Tour or First-Login Guidebook Intro is open (WCAG 2.2 AA)
   useEffect(() => {
     const shell = shellRef.current;
     if (!shell) return;
-    shell.inert = isTourOpen;
+    shell.inert = isTourOpen || isIntroOpen;
     return () => {
       shell.inert = false;
     };
-  }, [isTourOpen]);
+  }, [isTourOpen, isIntroOpen]);
 
   const restoreFocusAfterTour = useCallback(() => {
     const shell = shellRef.current;
@@ -1147,17 +1428,19 @@ export function WorkspaceGuideProvider({
   }, []);
 
   const markPageCompleted = useCallback(
-    (pageId: WorkspacePageId, markAutoCourses = false) => {
+    (pageId: WorkspacePageId, userKeyToMark?: string | null) => {
       const latest = getTourProgressSnapshot();
+      const nextIntroMap = { ...latest.introSeenByUser };
+      if (userKeyToMark) {
+        nextIntroMap[userKeyToMark] =
+          nextIntroMap[userKeyToMark] ?? new Date().toISOString();
+      }
       saveTourProgress({
         completedPages: {
           ...latest.completedPages,
           [pageId]: new Date().toISOString(),
         },
-        dismissedAutoCourses:
-          latest.dismissedAutoCourses ||
-          markAutoCourses ||
-          pageId === "courses",
+        introSeenByUser: nextIntroMap,
       });
     },
     []
@@ -1175,6 +1458,7 @@ export function WorkspaceGuideProvider({
         invokerRef.current = document.activeElement;
       }
 
+      setOpenIntroUserKey(null);
       setOpenGuidebookPage(null);
       setTourSessionId((prev) => prev + 1);
       setOpenTourPage(targetPage);
@@ -1184,22 +1468,74 @@ export function WorkspaceGuideProvider({
 
   const handleCompleteTour = useCallback(() => {
     setOpenTourPage(null);
-    markPageCompleted(tourPageId, true);
+    markPageCompleted(tourPageId, introUserKey);
     setLiveAnnouncement("Guided tour completed.");
     restoreFocusAfterTour();
-  }, [tourPageId, markPageCompleted, restoreFocusAfterTour]);
+  }, [tourPageId, introUserKey, markPageCompleted, restoreFocusAfterTour]);
 
   const handleDismissTour = useCallback(() => {
     setOpenTourPage(null);
-    markPageCompleted(tourPageId, true);
+    markPageCompleted(tourPageId, introUserKey);
     setLiveAnnouncement("Guided tour closed.");
     restoreFocusAfterTour();
-  }, [tourPageId, markPageCompleted, restoreFocusAfterTour]);
+  }, [tourPageId, introUserKey, markPageCompleted, restoreFocusAfterTour]);
+
+  const handleDismissIntro = useCallback(() => {
+    setOpenIntroUserKey(null);
+    if (introUserKey) {
+      const latest = getTourProgressSnapshot();
+      saveTourProgress({
+        ...latest,
+        introSeenByUser: {
+          ...latest.introSeenByUser,
+          [introUserKey]: new Date().toISOString(),
+        },
+      });
+    }
+    setLiveAnnouncement("Welcome guide closed.");
+    restoreFocusAfterTour();
+  }, [introUserKey, restoreFocusAfterTour]);
+
+  const handleOpenGuidebookFromIntro = useCallback(() => {
+    setOpenIntroUserKey(null);
+    if (introUserKey) {
+      const latest = getTourProgressSnapshot();
+      saveTourProgress({
+        ...latest,
+        introSeenByUser: {
+          ...latest.introSeenByUser,
+          [introUserKey]: new Date().toISOString(),
+        },
+      });
+    }
+    setOpenGuidebookPage("courses");
+  }, [introUserKey]);
+
+  const handleStartTourFromIntro = useCallback(() => {
+    setOpenIntroUserKey(null);
+    if (introUserKey) {
+      const latest = getTourProgressSnapshot();
+      saveTourProgress({
+        ...latest,
+        introSeenByUser: {
+          ...latest.introSeenByUser,
+          [introUserKey]: new Date().toISOString(),
+        },
+      });
+    }
+    const guideTrigger = findVisibleTarget('[data-tour="guidebook-trigger"]');
+    if (guideTrigger) {
+      invokerRef.current = guideTrigger;
+    }
+    setTourSessionId((prev) => prev + 1);
+    setOpenTourPage("courses");
+  }, [introUserKey]);
 
   const openGuidebook = useCallback(
     (explicitPageId?: WorkspacePageId) => {
       const targetPage = explicitPageId ?? activePageId;
       if (!targetPage) return;
+      setOpenIntroUserKey(null);
       if (isTourOpen) {
         setOpenTourPage(null);
       }
@@ -1233,33 +1569,36 @@ export function WorkspaceGuideProvider({
     [tourProgress.completedPages]
   );
 
-  // Auto-launch Spotlight Tour ONCE on first visit to /courses after GSAP entrance settles
+  // Auto-launch ONE-TIME Guidebook Spotlight on a user's first login to /courses
   useEffect(() => {
     if (activePageId !== "courses") return;
-    if (autoTriggeredRef.current) return;
-    if (tourProgress.dismissedAutoCourses || tourProgress.completedPages.courses) {
+    if (!introUserKey) return;
+    if (autoTriggeredUsersRef.current.has(introUserKey)) return;
+    if (tourProgress.introSeenByUser[introUserKey]) {
       return;
     }
 
     const timer = window.setTimeout(() => {
       if (document.querySelector("dialog[open]") || isGuidebookOpen) return;
-      autoTriggeredRef.current = true;
+      autoTriggeredUsersRef.current.add(introUserKey);
       const latest = getTourProgressSnapshot();
       saveTourProgress({
         ...latest,
-        dismissedAutoCourses: true,
+        introSeenByUser: {
+          ...latest.introSeenByUser,
+          [introUserKey]: new Date().toISOString(),
+        },
       });
       invokerRef.current = findVisibleTarget('[data-tour="guidebook-trigger"]');
-      setTourSessionId((prev) => prev + 1);
-      setOpenTourPage("courses");
+      setOpenIntroUserKey(introUserKey);
     }, 750);
 
     return () => window.clearTimeout(timer);
   }, [
     activePageId,
+    introUserKey,
     isGuidebookOpen,
-    tourProgress.completedPages.courses,
-    tourProgress.dismissedAutoCourses,
+    tourProgress.introSeenByUser,
   ]);
 
   // Global WCAG 2.1.4 modifier shortcut: Alt+Shift+G opens/closes the Role Guidebook
@@ -1326,6 +1665,16 @@ export function WorkspaceGuideProvider({
       >
         {liveAnnouncement}
       </div>
+
+      {/* First-Login Guidebook Icon Spotlight */}
+      {isIntroOpen && (
+        <GuidebookIntroOverlay
+          onDismiss={handleDismissIntro}
+          onOpenWrittenGuide={handleOpenGuidebookFromIntro}
+          onStartPageTour={handleStartTourFromIntro}
+          onAnnounce={setLiveAnnouncement}
+        />
+      )}
 
       {/* Spotlight Product Tour (Custom SVG Cutout Mask + Framer Motion) */}
       {isTourOpen && (

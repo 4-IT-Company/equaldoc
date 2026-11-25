@@ -43,7 +43,7 @@ export interface ActiveRemediationItem {
   verifiedCount: number;
   totalCount: number;
   pendingCount: number;
-  itemUnit: "Equations" | "Visuals";
+  itemUnit: "Equations" | "Visuals" | "Items";
   iconKind: "integral" | "shield";
 }
 
@@ -72,7 +72,7 @@ export interface CourseDocumentItem {
   openFlags: number;
   readinessScore: number;
   status: "reviewing" | "published";
-  rightsLabel: "Author Authorized" | "ULD Private";
+  rightsLabel: "Author Authorized" | "Private Study";
   uploadedBy: string;
   updatedAt: string;
 }
@@ -233,8 +233,8 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "bab-4-integral",
     courseId: "calc-2",
     weekLabel: "Week 4",
-    fileName: "Bab 4 Aplikasi Integral Tertentu 1 2024.pptx",
-    title: "Bab 4: Definite Integrals & Area Between Curves",
+    fileName: "Chapter 4 Definite Integrals (2024).pptx",
+    title: "Chapter 4: Definite Integrals & Area Between Curves",
     fileType: "pptx",
     slideCount: 38,
     equationsTotal: 533,
@@ -255,8 +255,8 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "bab-5-kutub",
     courseId: "calc-2",
     weekLabel: "Week 5",
-    fileName: "Bab 5 Koord Kutub 1 2024.pptx",
-    title: "Bab 5: Polar Coordinates & Curve Sketching",
+    fileName: "Chapter 5 Polar Coordinates (2024).pptx",
+    title: "Chapter 5: Polar Coordinates & Curve Sketching",
     fileType: "pptx",
     slideCount: 34,
     equationsTotal: 295,
@@ -279,7 +279,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-cipher",
     courseId: "crypto-sec",
     weekLabel: "Week 2",
-    fileName: "Kriptografi Part 2 - Stream & Block Cipher.pptx",
+    fileName: "Cryptography Part 2 - Stream & Block Ciphers.pptx",
     title: "Part 2: Classical, Stream & Block Ciphers",
     fileType: "pptx",
     slideCount: 27,
@@ -301,7 +301,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-des",
     courseId: "crypto-sec",
     weekLabel: "Week 3",
-    fileName: "Kriptografi Part 3 - Data Encryption Standard (DES).pptx",
+    fileName: "Cryptography Part 3 - Data Encryption Standard (DES).pptx",
     title: "Part 3: Data Encryption Standard (DES) & Feistel Rounds",
     fileType: "pptx",
     slideCount: 24,
@@ -323,7 +323,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-aes",
     courseId: "crypto-sec",
     weekLabel: "Week 4",
-    fileName: "Kriptografi Part 4 - Advanced Encryption Standard (AES).pdf",
+    fileName: "Cryptography Part 4 - Advanced Encryption Standard (AES).pdf",
     title: "Part 4: Advanced Encryption Standard (AES) & GF(2^8)",
     fileType: "pdf",
     slideCount: 10,
@@ -407,7 +407,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     openFlags: 0,
     readinessScore: 100,
     status: "published",
-    rightsLabel: "ULD Private",
+    rightsLabel: "Private Study",
     uploadedBy: "Rayhan A.",
     updatedAt: "Nov 15",
   },
@@ -429,7 +429,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     openFlags: 0,
     readinessScore: 100,
     status: "published",
-    rightsLabel: "ULD Private",
+    rightsLabel: "Private Study",
     uploadedBy: "Rayhan A.",
     updatedAt: "Nov 16",
   },
@@ -451,7 +451,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     openFlags: 0,
     readinessScore: 100,
     status: "published",
-    rightsLabel: "ULD Private",
+    rightsLabel: "Private Study",
     uploadedBy: "Evan C.",
     updatedAt: "Nov 17",
   },
@@ -473,7 +473,7 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     openFlags: 0,
     readinessScore: 100,
     status: "published",
-    rightsLabel: "ULD Private",
+    rightsLabel: "Private Study",
     uploadedBy: "Evan C.",
     updatedAt: "Nov 18",
   },
@@ -1132,7 +1132,7 @@ const COURSE_FLAGS: readonly CourseFlagItem[] = [
     courseId: "calc-2",
     documentId: "bab-4-integral",
     docWeekLabel: "Week 4",
-    docTitle: "Bab 4: Definite Integrals & Area Between Curves",
+    docTitle: "Chapter 4: Definite Integrals & Area Between Curves",
     issueId: "calc4-fig-22",
     slideNumber: 22,
     slideTitle: "Cylindrical Shell Slice Geometry",
@@ -1152,7 +1152,7 @@ const COURSE_FLAGS: readonly CourseFlagItem[] = [
     courseId: "calc-2",
     documentId: "bab-4-integral",
     docWeekLabel: "Week 4",
-    docTitle: "Bab 4: Definite Integrals & Area Between Curves",
+    docTitle: "Chapter 4: Definite Integrals & Area Between Curves",
     issueId: "calc4-eq-19",
     slideNumber: 19,
     slideTitle: "Washer Method Outer and Inner Radii",
@@ -1174,7 +1174,7 @@ const COURSE_FLAGS: readonly CourseFlagItem[] = [
     courseId: "calc-2",
     documentId: "bab-5-kutub",
     docWeekLabel: "Week 5",
-    docTitle: "Bab 5: Polar Coordinates & Curve Sketching",
+    docTitle: "Chapter 5: Polar Coordinates & Curve Sketching",
     issueId: "calc5-eq-18",
     slideNumber: 18,
     slideTitle: "Area Enclosed by a Polar Curve",
