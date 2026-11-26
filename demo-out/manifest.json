@@ -1,0 +1,276 @@
+{
+  "generatedAt": "2026-11-26T09:21:56.491Z",
+  "filmedAt": "2026-11-26T09:21:33.962Z",
+  "stage": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "stillScale": 2,
+    "video": {
+      "width": 1920,
+      "height": 1080,
+      "crf": 18,
+      "webmCrf": 32
+    }
+  },
+  "themes": [
+    "light"
+  ],
+  "tours": {},
+  "scenes": [
+    {
+      "scene": "shot-3-1-upload-inspect",
+      "title": "Shot 3.1 — Upload Lecture Deck & Auto-Inspect",
+      "blurb": "Teaching assistant uploads a synthetic STEM .pptx deck, Equadoc automatically inspects equations/alt-text, and opens the review queue.",
+      "ref": null,
+      "assets": {
+        "light": {
+          "stills": [
+            "light/shot-3-1-upload-inspect-01-course-workspace.png",
+            "light/shot-3-1-upload-inspect-02-modal-deck-ready.png",
+            "light/shot-3-1-upload-inspect-03-deck-added-reviewing.png",
+            "light/shot-3-1-upload-inspect-04-review-opened.png"
+          ],
+          "mp4": "light/shot-3-1-upload-inspect.mp4",
+          "webm": null,
+          "poster": "light/shot-3-1-upload-inspect.poster.jpg",
+          "seconds": 12.78,
+          "fps": 38.4,
+          "worstGapMs": 273,
+          "motionSeconds": 5.46,
+          "motionGaps": 190,
+          "gaps": [
+            {
+              "label": "<=17ms (60fps)",
+              "count": 43
+            },
+            {
+              "label": "<=34ms (30fps)",
+              "count": 120
+            },
+            {
+              "label": "<=50ms (20fps)",
+              "count": 23
+            },
+            {
+              "label": "<=100ms (10fps)",
+              "count": 3
+            },
+            {
+              "label": "<=250ms",
+              "count": 0
+            },
+            {
+              "label": "slower",
+              "count": 1
+            }
+          ],
+          "spoken": 0
+        }
+      }
+    },
+    {
+      "scene": "shot-3-2-review-temml",
+      "title": "Shot 3.2 — Side-by-Side Verification & Temml MathML Validation",
+      "blurb": "Original slide crop on the left paired with deterministic Temml MathML preview and spoken screen-reader output on the right.",
+      "ref": null,
+      "assets": {
+        "light": {
+          "stills": [
+            "light/shot-3-2-review-temml-01-side-by-side-wide.png",
+            "light/shot-3-2-review-temml-02-original-crop.png",
+            "light/shot-3-2-review-temml-03-temml-valid-badge.png",
+            "light/shot-3-2-review-temml-04-bitmap-mathml-live.png"
+          ],
+          "mp4": "light/shot-3-2-review-temml.mp4",
+          "webm": null,
+          "poster": "light/shot-3-2-review-temml.poster.jpg",
+          "seconds": 12.62,
+          "fps": 28.6,
+          "worstGapMs": 101,
+          "motionSeconds": 6.72,
+          "motionGaps": 176,
+          "gaps": [
+            {
+              "label": "<=17ms (60fps)",
+              "count": 26
+            },
+            {
+              "label": "<=34ms (30fps)",
+              "count": 52
+            },
+            {
+              "label": "<=50ms (20fps)",
+              "count": 78
+            },
+            {
+              "label": "<=100ms (10fps)",
+              "count": 19
+            },
+            {
+              "label": "<=250ms",
+              "count": 1
+            },
+            {
+              "label": "slower",
+              "count": 0
+            }
+          ],
+          "spoken": 0
+        }
+      }
+    },
+    {
+      "scene": "shot-3-3-review-gate",
+      "title": "Shot 3.3 — Strict Human-in-the-Loop Gate & Publish",
+      "blurb": "Publish stays locked until the final equation is edited, Temml-validated, and approved via Alt+Shift+A.",
+      "ref": null,
+      "assets": {
+        "light": {
+          "stills": [
+            "light/shot-3-3-review-gate-01-wide-locked.png",
+            "light/shot-3-3-review-gate-02-publish-locked.png",
+            "light/shot-3-3-review-gate-03-latex-edited.png",
+            "light/shot-3-3-review-gate-04-publish-unlocked.png",
+            "light/shot-3-3-review-gate-05-published-live.png"
+          ],
+          "mp4": "light/shot-3-3-review-gate.mp4",
+          "webm": null,
+          "poster": "light/shot-3-3-review-gate.poster.jpg",
+          "seconds": 13.13,
+          "fps": 28.4,
+          "worstGapMs": 259,
+          "motionSeconds": 5.76,
+          "motionGaps": 148,
+          "gaps": [
+            {
+              "label": "<=17ms (60fps)",
+              "count": 26
+            },
+            {
+              "label": "<=34ms (30fps)",
+              "count": 57
+            },
+            {
+              "label": "<=50ms (20fps)",
+              "count": 43
+            },
+            {
+              "label": "<=100ms (10fps)",
+              "count": 20
+            },
+            {
+              "label": "<=250ms",
+              "count": 1
+            },
+            {
+              "label": "slower",
+              "count": 1
+            }
+          ],
+          "spoken": 0
+        }
+      }
+    },
+    {
+      "scene": "shot-3-4-accessible-reader",
+      "title": "Shot 3.4 — Accessible HTML5 + MathML Student Reader",
+      "blurb": "Visually impaired students navigate semantic headings and native MathML equations interactively and copy LaTeX in one click.",
+      "ref": null,
+      "assets": {
+        "light": {
+          "stills": [
+            "light/shot-3-4-accessible-reader-01-reader-wide.png",
+            "light/shot-3-4-accessible-reader-02-mathml-nvda-focus.png",
+            "light/shot-3-4-accessible-reader-03-copied-latex.png"
+          ],
+          "mp4": "light/shot-3-4-accessible-reader.mp4",
+          "webm": null,
+          "poster": "light/shot-3-4-accessible-reader.poster.jpg",
+          "seconds": 12.71,
+          "fps": 33.9,
+          "worstGapMs": 76,
+          "motionSeconds": 4.3,
+          "motionGaps": 141,
+          "gaps": [
+            {
+              "label": "<=17ms (60fps)",
+              "count": 30
+            },
+            {
+              "label": "<=34ms (30fps)",
+              "count": 69
+            },
+            {
+              "label": "<=50ms (20fps)",
+              "count": 31
+            },
+            {
+              "label": "<=100ms (10fps)",
+              "count": 11
+            },
+            {
+              "label": "<=250ms",
+              "count": 0
+            },
+            {
+              "label": "slower",
+              "count": 0
+            }
+          ],
+          "spoken": 0
+        }
+      }
+    },
+    {
+      "scene": "shot-4-2-mobile-curbcut",
+      "title": "Shot 4.2 — Mobile Responsive Curb-Cut Reader",
+      "blurb": "Responsive HTML5 and native MathML reflow cleanly on mobile screens for every student on campus.",
+      "ref": null,
+      "assets": {
+        "light": {
+          "stills": [
+            "light/shot-4-2-mobile-curbcut-01-mobile-top.png",
+            "light/shot-4-2-mobile-curbcut-02-mobile-mathml.png",
+            "light/shot-4-2-mobile-curbcut-03-mobile-scrolled.png"
+          ],
+          "mp4": "light/shot-4-2-mobile-curbcut.mp4",
+          "webm": null,
+          "poster": "light/shot-4-2-mobile-curbcut.poster.jpg",
+          "seconds": 10.52,
+          "fps": 29.2,
+          "worstGapMs": 54,
+          "motionSeconds": 6.98,
+          "motionGaps": 149,
+          "gaps": [
+            {
+              "label": "<=17ms (60fps)",
+              "count": 5
+            },
+            {
+              "label": "<=34ms (30fps)",
+              "count": 15
+            },
+            {
+              "label": "<=50ms (20fps)",
+              "count": 127
+            },
+            {
+              "label": "<=100ms (10fps)",
+              "count": 2
+            },
+            {
+              "label": "<=250ms",
+              "count": 0
+            },
+            {
+              "label": "slower",
+              "count": 0
+            }
+          ],
+          "spoken": 0
+        }
+      }
+    }
+  ]
+}
