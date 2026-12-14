@@ -211,7 +211,12 @@ def build(out_dir: Path, decks: int = 3) -> Dict:
 
 
 if __name__ == "__main__":
-    target = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent / "corpus"
+    import argparse
+
+    ap = argparse.ArgumentParser(description="Write the synthetic PDF decks and ground_truth.json.")
+    ap.add_argument("out", nargs="?", default=str(Path(__file__).resolve().parent / "corpus"),
+                    help="Output folder (default: ./corpus, ignored by git)")
+    target = Path(ap.parse_args().out)
     m = build(target)
     kinds: Dict[str, int] = {}
     for deck in m["decks"]:

@@ -8,10 +8,11 @@ commit as evidence.
     python run_real_corpus.py --src "path/to/materials" [--out real_corpus_results.json]
 
 Formula proxy ground truth (Word-exported PDFs only): a text line whose characters are at
-least 60% in a Cambria font is a typeset equation, because Word's equation editor sets math
-in Cambria Math / Cambria Italic while the body uses another font. Cells of table rows are
-excluded: they are notation inside a table, not displayed equations. Formula precision still
-needs a person to look at the crops; record that with --note.
+least 60% in a Cambria font (Cambria Math or Cambria Italic; the body uses another font) is a
+typeset equation. Lines that sit side by side with other lines in one block (table cells) are
+excluded with a geometry check written here, independent of the parser under test. The proxy
+only covers equations typed in Cambria; formula precision still needs a person to look at the
+crops; record that with --note.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ HERE = Path(__file__).resolve().parent
 WORKER = HERE.parents[1] / "apps" / "worker"
 sys.path.insert(0, str(WORKER))
 
-from parsers.pdf_parser import _row_cells, inspect_pdf  # noqa: E402
+from parsers.pdf_parser import inspect_pdf  # noqa: E402
 from parsers.pptx_parser import inspect_pptx  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("baseline_pdf_parser", HERE / "baseline_pdf_parser.py")
@@ -71,6 +72,15 @@ def summarize(res: Any, secs: float) -> Dict[str, Any]:
     }
 
 
+def side_by_side(boxes: List[tuple]) -> bool:
+    """True when the block's lines share one row (cells), checked independently of the parser."""
+    if len(boxes) < 2:
+        return False
+    ys = [(b[1] + b[3]) / 2 for b in boxes]
+    h = min(b[3] - b[1] for b in boxes)
+    return max(ys) - min(ys) < 0.5 * h
+
+
 def cambria_lines(doc: "pymupdf.Document") -> List[tuple]:
     """(page, bbox) of displayed equation lines by the Cambria proxy, table cells excluded."""
     out = []
@@ -79,7 +89,7 @@ def cambria_lines(doc: "pymupdf.Document") -> List[tuple]:
             if b["type"] != 0:
                 continue
             boxes = [tuple(ln["bbox"]) for ln in b["lines"] if "".join(s["text"] for s in ln["spans"]).strip()]
-            if _row_cells(boxes) >= 2:
+            if side_by_side(boxes):
                 continue
             for ln in b["lines"]:
                 spans = [s for s in ln["spans"] if s["text"].strip()]
@@ -88,7 +98,9 @@ def cambria_lines(doc: "pymupdf.Document") -> List[tuple]:
                     continue
                 cm = sum(len(s["text"]) for s in spans if "cambria" in s["font"].lower())
                 if cm >= 0.6 * len(txt):
-                    out.append((pg.number + 1, tuple(ln["bbox"])))
+                    fonts = sorted({s["font"] for s in spans if "cambria" in s["font"].lower()})
+                    font = "Cambria Math" if any("math" in f.lower() for f in fonts) else "Cambria (italic text)"
+                    out.append((pg.number + 1, tuple(ln["bbox"]), font))
     return out
 
 
@@ -107,7 +119,7 @@ def covered(page: int, bbox: tuple, boxes: List[tuple]) -> bool:
 
 def run(src: Path) -> Dict[str, Any]:
     groups: Dict[str, Dict[str, Any]] = {}
-    proxy = {"lines": 0, "before": 0, "after": 0}
+    proxy = {"lines": 0, "before": 0, "after": 0, "files_with_lines": 0, "fonts": {}}
     crashes = 0
     for path in sorted(p for p in src.rglob("*") if p.suffix.lower() in (".pdf", ".pptx")):
         data = path.read_bytes()
@@ -125,7 +137,10 @@ def run(src: Path) -> Dict[str, Any]:
                 t = time.perf_counter()
                 before = summarize(baseline.inspect_pdf(data, "doc.pdf"), time.perf_counter() - t)
                 if kind == "pdf_word":
-                    for page, bbox in cambria_lines(doc):
+                    found = cambria_lines(doc)
+                    proxy["files_with_lines"] += bool(found)
+                    for page, bbox, font in found:
+                        proxy["fonts"][font] = proxy["fonts"].get(font, 0) + 1
                         proxy["lines"] += 1
                         proxy["after"] += covered(page, bbox, after["formula_boxes"])
                         proxy["before"] += covered(page, bbox, before["formula_boxes"])
@@ -169,7 +184,7 @@ def run(src: Path) -> Dict[str, Any]:
 
 KIND_LABEL = {
     "pptx": "PowerPoint decks (.pptx)",
-    "pdf_word": "Word-exported PDF modules (equations in Cambria Math)",
+    "pdf_word": "Word-exported PDF modules",
     "pdf_powerpoint": "PowerPoint-exported PDFs (untagged)",
     "pdf_browser": "Browser-printed slide PDFs (each page one image plus a text footer)",
     "pdf_other": "PDFs without producer metadata",
@@ -203,8 +218,10 @@ def to_markdown(res: Dict[str, Any], notes: List[str]) -> str:
     if p["lines"]:
         lines += [
             "",
-            f"Formula recall on the Word-exported modules (Cambria proxy, {p['lines']} displayed equation lines): "
-            f"before {p['before']}/{p['lines']} ({100 * p['before'] / p['lines']:.0f}%), "
+            f"Formula recall on the Word-exported modules (Cambria proxy: {p['lines']} displayed equation lines "
+            f"in {p['files_with_lines']} of the Word files; by font: "
+            + ", ".join(f"{k} {v}" for k, v in sorted(p["fonts"].items()))
+            + f"): before {p['before']}/{p['lines']} ({100 * p['before'] / p['lines']:.0f}%), "
             f"after {p['after']}/{p['lines']} ({100 * p['after'] / p['lines']:.0f}%).",
         ]
     if notes:

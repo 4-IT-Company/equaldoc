@@ -213,6 +213,7 @@ def render_md(results: Dict[str, Any]) -> str:
         "",
         "- Matching: a ground-truth element counts as found when a predicted region covers at least 20% of it (figures: 50% both ways, so a whole-page crop does not count).",
         "- The synthetic corpus is small and was written together with the new parser to exercise the failure modes it targets, so perfect scores there are regression evidence, not a general accuracy claim. The real-document section is the independent check.",
+        "- Readiness is each parser's own score, so Before and After are not the same formula. After = clean checks / all checks, where checks are page titles, images, formulas, tables and corrupted text; paragraphs are not counted. The web app computes its own readiness from `stats` (images with alt, titled pages, verified equations), so its number differs; issue counts are the comparable figure.",
         "- Untagged PDFs have no semantic headings. A page counts as titled when its top block is clearly larger than the body text (>= 1.25x the median size); pages without such a block still raise one `missing_title` for confirmation.",
     ]
     return "\n".join(out) + "\n"
@@ -224,6 +225,8 @@ def main() -> None:
     ap.add_argument("--real", default=None, help="Optional real PDF (not committed)")
     ap.add_argument("--real-label", default="Real PDF")
     ap.add_argument("--real-note", default=None)
+    ap.add_argument("--out", default=str(HERE / "benchmark_results.json"), help="JSON output path")
+    ap.add_argument("--md", default=str(HERE / "RESULTS.md"), help="Markdown output path")
     args = ap.parse_args()
 
     corpus = Path(args.corpus)
@@ -247,9 +250,9 @@ def main() -> None:
             "label": args.real_label, "note": args.real_note,
             "before": score_real(before_inspect, p), "after": score_real(after_inspect, p),
         }
-    (HERE / "benchmark_results.json").write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
+    Path(args.out).write_text(json.dumps(results, indent=1, ensure_ascii=False), encoding="utf-8")
     md = render_md(results)
-    (HERE / "RESULTS.md").write_text(md, encoding="utf-8")
+    Path(args.md).write_text(md, encoding="utf-8")
     print(md)
 
 
