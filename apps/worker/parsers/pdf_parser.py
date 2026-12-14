@@ -66,11 +66,15 @@ ARROW_CHARS = set("→←↔↦⟶⟹")
 OPERATOR_CHARS = set("=+−-*/^_<>()[]{}|") | STRONG_MATH_CHARS | ARROW_CHARS
 # Unicode sub/superscripts (x⁽ʲ⁾, xᵢ, Kᵀ) are how Word/Docs export inline-styled math as text.
 SCRIPT_CHARS = set("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₔₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥʲᵀᴺᵈᵖᵠ")
-# Source code in a proportional font: snake_case names, a.b( calls, indented lines, keywords.
+# Source code in a proportional font: long snake_case names (qnn_cnot_list = [), obj.method( calls,
+# indented lines, keywords. Short subscripted names (v_t, x_i, sum_i) and 0.5( are mathematics.
 CODE_RE = re.compile(
-    r"\b[a-z][a-z0-9]*_[a-z0-9_]+\s*[=(\[]|\w+\.\w+\(|^ {2,}\S|\b(?:import|def|return|print)\b",
+    r"\b[a-z][a-z0-9]+_[a-z0-9_]{2,}\s*[=(\[]|\b[A-Za-z_]\w*\.[A-Za-z_]\w*\(|^ {2,}\S"
+    r"|\b(?:import|def|return|print)\b",
     re.MULTILINE,
 )
+EQ_NUMBER_RE = re.compile(r"^\(\s*[A-Za-z]?\d+(?:[.\-]\d+)*[a-z]?\s*\)$")  # (1), (2.3), (A1)
+CAPTION_RE = re.compile(r"^\s*(?:gambar|tabel|figure|fig\.|table|grafik|diagram)\s*\d", re.IGNORECASE)
 MONO_FONT_KEYWORDS = ("mono", "consolas", "courier", "menlo", "inconsolata", "sourcecode", "firacode", "lucidaconsole")
 GREEK_RE = re.compile(r"[Ͱ-Ͽ]")
 LONG_WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}")
@@ -282,14 +286,51 @@ def _row_cells(boxes: Sequence[Tuple[float, float, float, float]]) -> int:
 RELATION_CHARS = set("=<>≤≥≈≠≡∈→⇒↔⟹")
 
 
+def _split_row_block(raw: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """
+    Split a block whose lines sit side by side when an equation shares its baseline with
+    unrelated text (a heading in the next column). The equation cells, with their "(1)" number,
+    become one block and the remaining cells another, so each is classified on its own.
+    Rows where every cell, or no cell, carries a relation sign are left whole.
+    """
+    lines = [ln for ln in raw.get("lines", []) if "".join(sp.get("text", "") for sp in ln.get("spans", [])).strip()]
+    if _row_cells([tuple(ln.get("bbox", (0, 0, 0, 0))) for ln in lines]) < 2:
+        return [raw]
+
+    def text_of(ln: Dict[str, Any]) -> str:
+        return "".join(sp.get("text", "") for sp in ln.get("spans", [])).strip()
+
+    def is_eq(ln: Dict[str, Any]) -> bool:
+        return any(c in RELATION_CHARS for c in text_of(ln))
+
+    eq = [ln for ln in lines if is_eq(ln)]
+    rest = [ln for ln in lines if not is_eq(ln) and not EQ_NUMBER_RE.match(text_of(ln))]
+    numbers = [ln for ln in lines if not is_eq(ln) and EQ_NUMBER_RE.match(text_of(ln))]
+    if not eq or not rest:
+        return [raw]
+
+    def piece(group: List[Dict[str, Any]]) -> Dict[str, Any]:
+        boxes = [ln.get("bbox", (0, 0, 0, 0)) for ln in group]
+        bbox = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        return {**raw, "lines": group, "bbox": bbox}
+
+    return [piece(eq + numbers), piece(rest)]
+
+
 def _is_table_row(tb: TextBlock) -> bool:
     """
-    Upright cells side by side: a table row. Typeset equations are italic, table cells are not;
-    equations set upright side by side still each carry a relation sign, table cells do not.
+    Upright cells side by side with no equation among them: a table row.
+
+    PyMuPDF merges everything on one baseline into one block, so an equation with its number "(1)"
+    or an equation beside a second text column also arrive as "cells". Those keep a relation sign
+    (=, ≤, →) in at least one cell; notation tables (x⁽ʲ⁾ | Vektor data ke j) do not.
     """
     if tb.row_cells < 2 or tb.italic_chars >= 0.3 * max(tb.total_chars, 1):
         return False
-    return not all(any(c in RELATION_CHARS for c in cell) for cell in tb.lines)
+    cells = [c for c in tb.lines if not EQ_NUMBER_RE.match(c.strip())]
+    if len(cells) < 2:
+        return False
+    return not any(any(c in RELATION_CHARS for c in cell) for cell in cells)
 
 
 def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
@@ -305,7 +346,16 @@ def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
     long_words = LONG_WORD_RE.findall(text)
     if tb.total_chars and tb.mono_chars >= 0.6 * tb.total_chars:
         return False, []  # code listing, not mathematics
-    if tb.italic_chars < 0.3 * max(tb.total_chars, 1) and CODE_RE.search("\n".join(tb.lines)):
+    math_glyphs = (
+        tb.math_font_chars > 0
+        or GREEK_RE.search(text)
+        or any(c in SCRIPT_CHARS or c in STRONG_MATH_CHARS for c in compact)
+    )
+    if (
+        not math_glyphs
+        and tb.italic_chars < 0.3 * max(tb.total_chars, 1)
+        and CODE_RE.search("\n".join(tb.lines))
+    ):
         return False, []  # code typed in a body font
     if _is_table_row(tb):
         return False, []
@@ -333,8 +383,12 @@ def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
     # Displayed equation typed in an italic (math-style) font on its own short line,
     # e.g. Word/Docs exports: "P(semua benar) = (1−p)ᴺ". Words are allowed here.
     italic_ratio = tb.italic_chars / max(tb.total_chars, 1)
+    rel_at = next((i for i, c in enumerate(text) if c in RELATION_CHARS), -1)
+    short_lhs = rel_at == -1 or len(text[:rel_at].strip()) <= 30
     if (
-        len(tb.lines) <= 2
+        not CAPTION_RE.match(text)
+        and short_lhs
+        and len(tb.lines) <= 2
         and italic_ratio >= 0.6
         and len(text) <= 160
         and not text.rstrip().endswith((".", ":", ";", ","))
@@ -361,8 +415,13 @@ def _is_math_fragment(tb: TextBlock) -> bool:
 
 
 def _is_table_cell(tb: TextBlock, others: Sequence[TextBlock], fragment: bool) -> bool:
-    """A one-line block sharing its row with separate short cells (a table row, not a display line)."""
+    """
+    A one-line block sharing its row with separate short cells (a table row, not a display line).
+    A block with a relation sign is an equation even inside a table, so it is never vetoed here.
+    """
     if len(tb.lines) > 1:
+        return False
+    if not fragment and any(c in RELATION_CHARS for c in tb.text):
         return False
     h = tb.bbox[3] - tb.bbox[1]
     mates: List[TextBlock] = []
@@ -746,6 +805,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
         repeated_hashes: Set[str] = set()
         decorative_issue_by_hash: Dict[str, IssueDraft] = {}  # one issue per repeated ornament
+        clean_text_blocks = 0
         running_text: Set[Tuple[str, int, int]] = set()
         if total_pages >= 4:
             for h, pages_set in hash_page_occ.items():
@@ -790,7 +850,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 pass
 
             tblocks: List[Tuple[TextBlock, Dict[str, Any]]] = []
-            for rb in raw_blocks:
+            for rb in (piece for raw_b in raw_blocks for piece in _split_row_block(raw_b)):
                 tb = _to_text_block(rb)
                 if tb is None:
                     continue
@@ -821,7 +881,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 (((b[2] - b[0]) * (b[3] - b[1])) / page_area for b, _ in page_images[p_idx]),
                 default=0.0,
             )
-            image_only_page = total_text_chars < 15 and page_cov > 0.6
+            image_only_page = total_text_chars < 15 and page_cov > 0.3
             page_context = title_candidate or (tblocks[0][0].text[:140] if tblocks else f"Page {page_num}")
 
             slide_has_issues = False
@@ -848,7 +908,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
             # --- Title / heading audit
             has_tagged_heading = page_num in struct.heading_pages
             if image_only_page:
-                pass  # covered by the page's image_only_slide issue
+                stats.missing_titles += 1  # still untitled; the image_only_slide issue covers the fix
             elif (has_tagged_heading or confident_title) and title_candidate:
                 diag.clean += 1
             else:
@@ -988,6 +1048,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         element_id=f"p{page_num}-p-{para_counter}", block_type="paragraph", text=tb.text,
                     )))
                 diag.clean += 1
+                clean_text_blocks += 1
 
             # --- Images
             page_alts = list(struct.alts_by_page.get(page_num, []))
@@ -1010,7 +1071,9 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
                 full_page = bw >= 0.92 * pw and bh >= 0.92 * ph
                 if image_only_page:
-                    # Described by the page-level OCR draft, not one alt issue per picture.
+                    # Described by the page-level OCR draft, not one alt issue per picture,
+                    # but still an image without alt text in the stats.
+                    stats.missing_alt += 1
                     blocks.append((order_at(bbox[1]), bbox[0], SlideBlock(
                         element_id=eid, block_type="image", is_decorative=False, image_sha256=img_hash,
                     )))
@@ -1034,6 +1097,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                             fpng = _render_png(page, region)
                             fhash = hashlib.sha256(fpng).hexdigest()
                             non_dec_images += 1
+                            stats.total_images += 1
                             stats.missing_alt += 1
                             blocks.append((order_at(region[1]), region[0], SlideBlock(
                                 element_id=fid, block_type="image", image_sha256=fhash,
@@ -1085,6 +1149,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     first.region_meta["occurrences"] = int(first.region_meta.get("occurrences", 1)) + 1
                     first.region_meta.setdefault("other_slides", []).append(page_num)
                     diag.needs_fix += 1
+                    stats.missing_alt += 1
                     continue
 
                 stats.missing_alt += 1
@@ -1118,7 +1183,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     decorative_issue_by_hash[img_hash] = issues[-1]
 
             # --- Scanned / image-only page
-            if image_only_page or (total_text_chars < 15 and non_dec_images > 0):
+            if image_only_page:
                 stats.image_only_slides += 1
                 full_pix = _render_page_jpeg(page)
                 add_issue(
@@ -1154,8 +1219,11 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
         stats.unique_image_hashes = len(unique_hashes_seen)
         stats.diagnostics = diag
-        audited = diag.clean + diag.needs_fix + diag.corrupted
-        readiness = round(diag.clean / audited * 100.0, 1) if audited else 100.0
+        # Readiness covers the checks a reviewer acts on (titles, images, formulas, tables, corrupted
+        # text). Clean paragraphs stay in stats.diagnostics but do not dilute the score.
+        checked_clean = diag.clean - clean_text_blocks
+        audited = checked_clean + diag.needs_fix + diag.corrupted
+        readiness = round(checked_clean / audited * 100.0, 1) if audited else 100.0
 
         return InspectionResult(
             document_id=document_id,

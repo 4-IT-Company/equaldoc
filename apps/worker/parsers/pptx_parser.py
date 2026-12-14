@@ -641,6 +641,7 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         first = decorative_issue_by_hash[img_hash]
                         first.region_meta["occurrences"] = int(first.region_meta.get("occurrences", 1)) + 1
                         first.region_meta.setdefault("other_slides", []).append(idx)
+                        stats.missing_alt += 1  # still lacks alt; the first occurrence's issue covers the fix
                     else:
                         stats.missing_alt += 1
                         slide_has_issues = True

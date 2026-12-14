@@ -38,7 +38,11 @@ def test_inspect_pdf_corrupted_glyph_and_images():
     assert res.file_type == "pdf"
     assert res.total_slides == 2
     assert res.stats.bitmap_formulas == 1
-    assert res.stats.missing_alt == 1  # diagram on page 1; the scan is covered by image_only_slide
+    # Stats count facts (the web derives readiness from them): the diagram and the scan both lack alt,
+    # and the scanned page has no title. Issues stay folded: one missing_alt, one image_only_slide.
+    assert res.stats.missing_alt == 2
+    assert res.stats.missing_titles == 1
+    assert len([i for i in res.issues if i.issue_type == "missing_alt"]) == 1
     assert res.stats.image_only_slides == 1
     # A scanned page yields exactly one issue (OCR draft covers title, alt and text).
     assert [i.issue_type for i in res.issues if i.page_number == 2] == ["image_only_slide"]
