@@ -105,3 +105,30 @@ def test_image_only_page_gets_ocr_draft():
     assert scan[0]["draft_alt_text"]
     assert scan[0]["needs_manual_edit"] is True
     assert body["stats"]["diagnostics"]["corrupted"] == 1
+
+
+def test_vision_decorative_figure_becomes_suggested_decorative(monkeypatch):
+    """When Vision classifies a picture as an ornament, the issue suggests 'decorative' with no alt draft."""
+    import asyncio
+
+    import main
+    from schemas import IssueDraft
+
+    svc = main.vision_service
+
+    async def fake_alt(crop, sha, ctx):
+        return {"alt_text": "", "long_description": [], "figure_kind": "decorative",
+                "is_formula_image": False, "latex": None, "confidence": 0.9}, False
+
+    monkeypatch.setattr(svc, "draft_alt_text", fake_alt)
+    issue = IssueDraft(
+        element_id="s3-pic-1", page_number=3, issue_type="missing_alt", wcag_ref="1.1.1",
+        extraction_origin="vision_llm_draft", region_meta={}, image_sha256="abc",
+        crop_image_base64="data:image/png;base64,AAAA",
+    )
+    calls, hits = asyncio.run(svc.enrich_issues([issue]))
+    assert (calls, hits) == (1, 0)
+    assert issue.suggested_decorative is True
+    assert issue.draft_alt_text is None
+    assert issue.region_meta["figure_kind"] == "decorative"
+    assert "vision_ornament" in (issue.quality_note or "")

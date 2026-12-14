@@ -53,6 +53,7 @@ def _sanitize_latex_str(raw: str) -> str:
     return s.strip()
 
 
+ALT_TEXT_TASK = "alt_text_v2"  # v2: figure_kind may be "decorative"
 CHART_TYPES = {"bar", "line", "pie", "scatter", "other"}
 _NUMBER_RE = re.compile(r"^[~≈±+\-−]?\s*(?:Rp|US\$|\$|€)?\s*\d[\d.,\s]*\s*(?:%|[A-Za-z€$/]+)?$")
 
@@ -228,7 +229,7 @@ class VisionService:
         """Return (result_dict, was_cache_hit)."""
         prov = self.provider
         if image_sha256:
-            key = VisionCache.make_key("alt_text", prov, self.model, image_sha256)
+            key = VisionCache.make_key(ALT_TEXT_TASK, prov, self.model, image_sha256)
             cached = await self.cache.get(key)
             if cached is not None:
                 return cached, True
@@ -254,8 +255,11 @@ class VisionService:
                 'shows and its main point, without starting with "Image showing" or "Gambar menunjukkan".\n'
                 '- "long_description": list of short strings for figures with structure (diagram stages, '
                 "flow steps, chart series and key values) in reading order; empty list for simple images.\n"
-                '- "figure_kind": one of "diagram", "chart", "photo", "qr_code", "formula", "table", "other". '
-                'Use "chart" only for data charts (bar, line, pie, scatter) whose values can be tabulated.\n'
+                '- "figure_kind": one of "diagram", "chart", "photo", "qr_code", "formula", "table", '
+                '"decorative", "other". Use "chart" only for data charts (bar, line, pie, scatter) whose values '
+                'can be tabulated. Use "decorative" only for ornaments that carry no information for the '
+                "lesson: stickers, doodles, tape strips, blank shapes, background textures, generic clip-art. "
+                'For "decorative", set "alt_text" to an empty string.\n'
                 '- "is_formula_image": true ONLY if the image is purely a mathematical equation/formula.\n'
                 '- "latex": clean Temml-compatible LaTeX (no $ or $$ wrappers) if is_formula_image is true, else null.\n'
                 '- "confidence": float between 0.0 and 1.0.'
@@ -268,7 +272,7 @@ class VisionService:
 
         if image_sha256:
             await self.cache.set(
-                VisionCache.make_key("alt_text", prov, self.model, image_sha256),
+                VisionCache.make_key(ALT_TEXT_TASK, prov, self.model, image_sha256),
                 result,
             )
         return result, False
@@ -518,6 +522,17 @@ class VisionService:
                             rep.crop_image_base64 or "", rep.image_sha256, rep.context_text or ""
                         )
                         calls, hits = calls + (0 if chart_hit else 1), hits + (1 if chart_hit else 0)
+                    if res.get("figure_kind") == "decorative" and not res.get("is_formula_image"):
+                        # Vision sees an ornament: suggest "mark decorative" instead of an alt draft.
+                        for iss in grp_issues:
+                            iss.suggested_decorative = True
+                            iss.draft_alt_text = None
+                            iss.region_meta["figure_kind"] = "decorative"
+                            iss.quality_note = "; ".join(
+                                n for n in (iss.quality_note, "suggested_decorative:vision_ornament") if n
+                            )
+                            iss.confidence_score = float(res.get("confidence", 0.8))
+                        return calls, hits
                     for iss in grp_issues:
                         if res.get("is_formula_image") and res.get("latex"):
                             iss.issue_type = "formula_bitmap"
