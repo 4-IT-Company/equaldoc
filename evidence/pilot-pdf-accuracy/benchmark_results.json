@@ -1,0 +1,87 @@
+{
+ "generated_at": "2026-12-14 20:24",
+ "baseline_commit": "c5f8519",
+ "corpus": {
+  "decks": 3,
+  "pages": 27,
+  "before": {
+   "formula_total": 15,
+   "formula_found": 6,
+   "formula_crops_on_found": 6,
+   "formula_issues": 50,
+   "formula_issues_matching_gt": 6,
+   "corrupted_total": 3,
+   "corrupted_found": 3,
+   "corrupted_labelled": 0,
+   "prose_total": 33,
+   "prose_flagged_as_formula": 29,
+   "table_total": 3,
+   "table_recovered": 0,
+   "background_total": 12,
+   "background_issues": 12,
+   "figure_total": 6,
+   "figure_found": 0,
+   "scan_total": 3,
+   "scan_flagged": 3,
+   "issues_total": 95,
+   "readiness": 0.0,
+   "seconds": 3.64
+  },
+  "after": {
+   "formula_total": 15,
+   "formula_found": 15,
+   "formula_crops_on_found": 15,
+   "formula_issues": 15,
+   "formula_issues_matching_gt": 15,
+   "corrupted_total": 3,
+   "corrupted_found": 3,
+   "corrupted_labelled": 3,
+   "prose_total": 33,
+   "prose_flagged_as_formula": 0,
+   "table_total": 3,
+   "table_recovered": 3,
+   "background_total": 12,
+   "background_issues": 0,
+   "figure_total": 6,
+   "figure_found": 6,
+   "scan_total": 3,
+   "scan_flagged": 3,
+   "issues_total": 54,
+   "readiness": 50.0,
+   "seconds": 3.39
+  }
+ },
+ "real": {
+  "label": "Smart-city pitch deck, 33 slides exported as images with an OCR text layer",
+  "note": "This deck contains no equations, so every formula_bitmap issue on it is a false positive. After the change, the remaining missing_alt issues are real diagrams, charts and QR codes found inside the slide images (checked by hand).",
+  "before": {
+   "pages": 33,
+   "issues_total": 63,
+   "issues_by_type": {
+    "formula_bitmap": 30,
+    "missing_alt": 33
+   },
+   "table_blocks": 0,
+   "readiness": 34.4,
+   "decorative_images": 0,
+   "diagnostics": null,
+   "seconds": 24.8
+  },
+  "after": {
+   "pages": 33,
+   "issues_total": 16,
+   "issues_by_type": {
+    "missing_alt": 16
+   },
+   "table_blocks": 12,
+   "readiness": 95.9,
+   "decorative_images": 33,
+   "diagnostics": {
+    "corrupted": 0,
+    "needs_fix": 16,
+    "clean": 377
+   },
+   "seconds": 18.78
+  }
+ }
+}
