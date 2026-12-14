@@ -132,3 +132,59 @@ def test_vision_decorative_figure_becomes_suggested_decorative(monkeypatch):
     assert issue.draft_alt_text is None
     assert issue.region_meta["figure_kind"] == "decorative"
     assert "vision_ornament" in (issue.quality_note or "")
+
+
+def test_vision_errors_never_carry_the_api_key(monkeypatch):
+    """A Gemini HTTP error quotes its URL; the issue note must hold a short code, never the key."""
+    import asyncio
+
+    import httpx
+
+    import main
+    from schemas import IssueDraft
+
+    svc = main.vision_service
+    req = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/models/m:generateContent?key=SECRET123")
+    err = httpx.HTTPStatusError("429 Too Many Requests for url " + str(req.url), request=req,
+                                response=httpx.Response(429, request=req))
+
+    async def failing(*_a, **_k):
+        raise err
+
+    monkeypatch.setattr(svc, "draft_alt_text", failing)
+    issue = IssueDraft(
+        element_id="p1-pic-1", page_number=1, issue_type="missing_alt", wcag_ref="1.1.1",
+        extraction_origin="vision_llm_draft", region_meta={}, image_sha256="h",
+        crop_image_base64="data:image/png;base64,AAAA",
+    )
+    asyncio.run(svc.enrich_issues([issue]))
+    assert issue.quality_note == "vision_error:quota_exceeded"
+    assert "SECRET" not in (issue.quality_note or "")
+
+
+def test_unknown_figure_kind_becomes_other(monkeypatch):
+    import asyncio
+
+    import main
+    from schemas import IssueDraft
+
+    svc = main.vision_service
+
+    async def fake_alt(*_a, **_k):
+        return {"alt_text": "Alur proses", "long_description": [], "figure_kind": "Bagan Alir",
+                "is_formula_image": False, "latex": None, "confidence": 0.8}, False
+
+    monkeypatch.setattr(svc, "draft_alt_text", fake_alt)
+    issue = IssueDraft(
+        element_id="p1-pic-1", page_number=1, issue_type="missing_alt", wcag_ref="1.1.1",
+        extraction_origin="vision_llm_draft", region_meta={}, image_sha256="k",
+        crop_image_base64="data:image/png;base64,AAAA",
+    )
+    asyncio.run(svc.enrich_issues([issue]))
+    assert issue.region_meta["figure_kind"] == "other"
+
+
+def test_chart_without_headers_needs_manual_edit():
+    out = normalize_chart_table({"headers": [], "rows": [["2024", "10"], ["2025", "12"]], "confidence": 0.9})
+    assert "missing_headers" in (out["note"] or "")
+    assert out["needs_manual_edit"] is True

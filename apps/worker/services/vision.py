@@ -53,6 +53,22 @@ def _sanitize_latex_str(raw: str) -> str:
     return s.strip()
 
 
+RETRY_STATUS = {429, 500, 502, 503, 504}
+FIGURE_KINDS = {"diagram", "chart", "photo", "qr_code", "formula", "table", "decorative", "other"}
+
+
+def vision_error_code(exc: BaseException) -> str:
+    """Short, secret-free reason for a failed Vision call (stored in quality_note, shown to reviewers)."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        return "quota_exceeded" if code == 429 else f"http_{code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timeout"
+    if isinstance(exc, (json.JSONDecodeError, KeyError, IndexError, ValueError)):
+        return "bad_response"
+    return type(exc).__name__
+
+
 ALT_TEXT_TASK = "alt_text_v2"  # v2: figure_kind may be "decorative"
 CHART_TYPES = {"bar", "line", "pie", "scatter", "other"}
 _NUMBER_RE = re.compile(r"^[~≈±+\-−]?\s*(?:Rp|US\$|\$|€)?\s*\d[\d.,\s]*\s*(?:%|[A-Za-z€$/]+)?$")
@@ -116,7 +132,9 @@ def normalize_chart_table(raw: Dict[str, Any]) -> Dict[str, Any]:
     chart_type = str(raw.get("chart_type") or "other").lower()
     caption = re.sub(r"\s+", " ", str(raw.get("caption") or "")).strip() or "Data chart"
     # Estimated or missing numbers must be confirmed by a person before publishing.
-    blocking = {"no_rows", "fewer_than_two_columns", "values_not_numeric", "estimated_values", "empty_cells"}
+    blocking = {
+        "no_rows", "fewer_than_two_columns", "missing_headers", "values_not_numeric", "estimated_values", "empty_cells",
+    }
     needs_manual = bool(blocking & set(notes)) or confidence < 0.5
     return {
         "caption": caption,
@@ -196,7 +214,7 @@ class VisionService:
     ) -> Dict[str, Any]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={self.cfg.gemini_api_key}"
+            f"{self.model}:generateContent"
         )
         parts: List[Dict[str, Any]] = [{"text": prompt}]
         if crop_data_uri:
@@ -211,10 +229,23 @@ class VisionService:
             },
         }
 
+        # The key travels in a header, never in the URL: httpx error messages quote the URL,
+        # and those messages end up in logs.
+        headers = {"x-goog-api-key": self.cfg.gemini_api_key or ""}
         async with self._semaphore:
             async with httpx.AsyncClient(timeout=self.cfg.vision_timeout_seconds) as client:
-                resp = await client.post(url, json=payload)
-                resp.raise_for_status()
+                for attempt in range(3):
+                    resp = await client.post(url, json=payload, headers=headers)
+                    if resp.status_code in RETRY_STATUS and attempt < 2:
+                        # Quota (429) or overload (5xx): back off, honouring a short Retry-After.
+                        try:
+                            wait = min(float(resp.headers.get("retry-after", "")), 10.0)
+                        except ValueError:
+                            wait = 2.0 * (attempt + 1) ** 2
+                        await asyncio.sleep(wait)
+                        continue
+                    resp.raise_for_status()
+                    break
                 body = resp.json()
 
         candidates = body.get("candidates") or []
@@ -460,8 +491,9 @@ class VisionService:
                 return failed_latex, True, "Empty correction returned by Gemini"
             return corrected, False, res.get("note", "gemini_self_corrected")
         except Exception as exc:
-            logger.warning(f"Vision retry_formula failed: {exc}")
-            return failed_latex, True, f"Retry API error: {exc}"
+            reason = vision_error_code(exc)
+            logger.warning(f"Vision retry_formula failed: {reason}")
+            return failed_latex, True, f"Retry API error: {reason}"
 
     async def enrich_issues(self, issues: List[IssueDraft]) -> Tuple[int, int]:
         """
@@ -516,6 +548,8 @@ class VisionService:
                         rep.context_text or "",
                     )
                     calls, hits = (0, 1) if hit else (1, 0)
+                    kind = str(res.get("figure_kind") or "").strip().lower().replace(" ", "_")
+                    res["figure_kind"] = kind if kind in FIGURE_KINDS else ("other" if kind else None)
                     chart: Optional[Dict[str, Any]] = None
                     if res.get("figure_kind") == "chart" and not res.get("is_formula_image"):
                         chart, chart_hit = await self.extract_chart_table(
@@ -563,13 +597,14 @@ class VisionService:
                             iss.needs_manual_edit = True
                 return (0, 1) if hit else (1, 0)
             except Exception as exc:
-                logger.warning(f"Vision enrichment failed for {rep.element_id}: {exc}")
+                reason = vision_error_code(exc)
+                logger.warning(f"Vision enrichment failed for {rep.element_id}: {reason}")
                 for iss in grp_issues:
                     iss.needs_manual_edit = True
                     iss.quality_note = (
-                        f"{iss.quality_note}; vision_error:{exc}"
+                        f"{iss.quality_note}; vision_error:{reason}"
                         if iss.quality_note
-                        else f"vision_error:{exc}"
+                        else f"vision_error:{reason}"
                     )
                 return 0, 0
 

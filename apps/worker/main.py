@@ -7,6 +7,7 @@ PyMuPDF visual inspection, and selective Gemini 2.5 Flash vision drafting.
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import logging
@@ -24,7 +25,7 @@ from schemas import (
     RetryFormulaRequest,
     RetryFormulaResponse,
 )
-from services.vision import VisionService
+from services.vision import VisionService, vision_error_code
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("equadoc-worker")
@@ -100,10 +101,10 @@ async def inspect_document(
     )
 
     try:
-        if normalized_type == "pptx":
-            result = inspect_pptx(file_bytes, document_id)
-        else:
-            result = inspect_pdf(file_bytes, document_id)
+        # Parsing is CPU-bound (up to ~20 s for a 30-page deck): run it off the event loop
+        # so /health and other requests keep answering meanwhile.
+        parser = inspect_pptx if normalized_type == "pptx" else inspect_pdf
+        result = await asyncio.to_thread(parser, file_bytes, document_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -170,8 +171,9 @@ async def extract_chart(
     try:
         table, hit = await vision_service.extract_chart_table(data_uri, sha, context_text)
     except Exception as exc:
-        logger.warning(f"extract-chart failed doc={document_id} slide={slide_index}: {exc}")
-        raise HTTPException(status_code=502, detail=f"Chart extraction failed: {exc}") from exc
+        reason = vision_error_code(exc)
+        logger.warning(f"extract-chart failed doc={document_id} slide={slide_index}: {reason}")
+        raise HTTPException(status_code=502, detail=f"Chart extraction failed: {reason}") from exc
 
     return ExtractChartResponse(
         document_id=document_id,
