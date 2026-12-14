@@ -55,15 +55,25 @@ FASTAPI_WORKER_URL=<akan aku kirim setelah deploy, bentuknya https://<user>-equa
 |---|---|---|
 | `issue.region_meta.chart_table` | `{caption, headers, rows, chart_type, confidence, status, note}` untuk issue `chart_image` | Prefill editor fix `semantic_table_html` (Review "Data Chart"). Render jadi `<table>` + `<caption>` di Reader. |
 | `issue.region_meta.long_description` | `string[]`, penjelasan diagram per kalimat | Panel "deskripsi panjang" di Review; `<details>` atau `aria-describedby` di Reader. |
-| `issue.region_meta.figure_kind` | `diagram` / `chart` / `photo` / `qr_code` / `formula` / `table` / `other` | Badge kecil di kartu issue (opsional). |
+| `issue.region_meta.figure_kind` | `diagram` / `chart` / `photo` / `qr_code` / `formula` / `table` / `decorative` / `other` | Badge kecil di kartu issue (opsional). Kalau `decorative`, issue juga datang dengan `suggested_decorative: true` dan `draft_alt_text: null`, jadi tombol "Tandai dekoratif" yang jadi aksi utama. |
+| `issue.region_meta.occurrences`, `other_slides` | PPTX: gambar dekoratif yang berulang di banyak slide (logo template, stiker) dilaporkan **sekali** di slide pertamanya. `occurrences` = jumlah kemunculan, `other_slides` = nomor slide lain. | Teks kecil "juga di slide 2, 3, 4". Saat TA menandai dekoratif, terapkan ke semua kemunculan (hash gambar sama, `image_sha256`). |
 | `issue.region_meta.ocr_text`, `ocr_text_blocks` | Teks hasil OCR untuk `image_only_slide` | Prefill teks slide hasil OCR untuk dicek TA. |
 | `issue.diagnostic_status` | `corrupted` / `needs_fix` / `clean` | Label "Rusak" vs "Perlu perbaikan" di daftar issue. |
 | `stats.diagnostics` | `{corrupted, needs_fix, clean}` | Ringkasan di Overview dokumen (opsional). |
 | `issue.region_meta.merged_blocks` | Jumlah potongan yang digabung jadi satu crop rumus | Tidak perlu ditampilkan. |
 
+Semua key di atas sekarang punya tipe eksplisit di `region_meta` (`apps/web/src/types/worker.ts`), `npx tsc --noEmit` lolos.
+
 Paling cepat: tambahkan key-key di atas ke objek `region_meta` saat insert issue. Kolomnya JSONB, jadi tidak perlu migrasi DB.
 
 Untuk issue `chart_image`, `latexOrText` sekarang diisi dari `draft_alt_text`, yang berisi alt singkat chart. Isi tabelnya ada di `region_meta.chart_table`.
+
+### 2.3b Perubahan jumlah issue (bukan perubahan kontrak)
+Hasil uji di 48 file materi kuliah nyata:
+- Halaman PDF yang isinya satu gambar penuh (slide hasil print browser) sekarang menghasilkan **satu** issue `image_only_slide`, bukan tiga (`image_only_slide` + `missing_alt` + `missing_title`). Gambar halaman tetap ada di `slides[].blocks` sebagai blok `image`.
+- PDF ekspor PowerPoint yang judulnya jelas (blok teratas ≥ 1,25× ukuran body) tidak lagi dapat `missing_title`.
+- Rumus di modul Word (Cambria Math) terdeteksi 32/32. Baris tabel, sel tabel, dan potongan kode tidak lagi dianggap rumus.
+- Gambar dekoratif yang berulang di PPTX dilaporkan sekali (lihat `occurrences`).
 
 ### 2.4 Endpoint baru: `POST /worker/extract-chart` (P1-01)
 Endpoint ini dipakai kalau TA mau mengekstrak ulang tabel dari crop chart, misalnya tombol "Buat tabel dari chart".
@@ -120,5 +130,6 @@ uvicorn main:app --reload --port 8000
 - `apps/worker/README.md`: kontrak endpoint lengkap, termasuk bagian "Optional fields added for PDF accuracy".
 - `apps/worker/schemas.py`: sumber kebenaran schema response worker.
 - `evidence/pilot-pdf-accuracy/RESULTS.md`: angka Before vs After untuk slide.
+- `evidence/pilot-pdf-accuracy/REAL_CORPUS.md`: uji di 48 file materi kuliah nyata (agregat saja, tanpa nama file).
 
 Pertanyaan soal kontrak atau output worker langsung ke aku saja.

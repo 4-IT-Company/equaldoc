@@ -94,7 +94,9 @@ estimated (`~`), cells are empty, values are not numeric, or confidence < 0.5; `
 - `issues[].diagnostic_status`: `corrupted` | `needs_fix` | `clean`
 - `stats.diagnostics`: `{corrupted, needs_fix, clean}`; readiness = clean / all elements
 - `issue_type: "chart_image"` with `region_meta.chart_table` (same shape as the endpoint above) when Vision classifies a figure as a chart
-- `region_meta.long_description` (list of sentences) and `region_meta.figure_kind` for diagrams
+- `region_meta.long_description` (list of sentences) and `region_meta.figure_kind` for diagrams; `figure_kind: "decorative"` also sets `suggested_decorative: true` and clears `draft_alt_text`
+- PPTX: a decorative picture repeated across slides is reported once, with `region_meta.occurrences` and `region_meta.other_slides`
+- PDF: a page that is one full-page image yields a single `image_only_slide` issue (no extra `missing_alt`/`missing_title`)
 - `image_only_slide` issues carry `draft_alt_text`, `region_meta.ocr_text` and `region_meta.ocr_text_blocks` from a Vision OCR pass
 - `formula_bitmap` issues carry `region_meta.merged_blocks` (fraction/limit pieces merged into one crop)
 
@@ -113,5 +115,5 @@ contents of `apps/worker` with `deploy/SPACE_README.md` as the Space's `README.m
 **secret** and `VISION_PROVIDER`, `VISION_MODEL`, `CORS_ORIGINS` as variables. Never commit `.env`.
 
 ## Benchmarks
-- `evidence/pilot-pdf-accuracy/`: PDF parser Before (Semifinal) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`).
+- `evidence/pilot-pdf-accuracy/`: PDF parser Before (Semifinal) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`). `run_real_corpus.py` stress-tests a folder of real lecture files and records totals only, no file names (`REAL_CORPUS.md`: 48 files, 0 crashes, formula recall 32/32 and precision 28/28 on Word-exported modules).
 - `evidence/pilot-formula/`: OMML → LaTeX → Temml, first attempt vs after one retry.
