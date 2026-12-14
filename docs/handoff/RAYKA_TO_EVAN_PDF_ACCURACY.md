@@ -45,7 +45,8 @@ FASTAPI_WORKER_URL=<akan aku kirim setelah deploy, bentuknya https://<user>-equa
 
 - Cek hidup: `GET <url>/health`. Pastikan `vision_provider` bernilai `gemini`.
 - Space gratis tidur setelah lama tidak dipakai. Request pertama setelah tidur bisa makan 30–60 detik, jadi buka `/health` dulu sebelum demo.
-- Parse PDF 33 halaman bisa makan ~20 detik plus waktu Vision. Pastikan timeout fetch ke `/worker/inspect` dan `maxDuration` route Vercel cukup panjang (≥ 60 detik).
+- Parse PDF 33 halaman bisa makan ~20 detik plus waktu Vision. Pastikan timeout fetch ke `/worker/inspect` dan `maxDuration` route Vercel cukup panjang (≥ 60 detik). Saat ini `fetch` di `worker-client.ts` belum memakai `signal`/timeout, dan route inspect belum punya `maxDuration`.
+- Selama parse berjalan, `/health` tetap menjawab (parse sudah dipindah ke thread). Kalau `checkWorkerHealth` (timeout 2,5 s) sempat bilang offline, kemungkinan besar Space-nya sedang cold start.
 - CORS di worker diisi domain Vercel. Kirim domain final ke aku kalau berubah.
 
 ### 2.3 Field baru sudah dikirim worker tapi dibuang web
@@ -53,10 +54,10 @@ FASTAPI_WORKER_URL=<akan aku kirim setelah deploy, bentuknya https://<user>-equa
 
 | Field worker | Isi | Saran tampilan |
 |---|---|---|
-| `issue.region_meta.chart_table` | `{caption, headers, rows, chart_type, confidence, status, note}` untuk issue `chart_image` | Prefill editor fix `semantic_table_html` (Review "Data Chart"). Render jadi `<table>` + `<caption>` di Reader. |
+| `issue.region_meta.chart_table` | `{caption, chart_type, headers, rows, confidence, needs_manual_edit, note}` untuk issue `chart_image` (tipe `ChartTableDraft`; field `status` hanya ada di response endpoint 2.4) | Prefill editor fix `semantic_table_html` (Review "Data Chart"). Render jadi `<table>` + `<caption>` di Reader. |
 | `issue.region_meta.long_description` | `string[]`, penjelasan diagram per kalimat | Panel "deskripsi panjang" di Review; `<details>` atau `aria-describedby` di Reader. |
 | `issue.region_meta.figure_kind` | `diagram` / `chart` / `photo` / `qr_code` / `formula` / `table` / `decorative` / `other` | Badge kecil di kartu issue (opsional). Kalau `decorative`, issue juga datang dengan `suggested_decorative: true` dan `draft_alt_text: null`, jadi tombol "Tandai dekoratif" yang jadi aksi utama. |
-| `issue.region_meta.occurrences`, `other_slides` | PPTX: gambar dekoratif yang berulang di banyak slide (logo template, stiker) dilaporkan **sekali** di slide pertamanya. `occurrences` = jumlah kemunculan, `other_slides` = nomor slide lain. | Teks kecil "juga di slide 2, 3, 4". Saat TA menandai dekoratif, terapkan ke semua kemunculan (hash gambar sama, `image_sha256`). |
+| `issue.region_meta.occurrences`, `other_slides` | PPTX dan PDF: gambar dekoratif yang berulang di banyak slide/halaman (logo template, stiker) dilaporkan **sekali** di kemunculan pertamanya. `occurrences` = jumlah kemunculan, `other_slides` = nomor slide/halaman lain. | Teks kecil "juga di slide 2, 3, 4". Menandai dekoratif cukup sekali di issue ini; kemunculan lain tidak punya item sendiri, jadi tidak ada yang perlu diterapkan ulang. |
 | `issue.region_meta.ocr_text`, `ocr_text_blocks` | Teks hasil OCR untuk `image_only_slide` | Prefill teks slide hasil OCR untuk dicek TA. |
 | `issue.diagnostic_status` | `corrupted` / `needs_fix` / `clean` | Label "Rusak" vs "Perlu perbaikan" di daftar issue. |
 | `stats.diagnostics` | `{corrupted, needs_fix, clean}` | Ringkasan di Overview dokumen (opsional). |
@@ -72,7 +73,8 @@ Untuk issue `chart_image`, `latexOrText` sekarang diisi dari `draft_alt_text`, y
 Hasil uji di 48 file materi kuliah nyata:
 - Halaman PDF yang isinya satu gambar penuh (slide hasil print browser) sekarang menghasilkan **satu** issue `image_only_slide`, bukan tiga (`image_only_slide` + `missing_alt` + `missing_title`). Gambar halaman tetap ada di `slides[].blocks` sebagai blok `image`.
 - PDF ekspor PowerPoint yang judulnya jelas (blok teratas ≥ 1,25× ukuran body) tidak lagi dapat `missing_title`.
-- Rumus di modul Word (Cambria Math) terdeteksi 32/32. Baris tabel, sel tabel, dan potongan kode tidak lagi dianggap rumus.
+- Rumus yang diketik di modul Word (Cambria Italic, sebagian dengan simbol Cambria Math) terdeteksi 32/32, dan 30/30 crop memang rumus. Baris tabel, potongan kode, dan caption italic tidak lagi dianggap rumus. Persamaan bernomor `(1)` dan rumus yang sebaris dengan kolom lain tetap terdeteksi.
+- `stats.missing_alt` dan `stats.missing_titles` tetap menghitung **semua** gambar tanpa alt dan halaman tanpa judul, termasuk yang issue-nya digabung (halaman gambar penuh, ornamen berulang). Rumus readiness web (`total_images - missing_alt`, `total_slides - missing_titles`) jadi tetap benar: PDF hasil print browser dapat 0, bukan 100.
 - Gambar dekoratif yang berulang di PPTX dilaporkan sekali (lihat `occurrences`).
 
 ### 2.4 Endpoint baru: `POST /worker/extract-chart` (P1-01)
@@ -101,15 +103,23 @@ Response:
 }
 ```
 
-- `status: "needs_manual_edit"` muncul kalau nilainya perkiraan (`~`), ada sel kosong, nilainya bukan angka, atau confidence < 0.5. `note` berisi alasannya, misalnya `estimated_values,empty_cells`. Tampilkan sebagai peringatan "cek angka sebelum publish".
+- `status: "needs_manual_edit"` muncul kalau nilainya perkiraan (`~`), ada sel kosong, header tidak lengkap, nilainya bukan angka, atau confidence < 0.5. `note` berisi alasannya, misalnya `estimated_values,empty_cells`. Tampilkan sebagai peringatan "cek angka sebelum publish".
 - Error: `400` kalau file bukan gambar atau kosong, `413` kalau terlalu besar, `502` kalau Vision gagal.
 - Tipe TS: `ExtractChartResponse` dan `ChartTableDraft` di `apps/web/src/types/worker.ts`.
 - `worker-client.ts` belum punya fungsinya. Polanya sama dengan `retryFormulaWithWorker`, tapi pakai `FormData`.
 
 ### 2.5 Readiness
-- Worker sekarang menghitung `readiness_score_initial = clean / (clean + needs_fix + corrupted)`.
-- Web menghitung readiness sendiri di `buildDocumentFromWorkerInspection` dari jumlah item. Angka web tetap konsisten, jadi tidak wajib diubah.
-- Kalau mau angka worker yang dipakai, cukup ambil `inspection.readiness_score_initial`.
+- Worker menghitung `readiness_score_initial` = cek yang lolos / semua cek. Yang dihitung sebagai cek: judul halaman, gambar, rumus, tabel, dan teks korup. Paragraf tidak dihitung, supaya halaman yang banyak teksnya tidak menutupi rumus yang belum dikonversi.
+- Web menghitung readiness sendiri di `buildDocumentFromWorkerInspection` dari `stats`. Hasilnya sekarang dekat dengan angka worker untuk PDF, tapi tidak identik. Angka yang dibandingkan di slide sebaiknya jumlah issue, bukan readiness.
+- Kalau mau satu angka saja, ambil `inspection.readiness_score_initial`.
+
+### 2.6 Risiko demo dari audit (sisi web)
+- **Env var**: `.env.example` memakai `WORKER_URL`, client membaca `FASTAPI_WORKER_URL`. Kalau tidak diseragamkan, setelah deploy web diam-diam memanggil `127.0.0.1:8000`.
+- **Timeout**: tambahkan `AbortSignal.timeout(90_000)` di fetch `/worker/inspect` dan `export const maxDuration = 60` (atau lebih) di route inspect.
+- **Ukuran upload**: kalau web di-host di Vercel, body function dibatasi 4,5 MB. Beberapa PDF materi kuliah lebih dari itu (deck GKS 17,7 MB). Opsi: upload langsung ke Supabase Storage lalu kirim URL/bytes dari server, atau batasi ukuran di UI.
+- **Ukuran response**: JSON `/worker/inspect` bisa 1–7 MB karena crop base64. Jangan meneruskan response mentah ke browser; simpan crop ke Storage seperti sekarang.
+- **Field yang dibuang**: tanpa perubahan di 2.3, demo "chart → tabel" dan "OCR" tidak terlihat di UI.
+- **Kuota Gemini**: worker sekarang retry 429/5xx dua kali. Kalau tetap gagal, issue diberi `needs_manual_edit` dan `quality_note` `vision_error:quota_exceeded` (atau `timeout`, `http_5xx`). Tampilkan sebagai "draft AI belum tersedia".
 
 ## 3. Menjalankan worker di lokal
 
