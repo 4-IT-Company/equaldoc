@@ -1,13 +1,22 @@
 """
-PDF Structural Inspector & Corrupted Math / Bitmap Cropper (PyMuPDF).
+PDF Structural Inspector, Diagnostic Classifier & Math Region Cropper (PyMuPDF).
 
-Implements Equadoc SSOT Section 11.1 & Fact F-10:
-- Inspects PDF text layers for glyph substitution corruption (e.g., Sinhala U+0DB1 `න`,
-  Private Use Area glyphs U+E000..U+F8FF, U+FFFD) and math-font formula blocks.
-- Crops detected math regions at high DPI (216 DPI) for Vision LLM LaTeX drafting.
-- Extracts embedded raster images, computes SHA-256 hashes, filters repeated
-  template ornaments, and checks PDF StructTree /Alt availability.
-- Detects scanned/image-only pages (WCAG 1.1.1).
+Implements Equadoc SSOT Section 11.1, Fact F-10 and FINAL_READINESS Section B:
+- Builds a document-first AST per page: title, sub-headings, paragraphs, semantic
+  tables (``page.find_tables``), math blocks and figures, in reading order.
+- Labels every audited element ``corrupted`` / ``needs_fix`` / ``clean``:
+  * corrupted: substituted glyphs (Sinhala U+0DB1, U+FFFD, Private Use Area),
+    linear /Alt over 100 characters, or scanned image-only pages.
+  * needs_fix: images without /Alt, pages without a semantic heading,
+    math regions that are not MathML yet.
+  * clean: prose (symbols such as <= or +- kept as text), tables, tagged elements
+    and decorative page renders whose text already lives in the text layer.
+- Detects formulas without relying on Cambria Math: math fonts, math-dense
+  short blocks, sub/superscript baseline shifts and vector fraction bars.
+- Merges adjacent math fragments (fractions, integral limits, multi-line
+  equations) into one crop with adaptive 14-16 pt padding.
+- Finds figure regions inside full-page slide renders that carry an invisible
+  OCR text layer (common for decks exported as images), so diagrams are not lost.
 """
 
 from __future__ import annotations
@@ -17,12 +26,16 @@ import hashlib
 import io
 import logging
 import re
-from collections import defaultdict
-from typing import Any, Dict, List, Optional, Set, Tuple
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
+
+import numpy as np
 import pymupdf as fitz  # PyMuPDF
 from PIL import Image
 
 from schemas import (
+    DiagnosticCounts,
     InspectionResult,
     InspectionStats,
     IssueDraft,
@@ -34,19 +47,53 @@ logger = logging.getLogger("equadoc-worker.pdf")
 
 MATH_FONT_KEYWORDS = (
     "cambriamath",
-    "cambria math",
     "cmmi",
     "cmsy",
     "cmex",
     "msbm",
     "msam",
     "symbol",
-    "stix",
-    "asana",
+    "stixmath",
+    "stixtwomath",
+    "asanamath",
     "mtex",
+    "latinmodernmath",
+    "xitsmath",
 )
 
-STRONG_MATH_CHARS = set("∫∬∭∮∑∏√∞≡≢≤≥≠≈∂∇∈∉∀∃⇒⇔±∓×÷⊕⊗")
+STRONG_MATH_CHARS = set("∫∬∭∮∑∏√∞≡≢≤≥≠≈∂∇∈∉∀∃⇒⇔±∓×÷⊕⊗∝∠⊂⊆∪∩")
+OPERATOR_CHARS = set("=+−-*/^_<>()[]{}|") | STRONG_MATH_CHARS
+GREEK_RE = re.compile(r"[Ͱ-Ͽ]")
+LONG_WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}")
+STAT_CALLOUT_RE = re.compile(r"^\s*(?:Rp\s?)?[±+−\-]?\d")
+
+INVISIBLE_TEXT = 3  # PDF text render mode 3 (OCR layers)
+# Text-only extraction: keeping image blocks would decode every page render (~100x slower).
+TEXT_FLAGS = fitz.TEXTFLAGS_DICT & ~fitz.TEXT_PRESERVE_IMAGES
+APPROX_RE = re.compile(r"[±~≈]\s*(?=(?:Rp|US\$|\$)?\s?\d)")
+
+
+@dataclass
+class TextBlock:
+    bbox: Tuple[float, float, float, float]
+    lines: List[str]
+    text: str
+    max_size: float
+    line_height: float
+    bold: bool
+    math_font_chars: int = 0
+    total_chars: int = 0
+    anomalies: List[str] = field(default_factory=list)
+    has_script_shift: bool = False
+    line_sizes: List[float] = field(default_factory=list)
+
+    def big_text(self, ratio: float = 0.8) -> str:
+        """Lines set in (near) the block's largest size, e.g. a title without its kicker."""
+        keep = [ln for ln, sz in zip(self.lines, self.line_sizes) if sz >= ratio * self.max_size]
+        return _join_lines(keep) or self.text
+
+
+# --------------------------------------------------------------------------- helpers
 
 
 def _encode_png_bytes(png_bytes: bytes, max_width: int = 1024) -> str:
@@ -64,78 +111,463 @@ def _encode_png_bytes(png_bytes: bytes, max_width: int = 1024) -> str:
         return f"data:image/png;base64,{b64}"
 
 
-def _has_struct_alt_entries(doc: fitz.Document) -> bool:
-    """Check whether the PDF contains a StructTreeRoot with any /Alt attributes."""
-    try:
-        catalog_xref = doc.pdf_catalog()
-        if not catalog_xref:
-            return False
-        catalog_str = doc.xref_object(catalog_xref)
-        if "/StructTreeRoot" not in catalog_str:
-            return False
-        for xref in range(1, doc.xref_length()):
-            try:
-                obj = doc.xref_object(xref, compressed=True)
-                if "/Alt" in obj:
-                    return True
-            except Exception:
-                continue
-    except Exception:
-        return False
-    return False
+def _norm_font(name: str) -> str:
+    return (name or "").lower().replace("-", "").replace(" ", "").replace("_", "")
 
 
-def _detect_math_or_corrupted_block(block: Dict[str, Any]) -> Tuple[bool, List[str], str]:
-    """
-    Analyze a PyMuPDF text block dict for corrupted math glyphs (F-10)
-    or strong math-font equation blocks.
-    Returns (is_math, anomaly_tags, preview_text).
-    """
-    lines = block.get("lines", [])
-    all_text_parts: List[str] = []
+def _is_math_font(name: str) -> bool:
+    f = _norm_font(name)
+    if "+" in f:  # subset prefix e.g. ABCDEF+CMMI10
+        f = f.split("+", 1)[1]
+    return any(k in f for k in MATH_FONT_KEYWORDS)
+
+
+def _join_lines(lines: Sequence[str]) -> str:
+    out = ""
+    for ln in lines:
+        ln = ln.strip()
+        if not ln:
+            continue
+        if not out:
+            out = ln
+        elif out.endswith("-") and not out.endswith(" -"):
+            out += ln
+        else:
+            out += " " + ln
+    return re.sub(r"\s+", " ", out).strip()
+
+
+def _rect_overlap_ratio(inner: Sequence[float], outer: Sequence[float]) -> float:
+    ix0, iy0 = max(inner[0], outer[0]), max(inner[1], outer[1])
+    ix1, iy1 = min(inner[2], outer[2]), min(inner[3], outer[3])
+    if ix1 <= ix0 or iy1 <= iy0:
+        return 0.0
+    area = max((inner[2] - inner[0]) * (inner[3] - inner[1]), 1e-6)
+    return ((ix1 - ix0) * (iy1 - iy0)) / area
+
+
+def _union(a: Sequence[float], b: Sequence[float]) -> Tuple[float, float, float, float]:
+    return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+
+
+def _glyph_anomalies(txt: str) -> Set[str]:
+    found: Set[str] = set()
+    if "න" in txt:
+        found.add("sinhala_integral_corruption_U+0DB1")
+    if "�" in txt:
+        found.add("replacement_char_U+FFFD")
+    if any(0xE000 <= ord(c) <= 0xF8FF for c in txt):
+        found.add("private_use_area_glyph")
+    return found
+
+
+def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
+    lines_txt: List[str] = []
+    line_sizes: List[float] = []
     anomalies: Set[str] = set()
     math_font_chars = 0
     total_chars = 0
+    max_size = 0.0
+    heights: List[float] = []
+    bold_chars = 0
+    script_shift = False
 
-    for line in lines:
-        for span in line.get("spans", []):
-            txt = span.get("text", "")
-            font = (span.get("font") or "").lower().replace("-", "").replace(" ", "")
-            all_text_parts.append(txt)
+    for line in raw.get("lines", []):
+        spans = line.get("spans", [])
+        lt = "".join(sp.get("text", "") for sp in spans)
+        lb = line.get("bbox", (0, 0, 0, 0))
+        heights.append(max(lb[3] - lb[1], 1.0))
+        base_size = max((float(sp.get("size", 0.0)) for sp in spans), default=0.0)
+        if lt.strip():
+            lines_txt.append(lt)
+            line_sizes.append(base_size)
+        base_y = None
+        for sp in spans:
+            if float(sp.get("size", 0.0)) == base_size:
+                base_y = sp.get("origin", (0, 0))[1]
+                break
+        for sp in spans:
+            txt = sp.get("text", "")
             stripped = txt.strip()
+            size = float(sp.get("size", 0.0))
+            max_size = max(max_size, size)
             total_chars += len(stripped)
-
-            if "\u0db1" in txt:
-                anomalies.add("sinhala_integral_corruption_U+0DB1")
-            if "\ufffd" in txt:
-                anomalies.add("replacement_char_U+FFFD")
-            if any(0xE000 <= ord(c) <= 0xF8FF for c in txt):
-                anomalies.add("private_use_area_glyph")
-
-            if any(k.replace(" ", "") in font for k in MATH_FONT_KEYWORDS):
+            anomalies |= _glyph_anomalies(txt)
+            if _is_math_font(sp.get("font", "")):
                 math_font_chars += len(stripped)
+            if int(sp.get("flags", 0)) & 16:
+                bold_chars += len(stripped)
+            # Sub/superscript: smaller span whose baseline shifts >= 15% of base size
+            if (
+                stripped
+                and base_y is not None
+                and base_size > 0
+                and size <= 0.85 * base_size
+                and abs(sp.get("origin", (0, base_y))[1] - base_y) >= 0.15 * base_size
+            ):
+                script_shift = True
 
-    joined = " ".join(part.strip() for part in all_text_parts if part.strip()).strip()
-    if not joined:
-        return False, [], ""
+    text = _join_lines(lines_txt)
+    if not text:
+        return None
+    return TextBlock(
+        bbox=tuple(raw.get("bbox", (0, 0, 0, 0))),  # type: ignore[arg-type]
+        lines=lines_txt,
+        text=text,
+        max_size=max_size,
+        line_height=float(np.median(heights)) if heights else max_size or 12.0,
+        bold=total_chars > 0 and bold_chars >= 0.6 * total_chars,
+        math_font_chars=math_font_chars,
+        total_chars=total_chars,
+        anomalies=sorted(anomalies),
+        has_script_shift=script_shift,
+        line_sizes=line_sizes,
+    )
 
-    if anomalies:
-        return True, sorted(anomalies), joined[:200]
 
-    has_strong_math_sym = any(c in STRONG_MATH_CHARS for c in joined)
-    if math_font_chars >= 2 and (has_strong_math_sym or "=" in joined or "^" in joined):
-        anomalies.add("math_font_equation_block")
-        return True, sorted(anomalies), joined[:200]
+def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
+    """
+    Decide whether a text block is a displayed formula (not prose that merely
+    contains a symbol). Returns (is_math, tags).
+    """
+    text = tb.text
+    # "±7,2%" or "±Rp21 T" is an approximation sign in prose, not an operator.
+    text = APPROX_RE.sub("", text)
+    compact = text.replace(" ", "")
+    n = max(len(compact), 1)
+    long_words = LONG_WORD_RE.findall(text)
+    op_count = sum(1 for c in compact if c in OPERATOR_CHARS)
+    strong = any(c in STRONG_MATH_CHARS for c in compact)
+    greek = bool(GREEK_RE.search(text))
+    letters = sum(1 for c in compact if c.isalpha())
+    sentence_like = len(long_words) >= 4 or (len(long_words) >= 3 and text.rstrip().endswith((".", ":", ";")))
 
-    if has_strong_math_sym and len(joined) <= 220:
-        anomalies.add("math_symbol_equation_block")
-        return True, sorted(anomalies), joined[:200]
+    tags: List[str] = []
+    font_ratio = tb.math_font_chars / max(tb.total_chars, 1)
+    if tb.math_font_chars >= 2 and (font_ratio >= 0.5 or not sentence_like):
+        tags.append("math_font_equation_block")
+    word_share = sum(len(w) for w in long_words) / n
+    if (
+        not sentence_like
+        and len(long_words) <= 2
+        and word_share < 0.35
+        and (strong or "=" in compact or greek)
+        and op_count >= 2
+    ):
+        tags.append("math_dense_block")
+    if tb.has_script_shift and (op_count >= 1 or strong) and len(long_words) <= 3:
+        tags.append("sub_superscript_layout")
+    if tags and letters > 0 and len(long_words) >= 6 and font_ratio < 0.5:
+        # Long prose with a few math glyphs stays prose.
+        return False, []
+    return bool(tags), tags
 
-    return False, [], joined
+
+def _is_math_fragment(tb: TextBlock) -> bool:
+    """Short pieces that belong to a neighbouring formula: limits, numerators, 'dx'."""
+    t = tb.text.replace(" ", "")
+    if not t or len(t) > 16:
+        return False
+    if LONG_WORD_RE.search(tb.text):
+        return False
+    return bool(re.fullmatch(r"[0-9A-Za-zͰ-Ͽ∞πθ+\-−=*/^_().,|√∫∑∏≤≥<>±]+", t))
+
+
+def _fraction_bars(page: "fitz.Page") -> List[Tuple[float, float, float, float]]:
+    bars: List[Tuple[float, float, float, float]] = []
+    try:
+        drawings = page.get_drawings()
+    except Exception:
+        return bars
+    for d in drawings:
+        r = d.get("rect")
+        if r is None:
+            continue
+        if r.height <= 1.6 and 6.0 <= r.width <= 0.5 * page.rect.width:
+            bars.append((r.x0, r.y0, r.x1, r.y1))
+    return bars
+
+
+def _cluster_math(
+    candidates: List[Tuple[TextBlock, bool]],
+    bars: List[Tuple[float, float, float, float]],
+) -> List[Tuple[Tuple[float, float, float, float], List[TextBlock]]]:
+    """
+    Adjacent math-block merging. ``candidates`` are (block, is_core_math).
+    Blocks are merged when they overlap horizontally (or are within one line
+    height) and are vertically within 1.2x line height, or sit on both sides of
+    a fraction bar. Clusters without a core math block are discarded.
+    """
+    items = [
+        {"bbox": tb.bbox, "blocks": [tb], "core": core, "lh": tb.line_height}
+        for tb, core in candidates
+    ]
+    for bar in bars:
+        items.append({"bbox": bar, "blocks": [], "core": False, "lh": 2.0, "bar": True})
+
+    def close(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+        ab, bb = a["bbox"], b["bbox"]
+        lh = max(a["lh"], b["lh"], 6.0)
+        h_gap = max(bb[0] - ab[2], ab[0] - bb[2], 0.0)
+        v_gap = max(bb[1] - ab[3], ab[1] - bb[3], 0.0)
+        return h_gap <= lh and v_gap <= 1.2 * lh
+
+    merged = True
+    while merged:
+        merged = False
+        for i in range(len(items)):
+            for j in range(i + 1, len(items)):
+                if close(items[i], items[j]):
+                    a, b = items[i], items.pop(j)
+                    a["bbox"] = _union(a["bbox"], b["bbox"])
+                    a["blocks"] += b["blocks"]
+                    a["core"] = a["core"] or b["core"]
+                    a["lh"] = max(a["lh"], b["lh"])
+                    a["has_bar"] = a.get("has_bar") or b.get("bar") or b.get("has_bar")
+                    merged = True
+                    break
+            if merged:
+                break
+
+    out = []
+    for it in items:
+        if it["blocks"] and (it["core"] or (it.get("has_bar") and len(it["blocks"]) >= 2)):
+            out.append((it["bbox"], sorted(it["blocks"], key=lambda b: (b.bbox[1], b.bbox[0]))))
+    return out
+
+
+def _table_rows(tab: Any) -> Tuple[List[str], List[List[str]]]:
+    """Extract headers/rows and fold wrapped continuation lines into the previous row."""
+    raw = tab.extract() or []
+    rows: List[List[str]] = []
+    for r in raw:
+        cells = [re.sub(r"\s+", " ", (c or "")).strip() for c in r]
+        if not any(cells):
+            continue
+        filled = sum(1 for c in cells if c)
+        if rows and filled <= max(1, len(cells) // 2) and len(cells) >= 2:
+            prev = rows[-1]
+            for k, c in enumerate(cells):
+                if c:
+                    joiner = "" if prev[k].endswith("-") else " "
+                    prev[k] = (prev[k] + joiner + c).strip() if prev[k] else c
+            continue
+        rows.append(cells)
+    if not rows:
+        return [], []
+    return rows[0], rows[1:]
+
+
+def _valid_table(headers: List[str], rows: List[List[str]]) -> bool:
+    if len(headers) < 2 or len(rows) < 1:
+        return False
+    cells = [c for r in rows for c in r]
+    return bool(cells) and sum(1 for c in cells if c) / len(cells) >= 0.5
+
+
+def _looks_tabular(raw_blocks: List[Dict[str, Any]], page: "fitz.Page") -> bool:
+    """
+    Cheap pre-check before the slow ``find_tables``: ruled grids (vector lines)
+    or at least three text rows that each hold 3+ horizontally separate lines.
+    """
+    try:
+        thin = [d for d in page.get_drawings() if d.get("rect") is not None]
+        if sum(1 for d in thin if min(d["rect"].width, d["rect"].height) <= 2) >= 6:
+            return True
+    except Exception:
+        pass
+    rows: Dict[int, int] = defaultdict(int)
+    for b in raw_blocks:
+        for ln in b.get("lines", []):
+            if "".join(sp.get("text", "") for sp in ln.get("spans", [])).strip():
+                lb = ln["bbox"]
+                rows[round((lb[1] + lb[3]) / 2 / 4)] += 1
+    return sum(1 for n in rows.values() if n >= 3) >= 3
+
+
+def _page_images(page: "fitz.Page") -> List[Tuple[Tuple[float, float, float, float], int]]:
+    """(bbox, xref) for every placed image. Avoids get_image_info(xrefs=True), which md5-hashes pixels."""
+    out: List[Tuple[Tuple[float, float, float, float], int]] = []
+    try:
+        for img in page.get_images(full=True):
+            for r in page.get_image_rects(img[0]):
+                if r.width > 1 and r.height > 1:
+                    out.append(((r.x0, r.y0, r.x1, r.y1), img[0]))
+        if not out:  # inline images have no xref
+            for info in page.get_image_info():
+                b = info.get("bbox", (0, 0, 0, 0))
+                if (b[2] - b[0]) > 1 and (b[3] - b[1]) > 1:
+                    out.append((tuple(b), 0))  # type: ignore[arg-type]
+    except Exception as exc:
+        logger.debug(f"image listing failed: {exc}")
+    return out
+
+
+def _image_bytes(doc: "fitz.Document", xref: int, page: "fitz.Page", bbox: Sequence[float]) -> bytes:
+    """Original image bytes for a crop; falls back to rendering the placed area."""
+    if xref:
+        try:
+            return doc.extract_image(xref)["image"]
+        except Exception:
+            pass
+    return page.get_pixmap(clip=fitz.Rect(bbox) & page.rect, matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+
+
+FIG_SCALE = 0.5
+FIG_CELL = 8  # px at 0.5 scale = 16 pt
+
+
+def _edge_grid(page: "fitz.Page") -> np.ndarray:
+    """Boolean grid (16 pt cells) of edge-dense areas on a low-resolution render."""
+    pix = page.get_pixmap(matrix=fitz.Matrix(FIG_SCALE, FIG_SCALE), colorspace=fitz.csGRAY, alpha=False)
+    img = np.frombuffer(pix.samples, dtype=np.uint8).reshape(pix.height, pix.width).astype(np.int16)
+    gx = np.abs(np.diff(img, axis=1))[:-1, :]
+    gy = np.abs(np.diff(img, axis=0))[:, :-1]
+    edges = (np.maximum(gx, gy) > 40).astype(np.uint8)
+    cell = FIG_CELL
+    gh, gw = edges.shape[0] // cell, edges.shape[1] // cell
+    if gh == 0 or gw == 0:
+        return np.zeros((0, 0), dtype=bool)
+    dens = edges[: gh * cell, : gw * cell].reshape(gh, cell, gw, cell).mean(axis=(1, 3))
+    return dens > 0.04
+
+
+def _figure_regions(
+    page: "fitz.Page",
+    grid: np.ndarray,
+    text_boxes: List[Tuple[float, float, float, float]],
+    template: Optional[np.ndarray] = None,
+    min_area_ratio: float = 0.06,
+) -> List[Tuple[float, float, float, float]]:
+    """
+    Locate figure areas inside a full-page render: edge-dense regions that no
+    text block covers and that are not part of the deck template (header bar,
+    logo, footer) shared by most pages.
+    """
+    scale, cell = FIG_SCALE, FIG_CELL
+    active = grid.copy()
+    gh, gw = active.shape
+    if gh == 0 or gw == 0:
+        return []
+    if template is not None and template.shape == active.shape:
+        active &= ~template
+
+    pad = 4.0
+    for (x0, y0, x1, y1) in text_boxes:
+        cx0 = int(max((x0 - pad) * scale // cell, 0))
+        cy0 = int(max((y0 - pad) * scale // cell, 0))
+        cx1 = int(min((x1 + pad) * scale // cell + 1, gw))
+        cy1 = int(min((y1 + pad) * scale // cell + 1, gh))
+        active[cy0:cy1, cx0:cx1] = False
+    # Close 1-cell gaps so a diagram's boxes and arrows form one component.
+    grown = active.copy()
+    grown[1:, :] |= active[:-1, :]
+    grown[:-1, :] |= active[1:, :]
+    grown[:, 1:] |= active[:, :-1]
+    grown[:, :-1] |= active[:, 1:]
+
+    seen = np.zeros_like(grown, dtype=bool)
+    regions: List[Tuple[float, float, float, float]] = []
+    pw, ph = page.rect.width, page.rect.height
+    for sy in range(gh):
+        for sx in range(gw):
+            if not grown[sy, sx] or seen[sy, sx]:
+                continue
+            stack = [(sy, sx)]
+            seen[sy, sx] = True
+            ys, xs, hits = [], [], 0
+            while stack:
+                y, x = stack.pop()
+                ys.append(y)
+                xs.append(x)
+                hits += int(active[y, x])
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < gh and 0 <= nx < gw and grown[ny, nx] and not seen[ny, nx]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            to_pt = cell / scale
+            x0, y0 = min(xs) * to_pt, min(ys) * to_pt
+            x1, y1 = (max(xs) + 1) * to_pt, (max(ys) + 1) * to_pt
+            area_ratio = ((x1 - x0) * (y1 - y0)) / (pw * ph)
+            fill = hits / max(len(ys), 1)
+            if area_ratio >= min_area_ratio and hits >= 12 and fill >= 0.35 and (x1 - x0) >= 80 and (y1 - y0) >= 72:
+                regions.append((max(x0, 0.0), max(y0, 0.0), min(x1, pw), min(y1, ph)))
+    return regions
+
+
+# ------------------------------------------------------------------ struct tree
+
+
+@dataclass
+class StructInfo:
+    alts_by_page: Dict[int, List[str]] = field(default_factory=lambda: defaultdict(list))
+    heading_pages: Set[int] = field(default_factory=set)
+    tagged: bool = False
+
+
+def _read_struct_tree(doc: "fitz.Document") -> StructInfo:
+    """Map /Alt texts and heading tags to the pages they belong to (per page, not global)."""
+    info = StructInfo()
+    try:
+        cat = doc.pdf_catalog()
+        if not cat or doc.xref_get_key(cat, "StructTreeRoot")[0] == "null":
+            return info
+        info.tagged = True
+        page_of_xref = {doc[i].xref: i + 1 for i in range(len(doc))}
+        for xref in range(1, doc.xref_length()):
+            try:
+                s_type, s_val = doc.xref_get_key(xref, "S")
+                if s_type != "name":
+                    continue
+                pg_type, pg_val = doc.xref_get_key(xref, "Pg")
+                page_num = None
+                if pg_type == "xref":
+                    page_num = page_of_xref.get(int(pg_val.split()[0]))
+                if page_num is None:
+                    continue
+                tag = s_val.lstrip("/")
+                if re.fullmatch(r"H\d?|Title", tag):
+                    info.heading_pages.add(page_num)
+                alt_type, alt_val = doc.xref_get_key(xref, "Alt")
+                if alt_type == "string" and alt_val.strip() and tag in ("Figure", "Formula", "Form"):
+                    info.alts_by_page[page_num].append(alt_val.strip())
+            except Exception:
+                continue
+    except Exception:
+        return info
+    return info
+
+
+# ------------------------------------------------------------------ main entry
+
+
+def _title_from_blocks(blocks: List[TextBlock], ph: float) -> Optional[TextBlock]:
+    """Largest-type block in the top 42% of the page that reads like a title, not a stat callout."""
+    cands = []
+    for tb in blocks:
+        if tb.bbox[1] > 0.42 * ph:
+            continue
+        big = tb.big_text()
+        words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", big)
+        if len(words) < 2 or STAT_CALLOUT_RE.match(big):
+            continue
+        cands.append(tb)
+    if not cands:
+        return None
+    cands.sort(key=lambda b: (-round(b.max_size, 0), b.bbox[1]))
+    return cands[0]
+
+def _is_subheading(tb: TextBlock, body_size: float) -> bool:
+    t = tb.text
+    if len(t) > 70 or len(tb.lines) > 2 or t.endswith((".", ",", ";")):
+        return False
+    letters = [c for c in t if c.isalpha()]
+    upper = bool(letters) and sum(1 for c in letters if c.isupper()) / len(letters) >= 0.8
+    return (upper and len(letters) >= 3) or tb.bold or tb.max_size >= 1.2 * body_size
 
 
 def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
-    """Inspect a .pdf binary buffer using PyMuPDF and produce AST + crop issues."""
+    """Inspect a .pdf binary buffer using PyMuPDF and produce AST + diagnostic issues."""
     try:
         doc = fitz.open(stream=file_bytes, filetype="pdf")
     except Exception as exc:
@@ -143,29 +575,42 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
     with doc:
         total_pages = len(doc)
-        has_any_alt_struct = _has_struct_alt_entries(doc)
+        struct = _read_struct_tree(doc)
 
-        # Pass 1: Cross-page image SHA-256 frequency analysis for repeated logos/backgrounds
-        xref_bytes_cache: Dict[int, bytes] = {}
+        # Pass 1: cross-page image hashes (template ornaments) and repeated text (running footers)
         xref_hash_cache: Dict[int, str] = {}
+        page_images: Dict[int, List[Tuple[Tuple[float, float, float, float], int]]] = {}
         hash_page_occ: Dict[str, Set[int]] = defaultdict(set)
         hash_bboxes: Dict[str, List[Tuple[float, float, float, float]]] = defaultdict(list)
+        text_occ: Counter = Counter()
+        page_dicts: List[Dict[str, Any]] = []
+        render_grids: Dict[int, np.ndarray] = {}
 
         for p_idx in range(total_pages):
             page = doc[p_idx]
             pw = max(page.rect.width, 1.0)
             ph = max(page.rect.height, 1.0)
-            for info in page.get_image_info(xrefs=True):
-                xref = info.get("xref", 0)
-                bbox = info.get("bbox", (0, 0, 0, 0))
-                if (bbox[2] - bbox[0]) <= 1 or (bbox[3] - bbox[1]) <= 1:
+            td = page.get_text("dict", flags=TEXT_FLAGS)
+            page_dicts.append(td)
+            seen_keys: Set[Tuple[str, int, int]] = set()
+            for blk in td.get("blocks", []):
+                if blk.get("type") != 0:
                     continue
-                if xref and xref not in xref_bytes_cache:
+                t = re.sub(r"\s+", " ", " ".join(
+                    "".join(sp.get("text", "") for sp in ln.get("spans", [])) for ln in blk.get("lines", [])
+                )).strip()
+                if t:
+                    b = blk["bbox"]
+                    seen_keys.add((t, round(b[0] / pw * 50), round(b[1] / ph * 50)))
+            text_occ.update(seen_keys)
+
+            page_images[p_idx] = _page_images(page)
+            for bbox, xref in page_images[p_idx]:
+                if (bbox[2] - bbox[0]) >= 0.92 * pw and (bbox[3] - bbox[1]) >= 0.92 * ph and p_idx not in render_grids:
+                    render_grids[p_idx] = _edge_grid(page)
+                if xref and xref not in xref_hash_cache:
                     try:
-                        extracted = doc.extract_image(xref)
-                        raw = extracted["image"]
-                        xref_bytes_cache[xref] = raw
-                        xref_hash_cache[xref] = hashlib.sha256(raw).hexdigest()
+                        xref_hash_cache[xref] = hashlib.sha256(doc.xref_stream_raw(xref)).hexdigest()
                     except Exception:
                         continue
                 h = xref_hash_cache.get(xref)
@@ -174,6 +619,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     hash_bboxes[h].append((bbox[0] / pw, bbox[1] / ph, bbox[2] / pw, bbox[3] / ph))
 
         repeated_hashes: Set[str] = set()
+        running_text: Set[Tuple[str, int, int]] = set()
         if total_pages >= 4:
             for h, pages_set in hash_page_occ.items():
                 if len(pages_set) / total_pages >= 0.5:
@@ -182,15 +628,23 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     y0s = [b[1] for b in boxes]
                     if (max(x0s) - min(x0s)) <= 0.08 and (max(y0s) - min(y0s)) <= 0.08:
                         repeated_hashes.add(h)
+            running_text = {k for k, c in text_occ.items() if c / total_pages >= 0.5}
 
-        # Pass 2: Extract pages, headings, math crops, and images
+        # Deck template (header bar, logo, footer nav): edge cells shared by most page renders.
+        template_grid: Optional[np.ndarray] = None
+        shapes = Counter(g.shape for g in render_grids.values())
+        if shapes and len(render_grids) >= 4:
+            shape, n = shapes.most_common(1)[0]
+            if n >= 4:
+                stack = np.stack([g for g in render_grids.values() if g.shape == shape]).astype(np.float32)
+                template_grid = stack.mean(axis=0) >= 0.6
+
+        # Pass 2
         slides_ast: List[SlideDocument] = []
         issues: List[IssueDraft] = []
         unique_hashes_seen: Set[str] = set()
         stats = InspectionStats(total_slides=total_pages)
-
-        auditable_elements = 0
-        passed_elements = 0
+        diag = DiagnosticCounts()
 
         for p_idx in range(total_pages):
             page_num = p_idx + 1
@@ -198,70 +652,62 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
             pw = max(page.rect.width, 1.0)
             ph = max(page.rect.height, 1.0)
             page_area = pw * ph
+            raw_blocks = [b for b in page_dicts[p_idx].get("blocks", []) if b.get("type") == 0]
 
-            text_dict = page.get_text("dict")
-            raw_blocks = text_dict.get("blocks", [])
+            invisible_text = False
+            try:
+                traces = page.get_texttrace()
+                if traces:
+                    invisible_text = sum(1 for t in traces if t.get("type") == INVISIBLE_TEXT) >= 0.8 * len(traces)
+            except Exception:
+                pass
 
-            # Candidate heading detection from top 40% largest font span
-            top_candidates: List[Tuple[float, float, str]] = []
-            plain_page_texts: List[str] = []
-            math_counter = 0
-            pic_counter = 0
-            blocks: List[SlideBlock] = []
-            slide_has_issues = False
-            total_text_chars = 0
-
-            # Pre-collect plain text for page context
-            for blk in raw_blocks:
-                if blk.get("type") != 0:
+            tblocks: List[Tuple[TextBlock, Dict[str, Any]]] = []
+            for rb in raw_blocks:
+                tb = _to_text_block(rb)
+                if tb is None:
                     continue
-                b_bbox = blk.get("bbox", (0, 0, 0, 0))
-                b_lines = []
-                max_span_sz = 0.0
-                for line in blk.get("lines", []):
-                    line_txt = "".join(sp.get("text", "") for sp in line.get("spans", [])).strip()
-                    for sp in line.get("spans", []):
-                        max_span_sz = max(max_span_sz, float(sp.get("size", 0.0)))
-                    if line_txt:
-                        b_lines.append(line_txt)
-                joined_b = " ".join(b_lines).strip()
-                if joined_b:
-                    total_text_chars += len(joined_b)
-                    plain_page_texts.append(joined_b)
-                    if b_bbox[1] <= 0.42 * ph and len(joined_b) >= 2 and not re.fullmatch(r"\d+", joined_b):
-                        top_candidates.append((max_span_sz, b_bbox[1], joined_b))
+                key = (re.sub(r"\s+", " ", tb.text), round(tb.bbox[0] / pw * 50), round(tb.bbox[1] / ph * 50))
+                if key in running_text:
+                    continue  # running header/footer/navigation: a PDF artifact, not content
+                tblocks.append((tb, rb))
+            total_text_chars = sum(len(tb.text) for tb, _ in tblocks)
+            sizes = sorted(tb.max_size for tb, _ in tblocks)
+            body_size = sizes[len(sizes) // 2] if sizes else 12.0
 
-            title_candidate: Optional[str] = None
-            if top_candidates:
-                top_candidates.sort(key=lambda item: (-item[0], item[1]))
-                title_candidate = top_candidates[0][2][:140]
+            title_tb = _title_from_blocks([tb for tb, _ in tblocks], ph)
+            idx_of = {id(tb): i for i, (tb, _) in enumerate(tblocks)}
+            title_candidate = title_tb.big_text()[:200] if title_tb else None
+            page_context = title_candidate or (tblocks[0][0].text[:140] if tblocks else f"Page {page_num}")
 
-            page_context = title_candidate or (
-                plain_page_texts[0][:140] if plain_page_texts else f"Page {page_num}"
-            )
+            slide_has_issues = False
+            # Reading order: text blocks keep the PDF content-stream order (handles columns);
+            # tables, figures and images slot in before the first text block below their top edge.
+            blocks: List[Tuple[float, float, SlideBlock]] = []  # (order, tiebreak, block)
 
-            # Heading audit (PDF pages rarely have native accessible heading structure unless tagged)
-            auditable_elements += 1
-            if has_any_alt_struct and title_candidate:
-                passed_elements += 1
-                blocks.append(
-                    SlideBlock(
-                        element_id=f"p{page_num}-title",
-                        block_type="heading",
-                        text=title_candidate,
-                    )
-                )
+            def order_at(y0: float) -> float:
+                for tb_o, _ in tblocks:
+                    if tb_o.bbox[1] >= y0 - 2.0 and tb_o is not title_tb:
+                        return idx_of[id(tb_o)] - 0.5
+                return float(len(tblocks))
+            figure_counter = 0
+
+            def add_issue(issue: IssueDraft) -> None:
+                nonlocal slide_has_issues
+                slide_has_issues = True
+                issues.append(issue)
+                if issue.diagnostic_status == "corrupted":
+                    diag.corrupted += 1
+                else:
+                    diag.needs_fix += 1
+
+            # --- Title / heading audit
+            has_tagged_heading = page_num in struct.heading_pages
+            if has_tagged_heading and title_candidate:
+                diag.clean += 1
             else:
                 stats.missing_titles += 1
-                slide_has_issues = True
-                blocks.append(
-                    SlideBlock(
-                        element_id=f"p{page_num}-title",
-                        block_type="heading",
-                        text=title_candidate or f"Page {page_num}",
-                    )
-                )
-                issues.append(
+                add_issue(
                     IssueDraft(
                         element_id=f"p{page_num}-title",
                         page_number=page_num,
@@ -272,104 +718,190 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         context_text=page_context,
                         draft_heading=title_candidate or f"Page {page_num}",
                         confidence_score=0.8 if title_candidate else 0.5,
+                        diagnostic_status="needs_fix",
+                    )
+                )
+            blocks.append((-2.0, 0.0, SlideBlock(
+                element_id=f"p{page_num}-title",
+                block_type="heading",
+                text=title_candidate or f"Page {page_num}",
+            )))
+
+            # --- Tables
+            table_boxes: List[Tuple[float, float, float, float]] = []
+            try:
+                found = page.find_tables().tables if _looks_tabular(raw_blocks, page) else []
+                for t_i, tab in enumerate(found, start=1):
+                    headers, rows = _table_rows(tab)
+                    if not _valid_table(headers, rows):
+                        continue
+                    table_boxes.append(tuple(tab.bbox))  # type: ignore[arg-type]
+                    blocks.append((order_at(tab.bbox[1]), tab.bbox[0], SlideBlock(
+                        element_id=f"p{page_num}-table-{t_i}",
+                        block_type="table",
+                        headers=headers,
+                        rows=rows,
+                    )))
+                    diag.clean += 1
+            except Exception as exc:
+                logger.debug(f"find_tables failed on page {page_num}: {exc}")
+
+            # --- Text: corrupted glyphs, formulas, sub-headings, paragraphs
+            bars = _fraction_bars(page)
+            math_cands: List[Tuple[TextBlock, bool]] = []
+            corrupted_blocks: List[TextBlock] = []
+            prose: List[TextBlock] = []
+            for tb, _rb in tblocks:
+                if tb is title_tb:
+                    continue
+                if any(_rect_overlap_ratio(tb.bbox, tbx) >= 0.6 for tbx in table_boxes):
+                    continue
+                if tb.anomalies:
+                    corrupted_blocks.append(tb)
+                    continue
+                is_math, _tags = _math_signals(tb)
+                if is_math:
+                    math_cands.append((tb, True))
+                elif _is_math_fragment(tb):
+                    math_cands.append((tb, False))
+                else:
+                    prose.append(tb)
+
+            clusters = _cluster_math(math_cands, bars)
+            clustered_ids = {id(b) for _, members in clusters for b in members}
+            # Fragments that did not join a formula are ordinary text.
+            prose += [tb for tb, core in math_cands if not core and id(tb) not in clustered_ids]
+
+            # Corrupted glyph blocks swallow adjacent math fragments too.
+            corrupted_clusters = _cluster_math([(tb, True) for tb in corrupted_blocks], bars)
+            all_regions: List[Tuple[str, Tuple[float, float, float, float], List[TextBlock]]] = (
+                [("corrupted", bb, mem) for bb, mem in corrupted_clusters]
+                + [("needs_fix", bb, mem) for bb, mem in clusters]
+            )
+
+            math_counter = 0
+            for status, bbox, members in sorted(all_regions, key=lambda r: (r[1][1], r[1][0])):
+                math_counter += 1
+                eid = f"p{page_num}-math-{math_counter}"
+                lh = max(m.line_height for m in members)
+                pad = min(16.0, max(14.0, 0.9 * lh))
+                clip = fitz.Rect(
+                    max(0.0, bbox[0] - pad), max(0.0, bbox[1] - pad),
+                    min(pw, bbox[2] + pad), min(ph, bbox[3] + pad),
+                )
+                png_bytes = page.get_pixmap(clip=clip, matrix=fitz.Matrix(3.0, 3.0)).tobytes("png")
+                anomalies = sorted({a for m in members for a in m.anomalies}) or sorted(
+                    {t for m in members for t in _math_signals(m)[1]} or {"merged_math_fragments"}
+                )
+                preview = " ".join(m.text for m in members)[:200]
+                stats.bitmap_formulas += 1
+                blocks.append((min(idx_of[id(m)] for m in members), 0.0, SlideBlock(element_id=eid, block_type="math_block", latex=None)))
+                add_issue(
+                    IssueDraft(
+                        element_id=eid,
+                        page_number=page_num,
+                        issue_type="formula_bitmap",
+                        wcag_ref="1.3.1",
+                        extraction_origin="vision_llm_draft",
+                        region_meta={
+                            "bbox": [round(v, 2) for v in bbox],
+                            "corrupted_glyphs": anomalies,
+                            "raw_text_preview": preview,
+                            "merged_blocks": len(members),
+                            "crop_padding_pt": round(pad, 1),
+                            "is_inline": False,
+                            "display_mode": "block",
+                            "complexity": "expression",
+                        },
+                        image_sha256=hashlib.sha256(png_bytes).hexdigest(),
+                        quality_note=",".join(anomalies),
+                        context_text=page_context,
+                        crop_image_base64=_encode_png_bytes(png_bytes),
+                        confidence_score=0.0,
+                        diagnostic_status=status,  # type: ignore[arg-type]
                     )
                 )
 
-            # Inspect text blocks for math / corrupted glyphs vs normal paragraphs
             para_counter = 0
-            for blk in raw_blocks:
-                if blk.get("type") != 0:
-                    continue
-                is_math, anomalies, preview = _detect_math_or_corrupted_block(blk)
-                if not preview:
-                    continue
-
-                if is_math:
-                    math_counter += 1
-                    eid = f"p{page_num}-math-{math_counter}"
-                    bbox = blk.get("bbox", (0, 0, pw, ph))
-                    clip = fitz.Rect(
-                        max(0.0, bbox[0] - 8.0),
-                        max(0.0, bbox[1] - 8.0),
-                        min(pw, bbox[2] + 8.0),
-                        min(ph, bbox[3] + 8.0),
-                    )
-                    pix = page.get_pixmap(clip=clip, matrix=fitz.Matrix(3.0, 3.0))
-                    png_bytes = pix.tobytes("png")
-                    crop_hash = hashlib.sha256(png_bytes).hexdigest()
-                    crop_uri = _encode_png_bytes(png_bytes)
-
-                    stats.bitmap_formulas += 1
-                    auditable_elements += 1
-                    slide_has_issues = True
-                    blocks.append(
-                        SlideBlock(
-                            element_id=eid,
-                            block_type="math_block",
-                            latex=None,
-                        )
-                    )
-                    issues.append(
-                        IssueDraft(
-                            element_id=eid,
-                            page_number=page_num,
-                            issue_type="formula_bitmap",
-                            wcag_ref="1.3.1",
-                            extraction_origin="vision_llm_draft",
-                            region_meta={
-                                "bbox": [round(v, 2) for v in bbox],
-                                "corrupted_glyphs": anomalies,
-                                "raw_text_preview": preview,
-                                "is_inline": False,
-                                "display_mode": "block",
-                                "complexity": "expression",
-                            },
-                            image_sha256=crop_hash,
-                            quality_note=",".join(anomalies),
-                            context_text=page_context,
-                            crop_image_base64=crop_uri,
-                            confidence_score=0.0,
-                        )
-                    )
+            sub_counter = 0
+            for tb in prose:
+                if _is_subheading(tb, body_size):
+                    sub_counter += 1
+                    blocks.append((idx_of[id(tb)], 0.0, SlideBlock(
+                        element_id=f"p{page_num}-h-{sub_counter}", block_type="heading", text=tb.text,
+                    )))
                 else:
                     para_counter += 1
-                    blocks.append(
-                        SlideBlock(
-                            element_id=f"p{page_num}-p-{para_counter}",
-                            block_type="paragraph",
-                            text=preview,
-                        )
-                    )
+                    blocks.append((idx_of[id(tb)], 0.0, SlideBlock(
+                        element_id=f"p{page_num}-p-{para_counter}", block_type="paragraph", text=tb.text,
+                    )))
+                diag.clean += 1
 
-            # Inspect embedded images
+            # --- Images
+            page_alts = list(struct.alts_by_page.get(page_num, []))
             max_img_coverage = 0.0
             non_dec_images = 0
-            for info in page.get_image_info(xrefs=True):
-                bbox = info.get("bbox", (0, 0, 0, 0))
-                bw = bbox[2] - bbox[0]
-                bh = bbox[3] - bbox[1]
-                if bw <= 1 or bh <= 1:
-                    continue
-
+            pic_counter = 0
+            for bbox, xref in page_images[p_idx]:
+                bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
                 coverage = (bw * bh) / page_area
                 max_img_coverage = max(max_img_coverage, coverage)
-
                 pic_counter += 1
                 eid = f"p{page_num}-pic-{pic_counter}"
-                xref = info.get("xref", 0)
-                raw_img = xref_bytes_cache.get(xref)
-                if raw_img is None:
-                    clip = fitz.Rect(bbox) & page.rect
-                    raw_img = page.get_pixmap(clip=clip, matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+                img_hash = xref_hash_cache.get(xref) or ""
+                raw_img: Optional[bytes] = None
+                if not img_hash:
+                    raw_img = page.get_pixmap(clip=fitz.Rect(bbox) & page.rect, matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
                     img_hash = hashlib.sha256(raw_img).hexdigest()
-                else:
-                    img_hash = xref_hash_cache[xref]
-
                 unique_hashes_seen.add(img_hash)
                 stats.total_images += 1
 
+                full_page = bw >= 0.92 * pw and bh >= 0.92 * ph
+                if full_page and total_text_chars >= 15:
+                    # Slide/page render behind a real or OCR text layer: its text is already
+                    # in the document, so the render itself is decorative.
+                    stats.decorative_images += 1
+                    diag.clean += 1
+                    blocks.append((-1.0, 0.0, SlideBlock(
+                        element_id=eid, block_type="image", is_decorative=True, image_sha256=img_hash,
+                    )))
+                    if invisible_text:
+                        text_boxes = [tuple(b["bbox"]) for b in raw_blocks] + table_boxes
+                        grid = render_grids.get(p_idx)
+                        if grid is None:
+                            grid = _edge_grid(page)
+                        for region in _figure_regions(page, grid, text_boxes, template_grid):
+                            figure_counter += 1
+                            fid = f"p{page_num}-fig-{figure_counter}"
+                            fpng = page.get_pixmap(clip=fitz.Rect(region), matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+                            fhash = hashlib.sha256(fpng).hexdigest()
+                            non_dec_images += 1
+                            stats.missing_alt += 1
+                            blocks.append((order_at(region[1]), region[0], SlideBlock(
+                                element_id=fid, block_type="image", image_sha256=fhash,
+                            )))
+                            add_issue(
+                                IssueDraft(
+                                    element_id=fid,
+                                    page_number=page_num,
+                                    issue_type="missing_alt",
+                                    wcag_ref="1.1.1",
+                                    extraction_origin="vision_llm_draft",
+                                    region_meta={
+                                        "bbox": [round(v, 2) for v in region],
+                                        "source": "figure_region_in_page_render",
+                                    },
+                                    image_sha256=fhash,
+                                    context_text=page_context,
+                                    crop_image_base64=_encode_png_bytes(fpng),
+                                    confidence_score=0.0,
+                                    diagnostic_status="needs_fix",
+                                )
+                            )
+                    continue
+
                 dec_reasons: List[str] = []
-                if bw >= 0.92 * pw and bh >= 0.92 * ph:
+                if full_page:
                     dec_reasons.append("full_page_background")
                 if bw < 20 and bh < 20:
                     dec_reasons.append("tiny_icon")
@@ -381,21 +913,22 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 else:
                     non_dec_images += 1
 
-                auditable_elements += 1
-                blocks.append(
-                    SlideBlock(
-                        element_id=eid,
-                        block_type="image",
-                        is_decorative=False,
-                        image_sha256=img_hash,
-                    )
-                )
+                alt_text = page_alts.pop(0) if (page_alts and not suggested_dec) else None
+                blocks.append((order_at(bbox[1]), bbox[0], SlideBlock(
+                    element_id=eid, block_type="image", is_decorative=False,
+                    image_sha256=img_hash, alt_text=alt_text,
+                )))
+                if alt_text and len(alt_text) <= 100:
+                    diag.clean += 1
+                    continue
 
-                # Untagged PDFs or PDFs without /Alt entries lack accessible image alt text
                 stats.missing_alt += 1
-                slide_has_issues = True
-                crop_uri = _encode_png_bytes(raw_img)
-                issues.append(
+                notes = []
+                if suggested_dec:
+                    notes.append("suggested_decorative:" + ",".join(dec_reasons))
+                if alt_text:
+                    notes.append("linear_alt_over_100_chars")
+                add_issue(
                     IssueDraft(
                         element_id=eid,
                         page_number=page_num,
@@ -405,26 +938,23 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         region_meta={
                             "bbox": [round(v, 2) for v in bbox],
                             "xref": xref,
+                            **({"original_descr": alt_text} if alt_text else {}),
                         },
                         image_sha256=img_hash,
                         suggested_decorative=suggested_dec,
-                        quality_note=(
-                            "suggested_decorative:" + ",".join(dec_reasons)
-                            if suggested_dec
-                            else None
-                        ),
+                        quality_note=";".join(notes) or None,
                         context_text=page_context,
-                        crop_image_base64=crop_uri,
+                        crop_image_base64=_encode_png_bytes(raw_img or _image_bytes(doc, xref, page, bbox)),
                         confidence_score=0.0,
+                        diagnostic_status="corrupted" if alt_text else "needs_fix",
                     )
                 )
 
-            # Scanned / Image-only page detection
+            # --- Scanned / image-only page
             if total_text_chars < 15 and (max_img_coverage > 0.6 or non_dec_images > 0):
                 stats.image_only_slides += 1
-                slide_has_issues = True
                 full_pix = page.get_pixmap(matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
-                issues.append(
+                add_issue(
                     IssueDraft(
                         element_id=f"p{page_num}-image-only",
                         page_number=page_num,
@@ -433,31 +963,32 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         extraction_origin="vision_llm_draft",
                         region_meta={"text_chars": total_text_chars, "coverage": round(max_img_coverage, 2)},
                         image_sha256=hashlib.sha256(full_pix).hexdigest(),
+                        quality_note="scanned_page_without_text_layer",
                         context_text=page_context,
                         crop_image_base64=_encode_png_bytes(full_pix),
+                        diagnostic_status="corrupted",
                     )
                 )
 
             if slide_has_issues:
                 stats.slides_with_issues += 1
 
+            blocks.sort(key=lambda item: (item[0], item[1]))
             slides_ast.append(
                 SlideDocument(
                     slide_index=page_num,
-                    has_semantic_title=False,
-                    title_text=None,
+                    has_semantic_title=has_tagged_heading,
+                    title_text=title_candidate if has_tagged_heading else None,
                     title_candidate=title_candidate,
-                    blocks=blocks,
+                    blocks=[b for _, _, b in blocks],
                     has_issues=slide_has_issues,
                 )
             )
 
         stats.unique_image_hashes = len(unique_hashes_seen)
-        readiness = (
-            round((passed_elements / auditable_elements) * 100.0, 1)
-            if auditable_elements > 0
-            else 100.0
-        )
+        stats.diagnostics = diag
+        audited = diag.clean + diag.needs_fix + diag.corrupted
+        readiness = round(diag.clean / audited * 100.0, 1) if audited else 100.0
 
         return InspectionResult(
             document_id=document_id,
