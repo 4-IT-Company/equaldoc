@@ -1,0 +1,107 @@
+"""P1-01 chart-to-table validation, /worker/extract-chart, and image-only page OCR (mock mode)."""
+
+import io
+
+import pymupdf
+from fastapi.testclient import TestClient
+from PIL import Image
+
+from main import app
+from services.vision import normalize_chart_table
+
+client = TestClient(app)
+
+
+def _png_bytes() -> bytes:
+    buf = io.BytesIO()
+    Image.new("RGB", (320, 200), (30, 90, 180)).save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def test_normalize_chart_table_pads_and_flags():
+    out = normalize_chart_table(
+        {
+            "caption": "  CAPEX per year (Rp T) ",
+            "chart_type": "Bar",
+            "headers": ["Year", "Energy", ""],
+            "rows": [["2027", "24", "3"], ["2028", "44"], [], ["2029", "48", "5", "extra"]],
+            "confidence": 0.9,
+        }
+    )
+    assert out["caption"] == "CAPEX per year (Rp T)"
+    assert out["chart_type"] == "bar"
+    assert out["headers"] == ["Year", "Energy", "Column 3"]
+    assert out["rows"] == [["2027", "24", "3"], ["2028", "44", ""], ["2029", "48", "5"]]
+    assert "ragged_rows_fixed" in out["note"]
+    # The padded 2028 row has an empty cell, so a person must fill it in.
+    assert "empty_cells" in out["note"]
+    assert out["needs_manual_edit"] is True
+
+    clean = normalize_chart_table(
+        {"caption": "IRR", "chart_type": "bar", "headers": ["Indicator", "Percent"],
+         "rows": [["IRR SPV", "2,02%"], ["IRR economy", "7,25%"]], "confidence": 0.9}
+    )
+    assert clean["needs_manual_edit"] is False and clean["note"] is None
+    est = normalize_chart_table({"headers": ["Year", "Total"], "rows": [["2029", "~52"]], "confidence": 0.9})
+    assert est["needs_manual_edit"] is True and "estimated_values" in est["note"]
+
+
+def test_normalize_chart_table_rejects_non_numeric_and_low_confidence():
+    out = normalize_chart_table(
+        {"headers": ["Item", "Value"], "rows": [["A", "high"], ["B", "low"]], "confidence": 0.95}
+    )
+    assert out["needs_manual_edit"] is True
+    assert "values_not_numeric" in out["note"]
+    low = normalize_chart_table({"headers": ["Y", "V"], "rows": [["2030", "1.234,5"]], "confidence": 0.2})
+    assert low["needs_manual_edit"] is True
+    assert low["rows"] == [["2030", "1.234,5"]]
+
+
+def test_extract_chart_endpoint_mock_and_cache():
+    files = {"chart_image": ("chart.png", _png_bytes(), "image/png")}
+    data = {"document_id": "doc-1", "slide_index": "4", "context_text": "CAPEX"}
+    r1 = client.post("/worker/extract-chart", data=data, files=files)
+    assert r1.status_code == 200, r1.text
+    b1 = r1.json()
+    assert b1["status"] == "ok"
+    assert b1["headers"] == ["Category", "Value"]
+    assert len(b1["rows"]) == 3
+    assert b1["provider"] == "mock"
+    assert b1["cache_hit"] is False
+
+    r2 = client.post("/worker/extract-chart", data=data, files={"chart_image": ("chart.png", _png_bytes(), "image/png")})
+    assert r2.json()["cache_hit"] is True
+
+
+def test_extract_chart_rejects_non_image():
+    r = client.post(
+        "/worker/extract-chart",
+        data={"document_id": "d", "slide_index": "1"},
+        files={"chart_image": ("x.txt", b"hello world!", "text/plain")},
+    )
+    assert r.status_code == 400
+
+
+def test_image_only_page_gets_ocr_draft():
+    doc = pymupdf.open()
+    p = doc.new_page(width=612, height=792)
+    buf = io.BytesIO()
+    Image.new("RGB", (600, 760), (220, 220, 220)).save(buf, format="PNG")
+    p.insert_image(pymupdf.Rect(20, 20, 592, 772), stream=buf.getvalue())
+    pdf = doc.tobytes()
+    doc.close()
+
+    r = client.post(
+        "/worker/inspect",
+        data={"document_id": "scan-1", "file_type": "pdf"},
+        files={"file": ("scan.pdf", pdf, "application/pdf")},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    scan = [i for i in body["issues"] if i["issue_type"] == "image_only_slide"]
+    assert len(scan) == 1
+    assert scan[0]["diagnostic_status"] == "corrupted"
+    assert scan[0]["region_meta"]["ocr_text"]
+    assert scan[0]["draft_alt_text"]
+    assert scan[0]["needs_manual_edit"] is True
+    assert body["stats"]["diagnostics"]["corrupted"] == 1

@@ -19,6 +19,26 @@ export type BlockType =
   | "table"
   | "chart";
 
+/** FINAL_READINESS Section B per-element diagnostic class (worker >= feat/pdf-accuracy). */
+export type DiagnosticStatus = "corrupted" | "needs_fix" | "clean";
+
+export interface DiagnosticCounts {
+  corrupted: number;
+  needs_fix: number;
+  clean: number;
+}
+
+/** P1-01 chart draft attached to chart_image issues as region_meta.chart_table. */
+export interface ChartTableDraft {
+  caption: string;
+  chart_type: "bar" | "line" | "pie" | "scatter" | "other";
+  headers: string[];
+  rows: string[][];
+  confidence: number;
+  needs_manual_edit: boolean;
+  note: string | null;
+}
+
 export interface HealthResponse {
   status: string;
   service: string;
@@ -117,6 +137,21 @@ export interface RetryFormulaRequest {
   failed_latex: string;
   temml_error: string;
   context_text?: string | null;
+}
+
+export interface ExtractChartResponse {
+  document_id: string;
+  slide_index: number;
+  caption: string;
+  headers: string[];
+  rows: string[][];
+  status: "ok" | "needs_manual_edit";
+  chart_type: string;
+  confidence: number;
+  provider: string;
+  note: string | null;
+  image_sha256: string | null;
+  cache_hit: boolean;
 }
 
 export interface RetryFormulaResponse {

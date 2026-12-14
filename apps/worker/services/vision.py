@@ -53,6 +53,81 @@ def _sanitize_latex_str(raw: str) -> str:
     return s.strip()
 
 
+CHART_TYPES = {"bar", "line", "pie", "scatter", "other"}
+_NUMBER_RE = re.compile(r"^[~≈±+\-−]?\s*(?:Rp|US\$|\$|€)?\s*\d[\d.,\s]*\s*(?:%|[A-Za-z€$/]+)?$")
+
+
+def _is_numeric_cell(value: str) -> bool:
+    return bool(_NUMBER_RE.match(value.strip()))
+
+
+def normalize_chart_table(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Validate a chart-to-table draft (P1-01) so the web can render
+    <table><caption><th scope="col"> safely:
+    - headers: non-empty strings, at least 2 columns;
+    - rows: rectangular (padded / truncated to the header width), empty rows dropped;
+    - value columns should be mostly numeric, otherwise the draft is flagged.
+    Values keep the chart's own formatting (e.g. Indonesian "1.234,5"), only
+    whitespace and the Unicode minus are normalised.
+    """
+    notes: List[str] = []
+    headers = [re.sub(r"\s+", " ", str(h or "")).strip() for h in (raw.get("headers") or [])]
+    rows_in = raw.get("rows") or []
+    # The header row defines the table width; without usable headers, the widest row does.
+    width = len(headers) if len(headers) >= 2 else max([len(r) for r in rows_in if isinstance(r, list)] + [0])
+    if width < 2:
+        width = 2
+        notes.append("fewer_than_two_columns")
+    if len(headers) < width:
+        notes.append("missing_headers")
+    headers = (headers + [""] * width)[:width]
+    headers = [h or (f"Column {i + 1}" if i else "Category") for i, h in enumerate(headers)]
+
+    rows: List[List[str]] = []
+    ragged = False
+    for r in rows_in:
+        if not isinstance(r, list):
+            continue
+        cells = [re.sub(r"\s+", " ", str(c if c is not None else "")).replace("−", "-").strip() for c in r]
+        if not any(cells):
+            continue
+        if len(cells) != width:
+            ragged = True
+        rows.append((cells + [""] * width)[:width])
+    if ragged:
+        notes.append("ragged_rows_fixed")
+    if not rows:
+        notes.append("no_rows")
+
+    value_cells = [c for row in rows for c in row[1:] if c]
+    if value_cells and sum(_is_numeric_cell(c) for c in value_cells) / len(value_cells) < 0.6:
+        notes.append("values_not_numeric")
+    if any(c.startswith(("~", "≈")) for c in value_cells):
+        notes.append("estimated_values")
+    if any(not c for row in rows for c in row[1:]):
+        notes.append("empty_cells")
+
+    try:
+        confidence = float(raw.get("confidence", 0.0))
+    except (TypeError, ValueError):
+        confidence = 0.0
+    chart_type = str(raw.get("chart_type") or "other").lower()
+    caption = re.sub(r"\s+", " ", str(raw.get("caption") or "")).strip() or "Data chart"
+    # Estimated or missing numbers must be confirmed by a person before publishing.
+    blocking = {"no_rows", "fewer_than_two_columns", "values_not_numeric", "estimated_values", "empty_cells"}
+    needs_manual = bool(blocking & set(notes)) or confidence < 0.5
+    return {
+        "caption": caption,
+        "chart_type": chart_type if chart_type in CHART_TYPES else "other",
+        "headers": headers,
+        "rows": rows,
+        "confidence": max(0.0, min(confidence, 1.0)),
+        "needs_manual_edit": needs_manual,
+        "note": ",".join(notes) or None,
+    }
+
+
 class VisionCache:
     """Thread/async-safe persistent JSON cache keyed by (task, provider, model, sha256)."""
 
@@ -162,6 +237,8 @@ class VisionService:
             ctx = (context_text or "STEM lecture slide").strip()
             result = {
                 "alt_text": f"[Mock Draft] Technical diagram illustrating {ctx[:80]}.",
+                "long_description": [],
+                "figure_kind": "diagram",
                 "is_formula_image": False,
                 "latex": None,
                 "confidence": 0.75,
@@ -172,9 +249,13 @@ class VisionService:
                 "STEM university students.\n"
                 f"Slide/page context: {context_text or 'STEM lecture material'}\n"
                 "Analyze this image and return strictly valid JSON with keys:\n"
-                '- "alt_text": concise, objective technical description in the same language as '
-                "the context (Indonesian or English), 1-3 sentences, describing structure/labels/relationships "
-                'without starting with "Image showing" or "Gambar menunjukkan".\n'
+                '- "alt_text": concise, objective description in the same language as '
+                "the context (Indonesian or English), at most 150 characters, stating what the figure "
+                'shows and its main point, without starting with "Image showing" or "Gambar menunjukkan".\n'
+                '- "long_description": list of short strings for figures with structure (diagram stages, '
+                "flow steps, chart series and key values) in reading order; empty list for simple images.\n"
+                '- "figure_kind": one of "diagram", "chart", "photo", "qr_code", "formula", "table", "other". '
+                'Use "chart" only for data charts (bar, line, pie, scatter) whose values can be tabulated.\n'
                 '- "is_formula_image": true ONLY if the image is purely a mathematical equation/formula.\n'
                 '- "latex": clean Temml-compatible LaTeX (no $ or $$ wrappers) if is_formula_image is true, else null.\n'
                 '- "confidence": float between 0.0 and 1.0.'
@@ -182,6 +263,8 @@ class VisionService:
             result = await self._call_gemini_json(prompt, crop_data_uri)
             if result.get("latex"):
                 result["latex"] = _sanitize_latex_str(result["latex"])
+            if not isinstance(result.get("long_description"), list):
+                result["long_description"] = []
 
         if image_sha256:
             await self.cache.set(
@@ -232,6 +315,106 @@ class VisionService:
                 VisionCache.make_key("formula_bitmap", prov, self.model, image_sha256),
                 result,
             )
+        return result, False
+
+    async def draft_page_ocr(
+        self, page_data_uri: str, image_sha256: Optional[str], context_text: str
+    ) -> Tuple[Dict[str, Any], bool]:
+        """
+        OCR + structure draft for scanned / image-only pages (FINAL_READINESS B).
+        Returns ({text_blocks, alt_text, has_formula, latex, confidence}, was_cache_hit).
+        """
+        prov = self.provider
+        key = VisionCache.make_key("page_ocr", prov, self.model, image_sha256) if image_sha256 else None
+        if key:
+            cached = await self.cache.get(key)
+            if cached is not None:
+                return cached, True
+
+        if prov == "mock":
+            ctx = (context_text or "Scanned page").strip()
+            result: Dict[str, Any] = {
+                "text_blocks": [
+                    {"type": "heading", "text": f"[Mock OCR] {ctx[:80]}"},
+                    {"type": "paragraph", "text": "[Mock OCR] Body text recognised from the scanned page."},
+                ],
+                "alt_text": f"[Mock Draft] Scanned page about {ctx[:80]}.",
+                "has_formula": False,
+                "latex": None,
+                "confidence": 0.6,
+            }
+        else:
+            prompt = (
+                "This is a scanned or image-only page from university lecture material. "
+                "Transcribe it for a screen reader user.\n"
+                f"Context: {context_text or 'lecture page'}\n"
+                "Return strict JSON with keys:\n"
+                '- "text_blocks": list of {"type": "heading"|"paragraph"|"list_item"|"formula", "text": string} '
+                "in reading order, transcribed verbatim in the original language; for formulas put LaTeX "
+                "(no $ wrappers) in text.\n"
+                '- "alt_text": one sentence (max 150 characters) summarising the page.\n'
+                '- "has_formula": boolean.\n'
+                '- "latex": the main displayed formula as LaTeX if any, else null.\n'
+                '- "confidence": float 0.0-1.0.'
+            )
+            result = await self._call_gemini_json(prompt, page_data_uri)
+            blocks = result.get("text_blocks")
+            if not isinstance(blocks, list):
+                blocks = []
+            clean_blocks = []
+            for b in blocks:
+                if isinstance(b, dict) and str(b.get("text", "")).strip():
+                    btype = b.get("type") if b.get("type") in ("heading", "paragraph", "list_item", "formula") else "paragraph"
+                    text = str(b["text"]).strip()
+                    clean_blocks.append({"type": btype, "text": _sanitize_latex_str(text) if btype == "formula" else text})
+            result["text_blocks"] = clean_blocks
+            if result.get("latex"):
+                result["latex"] = _sanitize_latex_str(str(result["latex"]))
+
+        if key:
+            await self.cache.set(key, result)
+        return result, False
+
+    async def extract_chart_table(
+        self, chart_data_uri: str, image_sha256: Optional[str], context_text: str = ""
+    ) -> Tuple[Dict[str, Any], bool]:
+        """
+        P1-01: read a static chart into a validated semantic table.
+        Returns ({caption, headers, rows, chart_type, confidence, needs_manual_edit, note}, was_cache_hit).
+        """
+        prov = self.provider
+        key = VisionCache.make_key("chart_table", prov, self.model, image_sha256) if image_sha256 else None
+        if key:
+            cached = await self.cache.get(key)
+            if cached is not None:
+                return cached, True
+
+        if prov == "mock":
+            raw: Dict[str, Any] = {
+                "caption": f"[Mock] Data chart: {(context_text or 'chart')[:80]}",
+                "chart_type": "bar",
+                "headers": ["Category", "Value"],
+                "rows": [["A", "10"], ["B", "20"], ["C", "15"]],
+                "confidence": 0.5,
+            }
+        else:
+            prompt = (
+                "Read this data chart and convert it into a table for blind readers.\n"
+                f"Context: {context_text or 'lecture slide'}\n"
+                "Rules:\n"
+                "1. First column = category / x-axis label; one more column per series (use the legend names).\n"
+                "2. Copy numbers exactly as printed on the chart, including units and the decimal separator used. "
+                "If a value is not printed, estimate from the axis and prefix it with '~'.\n"
+                "3. Caption: one short sentence naming what is measured and the unit.\n"
+                "4. Write the caption and headers in the same language as the chart text (Indonesian or English).\n"
+                "Return strict JSON: {\"caption\": string, \"chart_type\": \"bar\"|\"line\"|\"pie\"|\"scatter\"|\"other\", "
+                "\"headers\": [string], \"rows\": [[string]], \"confidence\": number}."
+            )
+            raw = await self._call_gemini_json(prompt, chart_data_uri)
+
+        result = normalize_chart_table(raw)
+        if key:
+            await self.cache.set(key, result)
         return result, False
 
     async def retry_formula_latex(
@@ -287,7 +470,10 @@ class VisionService:
         for issue in issues:
             if issue.suggested_decorative or not issue.crop_image_base64:
                 continue
-            if issue.issue_type == "missing_alt":
+            if issue.issue_type == "image_only_slide":
+                key = ("page_ocr", issue.image_sha256 or issue.element_id)
+                groups.setdefault(key, []).append(issue)
+            elif issue.issue_type == "missing_alt":
                 key = ("alt_text", issue.image_sha256 or issue.element_id)
                 groups.setdefault(key, []).append(issue)
             elif issue.issue_type == "formula_bitmap":
@@ -303,21 +489,52 @@ class VisionService:
         async def _process_group(task: str, grp_issues: List[IssueDraft]) -> Tuple[int, int]:
             rep = grp_issues[0]
             try:
+                if task == "page_ocr":
+                    res, hit = await self.draft_page_ocr(
+                        rep.crop_image_base64 or "",
+                        rep.image_sha256,
+                        rep.context_text or "",
+                    )
+                    ocr_text = "\n".join(b["text"] for b in res.get("text_blocks", []))
+                    for iss in grp_issues:
+                        iss.draft_alt_text = res.get("alt_text")
+                        iss.region_meta["ocr_text_blocks"] = res.get("text_blocks", [])
+                        iss.region_meta["ocr_text"] = ocr_text
+                        if res.get("has_formula") and res.get("latex"):
+                            iss.draft_latex = str(res["latex"])
+                        iss.confidence_score = float(res.get("confidence", 0.6))
+                        iss.needs_manual_edit = True  # scanned pages always need a human pass
+                    return (0, 1) if hit else (1, 0)
                 if task == "alt_text":
                     res, hit = await self.draft_alt_text(
                         rep.crop_image_base64 or "",
                         rep.image_sha256,
                         rep.context_text or "",
                     )
+                    calls, hits = (0, 1) if hit else (1, 0)
+                    chart: Optional[Dict[str, Any]] = None
+                    if res.get("figure_kind") == "chart" and not res.get("is_formula_image"):
+                        chart, chart_hit = await self.extract_chart_table(
+                            rep.crop_image_base64 or "", rep.image_sha256, rep.context_text or ""
+                        )
+                        calls, hits = calls + (0 if chart_hit else 1), hits + (1 if chart_hit else 0)
                     for iss in grp_issues:
                         if res.get("is_formula_image") and res.get("latex"):
                             iss.issue_type = "formula_bitmap"
                             iss.wcag_ref = "1.3.1"
                             iss.draft_latex = str(res["latex"])
-                            iss.draft_alt_text = res.get("alt_text")
-                        else:
-                            iss.draft_alt_text = res.get("alt_text")
+                        elif chart is not None:
+                            # P1-01: data chart -> semantic table draft for /review.
+                            iss.issue_type = "chart_image"
+                            iss.region_meta["chart_table"] = chart
+                            iss.needs_manual_edit = bool(chart.get("needs_manual_edit"))
+                        iss.draft_alt_text = res.get("alt_text")
+                        if res.get("long_description"):
+                            iss.region_meta["long_description"] = res["long_description"]
+                        if res.get("figure_kind"):
+                            iss.region_meta["figure_kind"] = res["figure_kind"]
                         iss.confidence_score = float(res.get("confidence", 0.8))
+                    return calls, hits
                 else:
                     res, hit = await self.draft_bitmap_formula(
                         rep.crop_image_base64 or "",
