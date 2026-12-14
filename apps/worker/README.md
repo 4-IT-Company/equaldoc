@@ -73,7 +73,45 @@ Response:
 }
 ```
 
+### 4. `POST /worker/extract-chart` (`multipart/form-data`)
+Form fields: `document_id`, `slide_index` (int), `chart_image` (PNG/JPEG/WebP), optional `context_text`.
+
+Returns a chart → data table draft (Gemini Vision, cached by image SHA-256):
+```json
+{
+  "document_id": "doc-1", "slide_index": 17,
+  "caption": "Proyeksi CAPEX per tahun (Rp triliun)",
+  "headers": ["Tahun", "Total"],
+  "rows": [["2027", "24"], ["2028", "44"]],
+  "status": "ok", "chart_type": "bar", "confidence": 0.86,
+  "provider": "gemini", "note": null, "image_sha256": "…", "cache_hit": false
+}
+```
+The server squares ragged rows and checks the values. `status` becomes `needs_manual_edit` when the values are
+estimated (`~`), cells are empty, values are not numeric, or confidence < 0.5; `note` lists the reasons.
+
+### Optional fields added for PDF accuracy (additive, web types in `apps/web/src/types/worker.ts`)
+- `issues[].diagnostic_status`: `corrupted` | `needs_fix` | `clean`
+- `stats.diagnostics`: `{corrupted, needs_fix, clean}`; readiness = clean / all elements
+- `issue_type: "chart_image"` with `region_meta.chart_table` (same shape as the endpoint above) when Vision classifies a figure as a chart
+- `region_meta.long_description` (list of sentences) and `region_meta.figure_kind` for diagrams
+- `image_only_slide` issues carry `draft_alt_text`, `region_meta.ocr_text` and `region_meta.ocr_text_blocks` from a Vision OCR pass
+- `formula_bitmap` issues carry `region_meta.merged_blocks` (fraction/limit pieces merged into one crop)
+
 ## Running Tests
 ```powershell
 apps/worker/.venv/Scripts/python.exe -m pytest apps/worker/tests -v
 ```
+
+## Docker / Hugging Face Spaces
+```powershell
+docker build -t equadoc-worker apps/worker
+docker run --rm -p 7860:7860 --env-file apps/worker/.env equadoc-worker   # http://localhost:7860/health
+```
+The image runs as a non-root user on `$PORT` (default 7860). For a Hugging Face Space (Docker SDK), upload the
+contents of `apps/worker` with `deploy/SPACE_README.md` as the Space's `README.md`. Set `GEMINI_API_KEY` as a Space
+**secret** and `VISION_PROVIDER`, `VISION_MODEL`, `CORS_ORIGINS` as variables. Never commit `.env`.
+
+## Benchmarks
+- `evidence/pilot-pdf-accuracy/`: PDF parser Before (Semifinal) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`).
+- `evidence/pilot-formula/`: OMML → LaTeX → Temml, first attempt vs after one retry.
