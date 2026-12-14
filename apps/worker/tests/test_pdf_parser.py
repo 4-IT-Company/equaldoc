@@ -38,8 +38,10 @@ def test_inspect_pdf_corrupted_glyph_and_images():
     assert res.file_type == "pdf"
     assert res.total_slides == 2
     assert res.stats.bitmap_formulas == 1
-    assert res.stats.missing_alt == 2  # 1 diagram on page 1 + 1 full scan on page 2
+    assert res.stats.missing_alt == 1  # diagram on page 1; the scan is covered by image_only_slide
     assert res.stats.image_only_slides == 1
+    # A scanned page yields exactly one issue (OCR draft covers title, alt and text).
+    assert [i.issue_type for i in res.issues if i.page_number == 2] == ["image_only_slide"]
 
     formula_issues = [i for i in res.issues if i.issue_type == "formula_bitmap"]
     assert len(formula_issues) == 1

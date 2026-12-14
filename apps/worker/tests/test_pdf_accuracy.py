@@ -155,9 +155,106 @@ def test_diagnostic_counts_and_readiness():
     res = inspect_pdf(_pdf(build), "diag")
     d = res.stats.diagnostics
     assert d.corrupted == 2  # U+0DB1 formula + scanned page
-    assert d.needs_fix >= 3  # 2 missing titles + scan image alt
+    # 20 pt title over 14 pt body is trusted (clean); the scan needs no separate title/alt issues.
+    assert d.needs_fix == 0
+    assert d.clean >= 1
+    assert not [i for i in res.issues if i.issue_type in ("missing_title", "missing_alt")]
     statuses = {i.issue_type: i.diagnostic_status for i in res.issues}
     assert statuses["formula_bitmap"] == "corrupted"
     assert statuses["image_only_slide"] == "corrupted"
     total = d.corrupted + d.needs_fix + d.clean
     assert res.readiness_score_initial == round(d.clean / total * 100, 1)
+
+
+def test_word_style_equations_and_code():
+    """Italic display equations with words are formulas; code listings and equation-like titles are not."""
+    def build(doc):
+        p = doc.new_page(width=612, height=792)
+        p.insert_text((60, 90), "Encoding the dataset into qubits", fontsize=12)
+        p.insert_text((200, 140), "P(semua benar) = (1-p)^N", fontsize=12, fontname="Times-Italic")
+        p.insert_text((180, 200), "overlap = amplitudo zero state setelah U(x)", fontsize=12, fontname="Times-Italic")
+        p.insert_text((70, 260), "qc = QuantumCircuit(3); qc.ry(2*x, 0)", fontsize=9, fontname="Courier")
+        # A ruled table right under an equation: its rules are not fraction bars.
+        p.insert_text((200, 320), "K = K(x, y)", fontsize=12, fontname="Times-Italic")
+        p.draw_line((60, 330), (550, 330), width=0.8)
+        p.insert_text((70, 346), "Training", fontsize=10)
+        p.insert_text((300, 346), "m x m", fontsize=10)
+
+    res = inspect_pdf(_pdf(build), "word")
+    formulas = [i for i in res.issues if i.issue_type == "formula_bitmap"]
+    previews = [i.region_meta["raw_text_preview"] for i in formulas]
+    assert any("semua benar" in t for t in previews)
+    assert any("overlap" in t for t in previews)
+    assert not any("QuantumCircuit" in t for t in previews)
+    k = [i for i in formulas if i.region_meta["raw_text_preview"].startswith("K = ")]
+    assert len(k) == 1 and k[0].region_meta["bbox"][3] < 330  # crop stops above the table rule
+    assert "semua" not in (res.slides[0].title_candidate or "")
+
+
+def test_table_rows_and_body_font_code_are_not_formulas():
+    """Real-deck regressions: upright table rows and code typed in Verdana must not become formula issues."""
+    from parsers.pdf_parser import TextBlock, _math_signals, _row_cells
+
+    # Three cells on one row with column gaps -> a table row.
+    cells = [(100, 435, 130, 448), (200, 435, 300, 448), (400, 435, 487, 448)]
+    assert _row_cells(cells) == 3
+    # Stacked lines are not a row.
+    assert _row_cells([(100, 400, 300, 412), (100, 414, 300, 426)]) == 0
+
+    row = TextBlock(
+        bbox=(100, 435, 487, 448), lines=["x⁽ʲ⁾", "Vektor data ke j", "x superskrip j"],
+        text="x⁽ʲ⁾ Vektor data ke j x superskrip j", max_size=9, line_height=10, bold=False,
+        math_font_chars=3, total_chars=30, italic_chars=0, row_cells=3,
+    )
+    assert _math_signals(row)[0] is False
+
+    # The same cells set in italic (a typeset equation split by wide spacing) stay math.
+    eq = TextBlock(
+        bbox=(100, 435, 487, 448), lines=["K(x, y) = ⟨Φ(x), Φ(y)⟩", "K = Kᵀ"],
+        text="K(x, y) = ⟨Φ(x), Φ(y)⟩ K = Kᵀ", max_size=12, line_height=13, bold=False,
+        math_font_chars=0, total_chars=26, italic_chars=24, row_cells=2,
+    )
+    assert _math_signals(eq)[0] is True
+
+    code = TextBlock(
+        bbox=(67, 267, 160, 306), lines=["qnn_cnot_list = [", "    [0, 1], [1, 2], [2, 3],", "]"],
+        text="qnn_cnot_list = [ [0, 1], [1, 2], [2, 3], ]", max_size=7.6, line_height=9, bold=False,
+        total_chars=40,
+    )
+    assert _math_signals(code)[0] is False
+
+
+def test_repeated_pdf_ornament_reported_once():
+    """A logo stamped on every page is one 'mark decorative' issue, not one per page."""
+    import io
+
+    import pymupdf
+    from PIL import Image
+
+    from parsers.pdf_parser import inspect_pdf
+
+    buf = io.BytesIO()
+    Image.new("RGB", (64, 64), (200, 40, 40)).save(buf, format="PNG")
+    logo = buf.getvalue()
+    doc = pymupdf.open()
+    for n in range(5):
+        page = doc.new_page(width=720, height=405)
+        page.insert_text((60, 60), f"Topic {n + 1}", fontsize=28)
+        page.insert_text((60, 120), "Body text explaining the topic in a full sentence.", fontsize=14)
+        page.insert_image(pymupdf.Rect(640, 20, 700, 80), stream=logo)
+    res = inspect_pdf(doc.tobytes(), "logo.pdf")
+    alt = [i for i in res.issues if i.issue_type == "missing_alt"]
+    assert len(alt) == 1
+    assert alt[0].suggested_decorative
+    assert alt[0].region_meta["occurrences"] == 5
+    assert alt[0].region_meta["other_slides"] == [2, 3, 4, 5]
+
+
+def test_upright_equations_side_by_side_are_not_a_table_row():
+    from parsers.pdf_parser import TextBlock, _is_table_row
+
+    pair = TextBlock(
+        bbox=(60, 104, 400, 125), lines=["a + b = γ", "E = mc² + p²"], text="a + b = γ E = mc² + p²",
+        max_size=18, line_height=20, bold=False, math_font_chars=9, total_chars=20, row_cells=2,
+    )
+    assert _is_table_row(pair) is False

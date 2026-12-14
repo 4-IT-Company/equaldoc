@@ -19,7 +19,7 @@ import logging
 import posixpath
 import re
 import zipfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Set, Tuple
 from lxml import etree
@@ -144,7 +144,7 @@ def _pil_to_data_uri(img: Image.Image, max_width: int = 1024) -> str:
 
     buf = io.BytesIO()
     if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-        img.convert("RGBA").save(buf, format="PNG", optimize=True)
+        img.convert("RGBA").save(buf, format="PNG", compress_level=6)
         mime = "image/png"
     else:
         img.convert("RGB").save(buf, format="JPEG", quality=85, optimize=True)
@@ -380,21 +380,30 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
 
         repeated_ornament_hashes: Set[str] = set()
         if total_slides >= 4:
+            # Template ornaments (doodles, tape, corner art) reuse one picture at one spot
+            # on several slides. Count the slides at the most common position.
+            min_slides = max(3, int(round(0.25 * total_slides)))
             for h, occ_slides in hash_slide_occurrences.items():
-                if len(occ_slides) / total_slides >= 0.5:
-                    bboxes = hash_bboxes[h]
-                    xs = [b[0] for b in bboxes]
-                    ys = [b[1] for b in bboxes]
-                    x_spread = (max(xs) - min(xs)) / max(slide_w, 1)
-                    y_spread = (max(ys) - min(ys)) / max(slide_h, 1)
-                    if x_spread <= 0.08 and y_spread <= 0.08:
-                        repeated_ornament_hashes.add(h)
+                if len(occ_slides) < min_slides:
+                    continue
+                spots = Counter(
+                    (round(b[0] / max(slide_w, 1) / 0.04), round(b[1] / max(slide_h, 1) / 0.04))
+                    for b in hash_bboxes[h]
+                )
+                if spots.most_common(1)[0][1] >= min_slides:
+                    repeated_ornament_hashes.add(h)
+                elif len(occ_slides) >= max(4, int(round(0.3 * total_slides))):
+                    # Reused on many slides at shifting spots: still template decoration (or a logo).
+                    repeated_ornament_hashes.add(h)
 
         # Pass 2: Extract SlideDocument AST and IssueDraft list
         slides_ast: List[SlideDocument] = []
         issues: List[IssueDraft] = []
         unique_hashes_seen: Set[str] = set()
         stats = InspectionStats(total_slides=total_slides)
+        crop_cache: Dict[str, Tuple[Optional[str], Optional[str]]] = {}
+        # One review item per repeated decorative picture, not one per slide it appears on.
+        decorative_issue_by_hash: Dict[str, IssueDraft] = {}
 
         auditable_elements = 0
         passed_elements = 0
@@ -628,6 +637,10 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
 
                     if has_valid_alt:
                         passed_elements += 1
+                    elif suggested_dec and img_hash and img_hash in decorative_issue_by_hash:
+                        first = decorative_issue_by_hash[img_hash]
+                        first.region_meta["occurrences"] = int(first.region_meta.get("occurrences", 1)) + 1
+                        first.region_meta.setdefault("other_slides", []).append(idx)
                     else:
                         stats.missing_alt += 1
                         slide_has_issues = True
@@ -635,7 +648,11 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         decode_note: Optional[str] = None
                         if media_bytes is not None:
                             ext = posixpath.splitext(target)[1] or ".png"
-                            crop_uri, decode_note = _encode_crop_base64(media_bytes, ext)
+                            # The same picture often repeats across slides: encode it once.
+                            cache_key = img_hash or str(id(media_bytes))
+                            if cache_key not in crop_cache:
+                                crop_cache[cache_key] = _encode_crop_base64(media_bytes, ext)
+                            crop_uri, decode_note = crop_cache[cache_key]
 
                         notes = []
                         if suggested_dec:
@@ -666,6 +683,8 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                                 needs_manual_edit=bool(decode_note) or crop_uri is None,
                             )
                         )
+                        if suggested_dec and img_hash:
+                            decorative_issue_by_hash[img_hash] = issues[-1]
 
                 elif shp.kind == "graphicFrame":
                     # Tables
@@ -773,8 +792,10 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                     )
                 )
 
-            # Image-only slide check (F-08)
-            if non_dec_pics_on_slide > 0 and body_text_chars == 0:
+            # Image-only slide check (F-08): a slide that is only a picture, with no title
+            # either. A titled figure slide is already covered by its missing_alt issue.
+            has_any_title = bool(semantic_title_text or title_candidate)
+            if non_dec_pics_on_slide > 0 and body_text_chars == 0 and not has_any_title:
                 stats.image_only_slides += 1
                 slide_has_issues = True
                 issues.append(

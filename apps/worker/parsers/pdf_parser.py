@@ -61,8 +61,17 @@ MATH_FONT_KEYWORDS = (
     "xitsmath",
 )
 
-STRONG_MATH_CHARS = set("∫∬∭∮∑∏√∞≡≢≤≥≠≈∂∇∈∉∀∃⇒⇔±∓×÷⊕⊗∝∠⊂⊆∪∩")
-OPERATOR_CHARS = set("=+−-*/^_<>()[]{}|") | STRONG_MATH_CHARS
+STRONG_MATH_CHARS = set("∫∬∭∮∑∏√∞≡≢≤≥≠≈∂∇∈∉∀∃⇒⇔±∓×÷⊕⊗∝∠⊂⊆∪∩〈〉⟨⟩‖")
+ARROW_CHARS = set("→←↔↦⟶⟹")
+OPERATOR_CHARS = set("=+−-*/^_<>()[]{}|") | STRONG_MATH_CHARS | ARROW_CHARS
+# Unicode sub/superscripts (x⁽ʲ⁾, xᵢ, Kᵀ) are how Word/Docs export inline-styled math as text.
+SCRIPT_CHARS = set("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₒₓₔₕₖₗₘₙₚₛₜᵢⱼᵣᵤᵥʲᵀᴺᵈᵖᵠ")
+# Source code in a proportional font: snake_case names, a.b( calls, indented lines, keywords.
+CODE_RE = re.compile(
+    r"\b[a-z][a-z0-9]*_[a-z0-9_]+\s*[=(\[]|\w+\.\w+\(|^ {2,}\S|\b(?:import|def|return|print)\b",
+    re.MULTILINE,
+)
+MONO_FONT_KEYWORDS = ("mono", "consolas", "courier", "menlo", "inconsolata", "sourcecode", "firacode", "lucidaconsole")
 GREEK_RE = re.compile(r"[Ͱ-Ͽ]")
 LONG_WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}")
 STAT_CALLOUT_RE = re.compile(r"^\s*(?:Rp\s?)?[±+−\-]?\d")
@@ -83,9 +92,12 @@ class TextBlock:
     bold: bool
     math_font_chars: int = 0
     total_chars: int = 0
+    italic_chars: int = 0
+    mono_chars: int = 0
     anomalies: List[str] = field(default_factory=list)
     has_script_shift: bool = False
     line_sizes: List[float] = field(default_factory=list)
+    row_cells: int = 0  # >= 2: the "lines" are cells side by side on one row (a table row)
 
     def big_text(self, ratio: float = 0.8) -> str:
         """Lines set in (near) the block's largest size, e.g. a title without its kicker."""
@@ -96,14 +108,32 @@ class TextBlock:
 # --------------------------------------------------------------------------- helpers
 
 
-def _encode_png_bytes(png_bytes: bytes, max_width: int = 1024) -> str:
+MAX_CROP_PX = 1024  # widest crop sent to the web and to Vision
+
+
+def _render_png(page: "fitz.Page", clip: Optional[Any] = None, zoom: float = 2.0) -> bytes:
+    """Render a page region straight at its final size (at most MAX_CROP_PX wide) as PNG."""
+    rect = (fitz.Rect(clip) & page.rect) if clip is not None else page.rect
+    z = max(0.25, min(zoom, MAX_CROP_PX / max(rect.width, 1.0)))
+    return page.get_pixmap(clip=rect, matrix=fitz.Matrix(z, z), alpha=False).tobytes("png")
+
+
+def _render_page_jpeg(page: "fitz.Page") -> bytes:
+    """Whole-page render for scans and image-only pages: JPEG keeps photos and screenshots ~5x smaller."""
+    z = max(0.25, min(2.0, MAX_CROP_PX / max(page.rect.width, 1.0)))
+    return page.get_pixmap(matrix=fitz.Matrix(z, z), alpha=False).tobytes("jpeg", jpg_quality=82)
+
+
+def _encode_png_bytes(png_bytes: bytes, max_width: int = MAX_CROP_PX) -> str:
     try:
         with Image.open(io.BytesIO(png_bytes)) as img:
-            if img.width > max_width and img.width > 0:
+            if img.format == "PNG" and 0 < img.width <= max_width:
+                return "data:image/png;base64," + base64.b64encode(png_bytes).decode("ascii")
+            if img.width > max_width:
                 ratio = max_width / float(img.width)
                 img = img.resize((max_width, max(1, int(img.height * ratio))), Image.Resampling.LANCZOS)
             buf = io.BytesIO()
-            img.convert("RGB").save(buf, format="PNG", optimize=True)
+            img.convert("RGB").save(buf, format="PNG", compress_level=6)
             b64 = base64.b64encode(buf.getvalue()).decode("ascii")
             return f"data:image/png;base64,{b64}"
     except Exception:
@@ -170,7 +200,10 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
     max_size = 0.0
     heights: List[float] = []
     bold_chars = 0
+    italic_chars = 0
+    mono_chars = 0
     script_shift = False
+    line_boxes: List[Tuple[float, float, float, float]] = []
 
     for line in raw.get("lines", []):
         spans = line.get("spans", [])
@@ -181,6 +214,7 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
         if lt.strip():
             lines_txt.append(lt)
             line_sizes.append(base_size)
+            line_boxes.append(tuple(lb))  # type: ignore[arg-type]
         base_y = None
         for sp in spans:
             if float(sp.get("size", 0.0)) == base_size:
@@ -195,8 +229,13 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
             anomalies |= _glyph_anomalies(txt)
             if _is_math_font(sp.get("font", "")):
                 math_font_chars += len(stripped)
-            if int(sp.get("flags", 0)) & 16:
+            flags = int(sp.get("flags", 0))
+            if flags & 16:
                 bold_chars += len(stripped)
+            if flags & 2:
+                italic_chars += len(stripped)
+            if flags & 8 or any(k in _norm_font(sp.get("font", "")) for k in MONO_FONT_KEYWORDS):
+                mono_chars += len(stripped)
             # Sub/superscript: smaller span whose baseline shifts >= 15% of base size
             if (
                 stripped
@@ -211,6 +250,7 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
     if not text:
         return None
     return TextBlock(
+        row_cells=_row_cells(line_boxes),
         bbox=tuple(raw.get("bbox", (0, 0, 0, 0))),  # type: ignore[arg-type]
         lines=lines_txt,
         text=text,
@@ -219,10 +259,37 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
         bold=total_chars > 0 and bold_chars >= 0.6 * total_chars,
         math_font_chars=math_font_chars,
         total_chars=total_chars,
+        italic_chars=italic_chars,
+        mono_chars=mono_chars,
         anomalies=sorted(anomalies),
         has_script_shift=script_shift,
         line_sizes=line_sizes,
     )
+
+
+def _row_cells(boxes: Sequence[Tuple[float, float, float, float]]) -> int:
+    """Number of cells when every line sits on one shared row separated by column gaps, else 0."""
+    if len(boxes) < 2:
+        return 0
+    ordered = sorted(boxes, key=lambda b: b[0])
+    for prev, cur in zip(ordered, ordered[1:]):
+        overlap = min(prev[3], cur[3]) - max(prev[1], cur[1])
+        if overlap < 0.5 * min(prev[3] - prev[1], cur[3] - cur[1]) or cur[0] - prev[2] < 8.0:
+            return 0
+    return len(ordered)
+
+
+RELATION_CHARS = set("=<>≤≥≈≠≡∈→⇒↔⟹")
+
+
+def _is_table_row(tb: TextBlock) -> bool:
+    """
+    Upright cells side by side: a table row. Typeset equations are italic, table cells are not;
+    equations set upright side by side still each carry a relation sign, table cells do not.
+    """
+    if tb.row_cells < 2 or tb.italic_chars >= 0.3 * max(tb.total_chars, 1):
+        return False
+    return not all(any(c in RELATION_CHARS for c in cell) for cell in tb.lines)
 
 
 def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
@@ -236,9 +303,17 @@ def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
     compact = text.replace(" ", "")
     n = max(len(compact), 1)
     long_words = LONG_WORD_RE.findall(text)
+    if tb.total_chars and tb.mono_chars >= 0.6 * tb.total_chars:
+        return False, []  # code listing, not mathematics
+    if tb.italic_chars < 0.3 * max(tb.total_chars, 1) and CODE_RE.search("\n".join(tb.lines)):
+        return False, []  # code typed in a body font
+    if _is_table_row(tb):
+        return False, []
     op_count = sum(1 for c in compact if c in OPERATOR_CHARS)
     strong = any(c in STRONG_MATH_CHARS for c in compact)
     greek = bool(GREEK_RE.search(text))
+    scripts = any(c in SCRIPT_CHARS for c in compact)
+    arrow = any(c in ARROW_CHARS for c in compact)
     letters = sum(1 for c in compact if c.isalpha())
     sentence_like = len(long_words) >= 4 or (len(long_words) >= 3 and text.rstrip().endswith((".", ":", ";")))
 
@@ -251,13 +326,25 @@ def _math_signals(tb: TextBlock) -> Tuple[bool, List[str]]:
         not sentence_like
         and len(long_words) <= 2
         and word_share < 0.35
-        and (strong or "=" in compact or greek)
+        and (strong or "=" in compact or greek or scripts or arrow)
         and op_count >= 2
     ):
         tags.append("math_dense_block")
+    # Displayed equation typed in an italic (math-style) font on its own short line,
+    # e.g. Word/Docs exports: "P(semua benar) = (1−p)ᴺ". Words are allowed here.
+    italic_ratio = tb.italic_chars / max(tb.total_chars, 1)
+    if (
+        len(tb.lines) <= 2
+        and italic_ratio >= 0.6
+        and len(text) <= 160
+        and not text.rstrip().endswith((".", ":", ";", ","))
+        and ("=" in compact or strong or arrow)
+        and op_count >= 1
+    ):
+        tags.append("italic_display_equation")
     if tb.has_script_shift and (op_count >= 1 or strong) and len(long_words) <= 3:
         tags.append("sub_superscript_layout")
-    if tags and letters > 0 and len(long_words) >= 6 and font_ratio < 0.5:
+    if tags and "italic_display_equation" not in tags and letters > 0 and len(long_words) >= 6 and font_ratio < 0.5:
         # Long prose with a few math glyphs stays prose.
         return False, []
     return bool(tags), tags
@@ -271,6 +358,26 @@ def _is_math_fragment(tb: TextBlock) -> bool:
     if LONG_WORD_RE.search(tb.text):
         return False
     return bool(re.fullmatch(r"[0-9A-Za-zͰ-Ͽ∞πθ+\-−=*/^_().,|√∫∑∏≤≥<>±]+", t))
+
+
+def _is_table_cell(tb: TextBlock, others: Sequence[TextBlock], fragment: bool) -> bool:
+    """A one-line block sharing its row with separate short cells (a table row, not a display line)."""
+    if len(tb.lines) > 1:
+        return False
+    h = tb.bbox[3] - tb.bbox[1]
+    mates: List[TextBlock] = []
+    for o in others:
+        if o is tb:
+            continue
+        oy = min(tb.bbox[3], o.bbox[3]) - max(tb.bbox[1], o.bbox[1])
+        if oy < 0.5 * min(h, o.bbox[3] - o.bbox[1]):
+            continue
+        gap = max(o.bbox[0] - tb.bbox[2], tb.bbox[0] - o.bbox[2])
+        if gap > 1.5 * max(tb.line_height, 6.0):
+            mates.append(o)
+    if fragment:
+        return len(mates) >= 2
+    return any(len(o.lines) == 1 and len(o.text) <= 40 and LONG_WORD_RE.search(o.text) for o in mates)
 
 
 def _fraction_bars(page: "fitz.Page") -> List[Tuple[float, float, float, float]]:
@@ -302,7 +409,24 @@ def _cluster_math(
         {"bbox": tb.bbox, "blocks": [tb], "core": core, "lh": tb.line_height}
         for tb, core in candidates
     ]
-    for bar in bars:
+
+    def is_fraction_bar(bar: Tuple[float, float, float, float]) -> bool:
+        above = below = None
+        for tb, _ in candidates:
+            b = tb.bbox
+            lh = max(tb.line_height, 6.0)
+            if min(b[2], bar[2]) - max(b[0], bar[0]) <= 0:
+                continue
+            if bar[1] - 1.5 * lh <= b[3] <= bar[1] + 2.0:
+                above = b if above is None or (b[2] - b[0]) > (above[2] - above[0]) else above
+            if bar[3] - 2.0 <= b[1] <= bar[3] + 1.5 * lh:
+                below = b if below is None or (b[2] - b[0]) > (below[2] - below[0]) else below
+        if above is None or below is None:
+            return False
+        widest = max(above[2] - above[0], below[2] - below[0])
+        return (bar[2] - bar[0]) <= 1.6 * widest + 8.0
+
+    for bar in [b for b in bars if is_fraction_bar(b)]:
         items.append({"bbox": bar, "blocks": [], "core": False, "lh": 2.0, "bar": True})
 
     def close(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
@@ -410,7 +534,7 @@ def _image_bytes(doc: "fitz.Document", xref: int, page: "fitz.Page", bbox: Seque
             return doc.extract_image(xref)["image"]
         except Exception:
             pass
-    return page.get_pixmap(clip=fitz.Rect(bbox) & page.rect, matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+    return _render_png(page, bbox)
 
 
 FIG_SCALE = 0.5
@@ -551,6 +675,8 @@ def _title_from_blocks(blocks: List[TextBlock], ph: float) -> Optional[TextBlock
         words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", big)
         if len(words) < 2 or STAT_CALLOUT_RE.match(big):
             continue
+        if tb.anomalies or _math_signals(tb)[0]:
+            continue  # an equation (or corrupted math) is never the page title
         cands.append(tb)
     if not cands:
         return None
@@ -619,6 +745,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     hash_bboxes[h].append((bbox[0] / pw, bbox[1] / ph, bbox[2] / pw, bbox[3] / ph))
 
         repeated_hashes: Set[str] = set()
+        decorative_issue_by_hash: Dict[str, IssueDraft] = {}  # one issue per repeated ornament
         running_text: Set[Tuple[str, int, int]] = set()
         if total_pages >= 4:
             for h, pages_set in hash_page_occ.items():
@@ -678,6 +805,23 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
             title_tb = _title_from_blocks([tb for tb, _ in tblocks], ph)
             idx_of = {id(tb): i for i, (tb, _) in enumerate(tblocks)}
             title_candidate = title_tb.big_text()[:200] if title_tb else None
+            # A title set clearly larger than the rest of the page is trusted as the heading;
+            # only ambiguous pages go to review.
+            other_sizes = sorted(tb.max_size for tb, _ in tblocks if tb is not title_tb)
+            ref_size = other_sizes[len(other_sizes) // 2] if other_sizes else 12.0
+            confident_title = bool(
+                title_tb is not None
+                and title_candidate
+                and len(title_candidate) <= 120
+                and title_tb.max_size >= 1.25 * ref_size
+            )
+            # Page that is one big picture (scan, slide exported as image): a single
+            # image_only_slide issue covers its title, alt text and OCR text at once.
+            page_cov = max(
+                (((b[2] - b[0]) * (b[3] - b[1])) / page_area for b, _ in page_images[p_idx]),
+                default=0.0,
+            )
+            image_only_page = total_text_chars < 15 and page_cov > 0.6
             page_context = title_candidate or (tblocks[0][0].text[:140] if tblocks else f"Page {page_num}")
 
             slide_has_issues = False
@@ -703,7 +847,9 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
             # --- Title / heading audit
             has_tagged_heading = page_num in struct.heading_pages
-            if has_tagged_heading and title_candidate:
+            if image_only_page:
+                pass  # covered by the page's image_only_slide issue
+            elif (has_tagged_heading or confident_title) and title_candidate:
                 diag.clean += 1
             else:
                 stats.missing_titles += 1
@@ -760,9 +906,15 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     corrupted_blocks.append(tb)
                     continue
                 is_math, _tags = _math_signals(tb)
-                if is_math:
+                page_blocks = [t for t, _ in tblocks]
+                if is_math and not _is_table_cell(tb, page_blocks, fragment=False):
                     math_cands.append((tb, True))
-                elif _is_math_fragment(tb):
+                elif (
+                    not is_math
+                    and not _is_table_row(tb)
+                    and _is_math_fragment(tb)
+                    and not _is_table_cell(tb, page_blocks, fragment=True)
+                ):
                     math_cands.append((tb, False))
                 else:
                     prose.append(tb)
@@ -789,7 +941,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     max(0.0, bbox[0] - pad), max(0.0, bbox[1] - pad),
                     min(pw, bbox[2] + pad), min(ph, bbox[3] + pad),
                 )
-                png_bytes = page.get_pixmap(clip=clip, matrix=fitz.Matrix(3.0, 3.0)).tobytes("png")
+                png_bytes = _render_png(page, clip, 3.0)
                 anomalies = sorted({a for m in members for a in m.anomalies}) or sorted(
                     {t for m in members for t in _math_signals(m)[1]} or {"merged_math_fragments"}
                 )
@@ -851,12 +1003,18 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 img_hash = xref_hash_cache.get(xref) or ""
                 raw_img: Optional[bytes] = None
                 if not img_hash:
-                    raw_img = page.get_pixmap(clip=fitz.Rect(bbox) & page.rect, matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+                    raw_img = _render_png(page, bbox)
                     img_hash = hashlib.sha256(raw_img).hexdigest()
                 unique_hashes_seen.add(img_hash)
                 stats.total_images += 1
 
                 full_page = bw >= 0.92 * pw and bh >= 0.92 * ph
+                if image_only_page:
+                    # Described by the page-level OCR draft, not one alt issue per picture.
+                    blocks.append((order_at(bbox[1]), bbox[0], SlideBlock(
+                        element_id=eid, block_type="image", is_decorative=False, image_sha256=img_hash,
+                    )))
+                    continue
                 if full_page and total_text_chars >= 15:
                     # Slide/page render behind a real or OCR text layer: its text is already
                     # in the document, so the render itself is decorative.
@@ -873,7 +1031,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         for region in _figure_regions(page, grid, text_boxes, template_grid):
                             figure_counter += 1
                             fid = f"p{page_num}-fig-{figure_counter}"
-                            fpng = page.get_pixmap(clip=fitz.Rect(region), matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+                            fpng = _render_png(page, region)
                             fhash = hashlib.sha256(fpng).hexdigest()
                             non_dec_images += 1
                             stats.missing_alt += 1
@@ -921,6 +1079,13 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 if alt_text and len(alt_text) <= 100:
                     diag.clean += 1
                     continue
+                if suggested_dec and not alt_text and img_hash and img_hash in decorative_issue_by_hash:
+                    # Same ornament as an earlier page: one "mark decorative" covers every copy.
+                    first = decorative_issue_by_hash[img_hash]
+                    first.region_meta["occurrences"] = int(first.region_meta.get("occurrences", 1)) + 1
+                    first.region_meta.setdefault("other_slides", []).append(page_num)
+                    diag.needs_fix += 1
+                    continue
 
                 stats.missing_alt += 1
                 notes = []
@@ -949,11 +1114,13 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         diagnostic_status="corrupted" if alt_text else "needs_fix",
                     )
                 )
+                if suggested_dec and not alt_text and img_hash:
+                    decorative_issue_by_hash[img_hash] = issues[-1]
 
             # --- Scanned / image-only page
-            if total_text_chars < 15 and (max_img_coverage > 0.6 or non_dec_images > 0):
+            if image_only_page or (total_text_chars < 15 and non_dec_images > 0):
                 stats.image_only_slides += 1
-                full_pix = page.get_pixmap(matrix=fitz.Matrix(2.0, 2.0)).tobytes("png")
+                full_pix = _render_page_jpeg(page)
                 add_issue(
                     IssueDraft(
                         element_id=f"p{page_num}-image-only",
@@ -965,7 +1132,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         image_sha256=hashlib.sha256(full_pix).hexdigest(),
                         quality_note="scanned_page_without_text_layer",
                         context_text=page_context,
-                        crop_image_base64=_encode_png_bytes(full_pix),
+                        crop_image_base64="data:image/jpeg;base64," + base64.b64encode(full_pix).decode("ascii"),
                         diagnostic_status="corrupted",
                     )
                 )
@@ -978,7 +1145,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 SlideDocument(
                     slide_index=page_num,
                     has_semantic_title=has_tagged_heading,
-                    title_text=title_candidate if has_tagged_heading else None,
+                    title_text=title_candidate if (has_tagged_heading or confident_title) else None,
                     title_candidate=title_candidate,
                     blocks=[b for _, _, b in blocks],
                     has_issues=slide_has_issues,
