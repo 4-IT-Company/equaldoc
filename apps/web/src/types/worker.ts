@@ -89,6 +89,31 @@ export interface IssueDraft {
     original_descr?: string;
     corrupted_glyphs?: string[];
     raw_text_preview?: string;
+    /** formula_bitmap: fraction/limit fragments merged into this one crop. */
+    merged_blocks?: number;
+    crop_padding_pt?: number;
+    /** PDF figure located inside a full-page slide render. */
+    source?: "figure_region_in_page_render";
+    /** Vision classification of a missing_alt / chart_image figure. */
+    figure_kind?:
+      | "diagram"
+      | "chart"
+      | "photo"
+      | "qr_code"
+      | "formula"
+      | "table"
+      | "decorative"
+      | "other";
+    /** Vision long description for structured figures, one sentence per item. */
+    long_description?: string[];
+    /** chart_image: chart → data table draft (P1-01). */
+    chart_table?: ChartTableDraft;
+    /** image_only_slide: Vision OCR of the page. */
+    ocr_text?: string;
+    ocr_text_blocks?: { type: "heading" | "paragraph" | "list_item" | "formula"; text: string }[];
+    /** PPTX: a repeated decorative picture reported once for all slides it appears on. */
+    occurrences?: number;
+    other_slides?: number[];
     [key: string]: unknown;
   };
   image_sha256: string | null;
@@ -101,6 +126,8 @@ export interface IssueDraft {
   draft_heading: string | null;
   confidence_score: number;
   needs_manual_edit: boolean;
+  /** PDF only: corrupted (broken text layer), needs_fix (missing semantics) or clean. */
+  diagnostic_status?: DiagnosticStatus | null;
 }
 
 export interface InspectionStats {
@@ -118,6 +145,8 @@ export interface InspectionStats {
   charts_detected: number;
   vision_api_calls: number;
   vision_cache_hits: number;
+  /** PDF only: per-element diagnostic totals behind readiness_score_initial. */
+  diagnostics?: DiagnosticCounts | null;
 }
 
 export interface InspectionResult {
