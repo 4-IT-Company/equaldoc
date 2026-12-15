@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   BookOpen,
   CheckCircle2,
   Clock,
+  Download,
   FileSpreadsheet,
   FileText,
   Flag,
@@ -21,7 +23,9 @@ import {
   Send,
   ShieldCheck,
   Sigma,
+  Table2,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
@@ -34,40 +38,50 @@ import {
   DEMO_ACCOUNTS,
   buildSessionFromAccount,
   getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
   syncAuthSessionFromServer,
-  type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
-  canCreateOrUpload,
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
+import {
   getFlagsByCourseId,
+  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
-  publishDocumentInStore,
   recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentById,
   selectFlagsByCourseId,
   selectInspectionItems,
+  selectMembersByCourseId,
+  syncPublishedDocumentFromServer,
+  flushPendingWorkspaceMutations,
   useWorkspaceStore,
+  type DemoWorkspaceState,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
+import {
+  classifyIssueDiagnostic,
+  summarizeDeckDiagnostics,
+} from "@/lib/diagnostics";
+import { formatHumanQualityNote } from "@/lib/quality-notes";
 import { compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
-import {
-  isFormulaIssue,
-  type CourseRole,
-  type IssueType,
-} from "@/types/database";
+import { isFormulaIssue, type IssueType } from "@/types/database";
 
-type QueueFilter = "all" | "action" | "equations" | "visuals" | "verified";
+type QueueFilter =
+  | "all"
+  | "action"
+  | "corrupted"
+  | "equations"
+  | "visuals"
+  | "verified";
 
 export interface DocumentOverviewClientProps {
   course: CourseCardItem;
@@ -156,6 +170,26 @@ export function DocumentOverviewClient({
       ).filter((f) => f.status === "open").length,
     [workspaceState, course.id]
   );
+  const courseMembers = useMemo(
+    () =>
+      selectMembersByCourseId(
+        workspaceState,
+        course.id,
+        getMembersByCourseId(course.id)
+      ),
+    [workspaceState, course.id]
+  );
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
+  );
 
   const [activeFilter, setActiveFilter] = useState<QueueFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -170,8 +204,10 @@ export function DocumentOverviewClient({
   const shouldReduceMotion = useWorkspaceReducedMotion();
   useWorkspaceEntrance(mainRef);
 
-  const allowEdit = canCreateOrUpload(session.role);
-  const isStudent = session.role === "student";
+  const allowEdit = caps.canReview;
+  const allowPublish = caps.canPublish;
+  const allowUpload = caps.canUpload;
+  const isStudent = !allowEdit;
 
   const pendingEquationsFromDeck = Math.max(
     0,
@@ -196,6 +232,12 @@ export function DocumentOverviewClient({
   const pendingImages = Math.max(0, doc.imagesTotal - doc.imagesWithAltVerified);
   const pendingHeadings = Math.max(0, doc.headingsTotal - doc.headingsVerified);
 
+  const diagnostics = useMemo(() => summarizeDeckDiagnostics(items), [items]);
+  const diagnosticById = useMemo(
+    () => new Map(items.map((item) => [item.id, classifyIssueDiagnostic(item)])),
+    [items]
+  );
+
   const counts = useMemo(() => {
     let action = 0;
     let equations = 0;
@@ -213,11 +255,12 @@ export function DocumentOverviewClient({
     return {
       all: items.length,
       action,
+      corrupted: diagnostics.corruptedCount,
       equations,
       visuals,
       verified,
     };
-  }, [items]);
+  }, [items, diagnostics.corruptedCount]);
 
   const firstPendingItem = useMemo(
     () => items.find((item) => item.status !== "verified") ?? items[0],
@@ -242,6 +285,11 @@ export function DocumentOverviewClient({
     const q = searchQuery.trim().toLowerCase();
     return items.filter((item) => {
       if (activeFilter === "action" && item.status === "verified") return false;
+      if (
+        activeFilter === "corrupted" &&
+        diagnosticById.get(item.id)?.tier !== "corrupted"
+      )
+        return false;
       if (activeFilter === "equations" && !isFormulaIssue(item.issueType))
         return false;
       if (activeFilter === "visuals" && isFormulaIssue(item.issueType))
@@ -258,27 +306,23 @@ export function DocumentOverviewClient({
         getIssueTypeLabel(item.issueType).toLowerCase().includes(q)
       );
     });
-  }, [items, activeFilter, searchQuery]);
-
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    setPublishFeedback(null);
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
-        return;
-      } catch {
-        // Fallback below
-      }
-    }
-    saveDemoSession(buildSessionFromAccount(account));
-  };
+  }, [items, activeFilter, diagnosticById, searchQuery]);
 
   const handlePublishAttempt = async () => {
+    if (!allowPublish) {
+      setPublishFeedback({
+        tone: "locked",
+        message:
+          "Only Course Lecturers and Teaching Assistants can publish decks in Classroom Official workspaces.",
+      });
+      return;
+    }
     setIsPublishing(true);
     setPublishFeedback(null);
 
     try {
+      await flushPendingWorkspaceMutations();
+
       const payloadIssues = items.map((item) => ({
         id: item.id,
         issue_type: item.issueType,
@@ -312,6 +356,8 @@ export function DocumentOverviewClient({
         published?: boolean;
         error?: string;
         blockingIssueIds?: string[];
+        versionNumber?: number;
+        state?: Partial<DemoWorkspaceState>;
       };
 
       if (!response.ok || !data.published) {
@@ -328,11 +374,18 @@ export function DocumentOverviewClient({
         return;
       }
 
-      publishDocumentInStore(course.id, doc.id, initialDoc);
+      syncPublishedDocumentFromServer({
+        courseId: course.id,
+        docId: doc.id,
+        fallbackDoc: initialDoc,
+        versionNumber: data.versionNumber,
+        serverState: data.state,
+      });
+      router.refresh();
+      const publishedVer = data.versionNumber ?? doc.publishedVersion ?? 1;
       setPublishFeedback({
         tone: "success",
-        message:
-          "Published to Accessible HTML5 + MathML Reader. Students in this course can now navigate every slide with NVDA + MathCAT.",
+        message: `Published Accessible HTML5 + MathML Edition (v${publishedVer}). Students in this course can now navigate every slide with NVDA + MathCAT.`,
       });
     } catch {
       setPublishFeedback({
@@ -354,7 +407,8 @@ export function DocumentOverviewClient({
     currentCourseId: course.id,
     currentDocId: doc.id,
     openFlagCount: courseOpenFlagCount,
-    onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
+    allowStaffTools: allowEdit,
+    onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
   return (
@@ -403,32 +457,8 @@ export function DocumentOverviewClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+            <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
 
             <Link
               href={ROUTES.documentRead(course.id, doc.id)}
@@ -480,7 +510,9 @@ export function DocumentOverviewClient({
                   {doc.status === "published" ? (
                     <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
                       <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span>Published</span>
+                      <span>
+                        Published v{doc.publishedVersion ?? 1}
+                      </span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
@@ -538,13 +570,65 @@ export function DocumentOverviewClient({
                     </Link>
 
                     {doc.status === "published" ? (
-                      <Link
-                        href={ROUTES.documentRead(course.id, doc.id)}
-                        className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] bg-[#0A7A5B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#08634A]"
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Link
+                          href={ROUTES.documentRead(course.id, doc.id)}
+                          className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] bg-[#0A7A5B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#08634A]"
+                        >
+                          <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
+                          <span>View Published Reader</span>
+                        </Link>
+                        <a
+                          href={`/api/documents/export?courseId=${encodeURIComponent(course.id)}&docId=${encodeURIComponent(doc.id)}`}
+                          download
+                          className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] border border-[#D4D1C9] bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                        >
+                          <Download aria-hidden="true" className="h-4 w-4" />
+                          <span>Export HTML5</span>
+                        </a>
+                        {allowPublish && (
+                          <button
+                            type="button"
+                            onClick={handlePublishAttempt}
+                            disabled={isPublishing}
+                            aria-describedby="publish-gate-summary"
+                            className={cn(
+                              "inline-flex min-h-[2.625rem] cursor-pointer items-center gap-1.5 rounded-[10px] border px-3.5 py-2 text-[0.8125rem] font-semibold transition-colors",
+                              isPublishLocked
+                                ? "border-[#D4D1C9] bg-[#FAF9F5] text-[#5C646D] hover:border-[#991B1B]/40 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                                : "border-[#0B5D6B]/30 bg-white text-[#0B5D6B] hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/50"
+                            )}
+                          >
+                            {isPublishLocked ? (
+                              <>
+                                <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>
+                                  {isPublishing
+                                    ? "Checking..."
+                                    : `Re-Publish Locked (${blockingFormulaCount} Eq.)`}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                <Send aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>
+                                  {isPublishing
+                                    ? "Publishing..."
+                                    : `Re-Publish (v${(doc.publishedVersion ?? 1) + 1})`}
+                                </span>
+                              </>
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    ) : !allowPublish ? (
+                      <span
+                        title="Only Course Lecturers and TAs can publish in Classroom Official workspaces"
+                        className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] border border-[#D4D1C9] bg-[#FAF9F5] px-4 py-2 text-[0.8125rem] font-semibold text-[#5C646D]"
                       >
-                        <CheckCircle2 aria-hidden="true" className="h-4 w-4" />
-                        <span>View Published Reader</span>
-                      </Link>
+                        <Lock aria-hidden="true" className="h-4 w-4" />
+                        <span>Publish Restricted (Staff Only)</span>
+                      </span>
                     ) : (
                       <button
                         type="button"
@@ -854,6 +938,38 @@ export function DocumentOverviewClient({
             </div>
           </section>
 
+          {/* 3B. PDF / Slide Diagnostic Breakdown (Corrupted vs Needs Fix vs Clean) */}
+          {(doc.fileType === "pdf" || diagnostics.corruptedCount > 0) && (
+            <section
+              aria-label="Document diagnostic health classification"
+              data-eq-enter
+              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E4E2DC] bg-white px-4 py-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                  Diagnostic Triage:
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
+                  <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{diagnostics.corruptedCount} Corrupted</span>
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
+                  <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{diagnostics.needsFixCount} Needs Fix</span>
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>{diagnostics.verifiedCount} Clean / Verified</span>
+                </span>
+              </div>
+              <span className="text-[0.75rem] text-[#5C646D]">
+                {diagnostics.corruptedCount > 0
+                  ? `${diagnostics.corruptedGlyphCount} glyph/text corruption • ${diagnostics.imageOnlyCount} scanned slide`
+                  : "Zero corrupted glyph or scanned-page issues detected."}
+              </span>
+            </section>
+          )}
+
           {/* 4. Filter Pills & Search Bar for Audited Elements */}
           <div
             data-eq-enter
@@ -871,6 +987,14 @@ export function DocumentOverviewClient({
                     id: "action" as const,
                     label: `Action Required (${counts.action})`,
                   },
+                  ...(doc.fileType === "pdf" || counts.corrupted > 0
+                    ? [
+                        {
+                          id: "corrupted" as const,
+                          label: `Corrupted (${counts.corrupted})`,
+                        },
+                      ]
+                    : []),
                   {
                     id: "equations" as const,
                     label: `Equations (${counts.equations})`,
@@ -986,6 +1110,8 @@ export function DocumentOverviewClient({
                   <tbody className="divide-y divide-[#ECEAE4]">
                     {filteredItems.map((item) => {
                       const isFormula = isFormulaIssue(item.issueType);
+                      const diag = diagnosticById.get(item.id);
+                      const humanNote = formatHumanQualityNote(item.qualityNote);
                       const renderedMathMl = isFormula
                         ? compiledMathMap.get(item.id)
                         : null;
@@ -1033,6 +1159,11 @@ export function DocumentOverviewClient({
                                   aria-hidden="true"
                                   className="h-3.5 w-3.5 text-[#0B5D6B]"
                                 />
+                              ) : item.issueType === "chart_image" ? (
+                                <Table2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
                               ) : (
                                 <ImageIcon
                                   aria-hidden="true"
@@ -1046,6 +1177,21 @@ export function DocumentOverviewClient({
                               <span aria-hidden="true">&bull;</span>
                               <span>{getOriginLabel(item.extractionOrigin)}</span>
                             </div>
+                            {diag && diag.tier !== "verified" && (
+                              <span
+                                className={cn(
+                                  "mt-1.5 inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[0.6875rem] font-semibold",
+                                  diag.tier === "corrupted"
+                                    ? "bg-[#FEF2F2] text-[#991B1B]"
+                                    : "bg-[#FEF3C7] text-[#92400E]"
+                                )}
+                              >
+                                {diag.tier === "corrupted" && (
+                                  <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+                                )}
+                                <span>{diag.badgeLabel}</span>
+                              </span>
+                            )}
                           </td>
 
                           {/* Col 3: Live Temml MathML or Alt-Text Preview */}
@@ -1076,7 +1222,22 @@ export function DocumentOverviewClient({
                                 <p className="text-[0.8125rem] leading-[1.45] text-[#16181A]">
                                   {item.latexOrText}
                                 </p>
+                                {item.chartTable && item.chartTable.headers.length > 0 && (
+                                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                                    <Table2 aria-hidden="true" className="h-3 w-3" />
+                                    <span>
+                                      Semantic Table ({item.chartTable.headers.length} cols &times;{" "}
+                                      {item.chartTable.rows.length} rows)
+                                    </span>
+                                  </span>
+                                )}
                               </div>
+                            )}
+
+                            {(humanNote || (diag && diag.tier === "corrupted")) && (
+                              <p className="mt-1.5 rounded-[7px] border border-[#D97706]/25 bg-[#FEF3C7]/45 px-2.5 py-1 text-[0.75rem] text-[#92400E]">
+                                {humanNote || diag?.reasonSummary}
+                              </p>
                             )}
 
                             {item.flagNote && (

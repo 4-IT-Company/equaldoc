@@ -171,7 +171,13 @@ export function AuthFormCard() {
           }
 
           const template = getDemoAccountByRole(selectedRole);
-          const nextSession: DemoSession = {
+          const sessionRes = await fetch("/api/auth/session", {
+            cache: "no-store",
+          });
+          const sessionData = (await sessionRes.json().catch(() => ({}))) as {
+            session?: DemoSession;
+          };
+          const nextSession: DemoSession = sessionData.session ?? {
             user: {
               id: data.user.id,
               email: data.user.email ?? trimmedEmail.toLowerCase(),
@@ -185,6 +191,7 @@ export function AuthFormCard() {
                 ? "private_accommodation"
                 : "classroom_official",
             isSimulated: false,
+            isDemoAccount: false,
             signedInAt: new Date().toISOString(),
           };
           clearClientWorkspaceCache();

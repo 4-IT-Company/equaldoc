@@ -1,0 +1,14 @@
+.git
+.env
+.env.*
+!.env.example
+!.env.docker.example
+**/node_modules
+**/.next
+**/.venv
+**/__pycache__
+**/.pytest_cache
+apps/web/.data
+apps/worker/.cache
+evidence/temp
+deliverables

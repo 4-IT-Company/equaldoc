@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DocumentReviewClient } from "@/components/courses/DocumentReviewClient";
 import {
-  getServerCourseById,
-  getServerDocumentById,
+  findServerCourseOrNull,
+  findServerDocumentOrNull,
   getServerInspectionItems,
 } from "@/lib/server-db";
 
@@ -18,9 +19,12 @@ export async function generateMetadata({
 }: DocumentReviewPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) {
+    return { title: "Review Workspace Not Found | Equadoc" };
+  }
 
   return {
     title: `Review: ${document.title} — ${course.courseCode} | Equadoc`,
@@ -35,9 +39,10 @@ export default async function DocumentReviewPage({
   const { courseId, docId } = await params;
   const { item } = await searchParams;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) notFound();
   const items = await getServerInspectionItems(document.id);
 
   return (

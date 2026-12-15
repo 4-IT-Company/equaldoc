@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { CourseDetailClient } from "@/components/courses/CourseDetailClient";
 import {
-  getServerCourseById,
+  findServerCourseOrNull,
   getServerDocumentsByCourseId,
 } from "@/lib/server-db";
 
@@ -15,7 +16,10 @@ export async function generateMetadata({
   params,
 }: CourseUploadPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
+  const course = await findServerCourseOrNull(courseId);
+  if (!course) {
+    return { title: "Workspace Not Found | Equadoc" };
+  }
 
   return {
     title: `Upload Lecture Deck — ${course.courseCode} | Equadoc`,
@@ -27,7 +31,8 @@ export default async function CourseUploadPage({
   params,
 }: CourseUploadPageProps) {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
+  const course = await findServerCourseOrNull(courseId);
+  if (!course) notFound();
   const documents = await getServerDocumentsByCourseId(course.id);
 
   return (

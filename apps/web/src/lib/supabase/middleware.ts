@@ -28,7 +28,8 @@ function isProtectedApiPath(pathname: string): boolean {
   return (
     pathname.startsWith("/api/workspace") ||
     pathname.startsWith("/api/documents/inspect") ||
-    pathname.startsWith("/api/documents/publish")
+    pathname.startsWith("/api/documents/publish") ||
+    pathname.startsWith("/api/documents/extract-chart")
   );
 }
 
@@ -39,12 +40,16 @@ function isProtectedApiPath(pathname: string): boolean {
  */
 export async function updateSupabaseSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
+  const { pathname, search } = request.nextUrl;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   // Skip live session enforcement only if Supabase env vars are missing
   if (!url || !key || key === "your-supabase-anon-key") {
+    if (pathname === "/courses" || pathname.startsWith("/courses/")) {
+      supabaseResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
+    }
     return supabaseResponse;
   }
 
@@ -73,8 +78,6 @@ export async function updateSupabaseSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { pathname, search } = request.nextUrl;
-
   if (!user && isProtectedApiPath(pathname)) {
     return NextResponse.json(
       { error: "Authentication required. Please sign in at /login." },
@@ -98,6 +101,10 @@ export async function updateSupabaseSession(request: NextRequest) {
     coursesUrl.pathname = "/courses";
     coursesUrl.search = "";
     return NextResponse.redirect(coursesUrl);
+  }
+
+  if (pathname === "/courses" || pathname.startsWith("/courses/")) {
+    supabaseResponse.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
 
   return supabaseResponse;

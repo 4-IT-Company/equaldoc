@@ -26,8 +26,11 @@ import { inspectDocumentWithWorker } from "@/lib/worker-client";
 import { isFormulaIssue } from "@/types/database";
 import type { InspectionResult, SlideDocument } from "@/types/worker";
 
+export const maxDuration = 60;
+
 function locateSamplePptxPath(): string | null {
   const candidates = [
+    path.resolve(process.cwd(), "samples", "synthetic_stem_demo.pptx"),
     path.resolve(
       process.cwd(),
       "..",

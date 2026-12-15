@@ -4,10 +4,7 @@ import {
   getDemoAccountByRole,
   type DemoSession,
 } from "@/lib/demo-auth";
-import {
-  createSupabaseAdminClient,
-  isSupabaseServerConfigured,
-} from "@/lib/supabase/admin";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { CourseRole } from "@/types/database";
 
@@ -22,7 +19,7 @@ function normalizeRole(value: unknown): CourseRole {
   if (typeof value === "string" && VALID_ROLES.has(value as CourseRole)) {
     return value as CourseRole;
   }
-  return "assistant";
+  return "student";
 }
 
 export async function GET() {
@@ -47,8 +44,7 @@ export async function GET() {
       );
     }
 
-    const admin = createSupabaseAdminClient();
-    const { data: profile } = await admin
+    const { data: profile } = await supabase
       .from("users")
       .select("id, email, full_name, created_at")
       .eq("id", user.id)
@@ -58,7 +54,7 @@ export async function GET() {
       (a) => a.email.toLowerCase() === (user.email ?? "").toLowerCase()
     );
     const metaRole = normalizeRole(
-      user.user_metadata?.role ?? matchedDemo?.role ?? "assistant"
+      matchedDemo?.role ?? user.user_metadata?.role ?? "student"
     );
     const template = getDemoAccountByRole(metaRole);
 
@@ -71,9 +67,9 @@ export async function GET() {
       user.email?.split("@")[0] ||
       "Campus User";
 
-    // Guarantee public.users row exists (covers users created prior to trigger)
+    // Guarantee public.users row exists via user-scoped RLS (id = auth.uid())
     if (!profile) {
-      await admin.from("users").upsert(
+      await supabase.from("users").upsert(
         {
           id: user.id,
           email: user.email ?? "",
@@ -98,6 +94,7 @@ export async function GET() {
           ? "private_accommodation"
           : "classroom_official",
       isSimulated: false,
+      isDemoAccount: Boolean(matchedDemo),
       signedInAt: new Date().toISOString(),
     };
 

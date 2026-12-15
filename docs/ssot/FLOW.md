@@ -1,7 +1,7 @@
 # Equadoc — Website Paths, Feature Map & User Flows
 
-> Acuan cepat tim implementasi (`4 IT OTW Big Tech`) turunan dari [Equadoc.md](file:///c:/Users/asus/OneDrive/Documents/RANDOM%20IT/lomba/gdgoc-itb/Equadoc.md).  
-> Prinsip: **ramping di MVP, jelas batas pengembangan untuk Final Day (16 Des 2026), tanpa fitur di luar kebutuhan inti.**
+> Acuan cepat tim implementasi (`4 IT OTW Big Tech`) turunan dari [Equadoc.md](./Equadoc.md) dan [FINAL_READINESS.md](./FINAL_READINESS.md).  
+> Prinsip: **ramping di MVP, terstruktur hingga kesiapan produksi Final (`18 Des` submisi, `19 Des 2026` Final Day Pitching-only), tanpa fitur di luar kebutuhan inti.**
 
 ---
 
@@ -10,8 +10,8 @@
 | Label | Fase & Target | Fokus Fitur | Tujuan terhadap Juri |
 |---|---|---|---|
 | **`MVP`** | **Semifinal** (s.d. 28 Nov) | Upload `.pptx`/`.pdf` $\to$ Inspect & Draft $\to$ Validasi Temml $\to$ Side-by-Side Review $\to$ Reader HTML5 + MathML (`P0-01`..`P0-04`) | Membuktikan 1 alur inti jalan utuh untuk Video 2 Menit dan benchmark $N \ge 50$ rumus. |
-| **`PRE-FINAL`** | **Pra-Final** (7–15 Des) | Tombol `Flag Element` mahasiswa (`P0-05`), RBAC & manajemen anggota kelas (`P0-06`), Docker offline fallback | Melengkapi kolaborasi kelas Case 1 dan keamanan akses sebelum check-in Final Day. |
-| **`HACKATHON`** | **Final Day Build Session** (16 Des) | `P1-01` Chart-to-HTML Table Extractor + `P1-02` Formula Risk Highlighter & Ringkasan Struktur ID | Tugas substantif, modular, bisa selesai dalam beberapa jam, terlihat jelas di *git diff* & demo tanpa merusak `MVP`. |
+| **`PRE-FINAL`** | **Pra-Final** (7–15 Des) | Tombol `Flag Element` mahasiswa (`P0-05`), RBAC & Supabase RLS + Server Publish Gate (`P0-06`), Docker offline fallback | Melengkapi kolaborasi kelas Case 1 dan keamanan akses sebelum submisi Final. |
+| **`FINAL`** | **Penguatan Final** (s.d. 18 Des) | `P1-01` Chart-to-HTML Table Extractor, `P1-02` Formula Risk Highlighter & Ringkasan Struktur ID, Ekspor HTML5 mandiri, Audit `axe-core` | Menyelesaikan fitur lanjutan, uji aksesibilitas otomatis, dan kesiapan demo online/offline sebelum 19 Des. |
 
 ---
 
@@ -33,13 +33,15 @@ Total hanya **7 halaman (route)** agar cepat dibangun dan mudah diuji aksesibili
 
 | Layer | Endpoint | Fungsi | Fase |
 |---|---|---|---|
-| Next.js API | `POST /api/documents/upload` | Simpan file ke Supabase Storage, buat record `documents`, kirim job ke FastAPI. | `MVP` |
+| Next.js API | `POST /api/documents/inspect` | Validasi RBAC & file `.pptx`/`.pdf`, kirim ke FastAPI `/worker/inspect`, validasi rumus via Temml (+ 1x retry), unggah ke Supabase Storage / fallback JSON lokal. | `MVP` |
 | FastAPI (Python) | `POST /worker/inspect` | Parse `.pptx` (OpenXML `<m:oMath>`, alt-text, title) atau `.pdf` (`PyMuPDF`), panggil Vision LLM hanya untuk gap (gambar tanpa alt & rumus bitmap). | `MVP` |
 | Next.js API (Node) | `POST /api/math/validate` | Jalankan `Temml.renderToString()` pada LaTeX; jika error lakukan 1x retry ke worker, jika tetap gagal tandai `Needs Manual Edit`. | `MVP` |
-| Next.js API | `PATCH /api/issues/[issueId]/verify` | Simpan hasil edit/verifikasi human, update status `verified`, hitung ulang *readiness score*. | `MVP` |
-| Next.js API | `POST /api/documents/[docId]/publish` | Cek semua rumus sudah `verified` $\to$ generate & simpan versi terbaru `accessible_outputs` (HTML5 + MathML). | `MVP` |
-| Next.js API | `POST /api/outputs/[outputId]/flags` | Simpan laporan `reader_reports` dari mahasiswa dan ubah status issue terkait ke `flagged_by_student`. | `PRE-FINAL` |
-| FastAPI (Python) | `POST /worker/extract-chart` | Ekstrak grafik batang/garis (`chart_image`) menjadi JSON header + baris untuk tabel HTML semantik. | `HACKATHON` |
+| Next.js API | `POST /api/workspace` | Mutasi ruang kerja tervalidasi RBAC + RLS (buat/gabung course, edit/verifikasi isu, kelola anggota, kirim & selesaikan *student flags*). | `MVP` / `PRE-FINAL` |
+| Next.js API | `POST /api/documents/publish` | Re-verifikasi otoritatif ke database atas seluruh rumus + Temml MathML sebelum menghasilkan versi `accessible-v{N}.html` di `accessible_outputs`. | `MVP` / `FINAL` |
+| Next.js API | `POST /api/documents/extract-chart` | Proxy berizin (`401`/`403`/SSRF guard) menuju `POST /worker/extract-chart` (dengan `manual_template` fallback bila worker mengembalikan stub). | `FINAL` |
+| Next.js API | `GET /api/documents/export` | Unduh dokumen standalone WCAG 2.2 AA (`HTML5 + MathML + equadoc-data-table`) siap buka luring di NVDA + MathCAT. | `FINAL` |
+| Next.js API | `GET /api/health` | Status operasional non-rahasia (koneksi worker & DB) untuk healthcheck Docker Compose / Vercel. | `FINAL` |
+| FastAPI (Python) | `POST /worker/extract-chart` | Ekstrak grafik batang/garis (`chart_image`) menjadi JSON header + baris untuk tabel HTML semantik. | `FINAL` |
 
 ---
 
@@ -141,7 +143,7 @@ Hak akses per peran (ditegakkan oleh Supabase RLS):
 
 ## 4. Yang Sengaja TIDAK Dibuat (Batas Tegas Tim)
 
-Agar tim fokus menuntaskan `MVP` tepat waktu (28 Nov) dan eksekusi `HACKATHON` mulus (16 Des), fitur berikut **tidak dikerjakan**:
+Agar tim fokus menuntaskan `MVP` tepat waktu (28 Nov) dan penguatan produksi menuju Final (`18–19 Des`), fitur berikut **tidak dikerjakan**:
 - Global Super-Admin / Dashboard ULD tingkat universitas (`P2-02`).
 - Live captioning / transkripsi rekaman audio kuliah (`P2-01`, `P2-02`).
 - Konversi ulang menjadi file Tagged PDF / PDF/UA (keluaran murni HTML5 + MathML).

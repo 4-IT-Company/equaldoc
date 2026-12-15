@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { CourseFlagsClient } from "@/components/courses/CourseFlagsClient";
 import {
-  getServerCourseById,
+  findServerCourseOrNull,
   getServerDocumentsByCourseId,
   getServerFlagsByCourseId,
 } from "@/lib/server-db";
@@ -16,7 +17,10 @@ export async function generateMetadata({
   params,
 }: CourseFlagsPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
+  const course = await findServerCourseOrNull(courseId);
+  if (!course) {
+    return { title: "Workspace Not Found | Equadoc" };
+  }
 
   return {
     title: `Student Flags — ${course.courseCode} | Equadoc`,
@@ -28,7 +32,8 @@ export default async function CourseFlagsPage({
   params,
 }: CourseFlagsPageProps) {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
+  const course = await findServerCourseOrNull(courseId);
+  if (!course) notFound();
   const [documents, flags] = await Promise.all([
     getServerDocumentsByCourseId(course.id),
     getServerFlagsByCourseId(course.id),

@@ -3,7 +3,7 @@
  * (See equadoc/docs/handoff/DEV_B_TO_DEV_A.md Section 4).
  */
 
-import type { IssueType, WcagRef } from "@/types/database";
+import type { ChartTableData, IssueType, WcagRef } from "@/types/database";
 
 export type WorkerExtractionOrigin =
   | "deterministic_omml"
@@ -69,6 +69,8 @@ export interface IssueDraft {
     original_descr?: string;
     corrupted_glyphs?: string[];
     raw_text_preview?: string;
+    diagnostic_tier?: "corrupted" | "needs_fix";
+    chart_table?: ChartTableData | null;
     [key: string]: unknown;
   };
   image_sha256: string | null;
@@ -125,4 +127,13 @@ export interface RetryFormulaResponse {
   provider: string;
   needs_manual_edit: boolean;
   note: string | null;
+}
+
+export interface ExtractChartResponse {
+  document_id: string;
+  slide_index: number;
+  caption: string;
+  headers: string[];
+  rows: string[][];
+  status: string;
 }

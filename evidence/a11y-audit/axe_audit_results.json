@@ -1,0 +1,100 @@
+{
+  "generatedAt": "2026-12-13T09:54:40.679Z",
+  "standard": "WCAG 2.2 Level AA (axe-core tags: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa)",
+  "baseUrl": "http://127.0.0.1:3000",
+  "routesAudited": 9,
+  "totalCriticalSerious": 0,
+  "totalViolations": 0,
+  "reports": [
+    {
+      "routeLabel": "Landing Page (/)",
+      "url": "/",
+      "title": "Equadoc — Accessible STEM Courseware Remediation",
+      "passes": 20,
+      "incomplete": 0,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Auth Sign-In (/login)",
+      "url": "/login",
+      "title": "Sign In | Equadoc",
+      "passes": 26,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Accessible Reader Default (/courses/calc-2/read/...)",
+      "url": "/courses/calc-2/read/bab-4-integral",
+      "title": "Reader: Chapter 4: Definite Integrals & Area Between Curves — MA1201 | Equadoc",
+      "passes": 28,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Accessible Reader High Contrast (/courses/calc-2/read/...)",
+      "url": "/courses/calc-2/read/bab-4-integral",
+      "title": "Reader: Chapter 4: Definite Integrals & Area Between Curves — MA1201 | Equadoc",
+      "passes": 28,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Courses Dashboard (/courses)",
+      "url": "/courses",
+      "title": "Courses | Equadoc",
+      "passes": 28,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Document Overview & Diagnostics (/courses/calc-2/documents/...)",
+      "url": "/courses/calc-2/documents/bab-4-integral",
+      "title": "Chapter 4: Definite Integrals & Area Between Curves — MA1201 | Equadoc",
+      "passes": 30,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Side-by-Side Review P1-01/P1-02 (/courses/calc-2/documents/.../review)",
+      "url": "/courses/calc-2/documents/bab-4-integral/review",
+      "title": "Review: Chapter 4: Definite Integrals & Area Between Curves — MA1201 | Equadoc",
+      "passes": 29,
+      "incomplete": 1,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Student Flags Queue (/courses/calc-2/flags)",
+      "url": "/courses/calc-2/flags",
+      "title": "Student Flags — MA1201 | Equadoc",
+      "passes": 28,
+      "incomplete": 0,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    },
+    {
+      "routeLabel": "Members & Access (/courses/calc-2/members)",
+      "url": "/courses/calc-2/members",
+      "title": "Members & Access — MA1201 | Equadoc",
+      "passes": 30,
+      "incomplete": 0,
+      "violations": [],
+      "criticalOrSeriousCount": 0,
+      "totalViolations": 0
+    }
+  ]
+}

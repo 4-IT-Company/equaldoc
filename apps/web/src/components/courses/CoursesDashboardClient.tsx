@@ -39,19 +39,15 @@ import {
   DEMO_ACCOUNTS,
   buildSessionFromAccount,
   getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
   signOutCompletely,
   subscribeDemoSession,
   syncAuthSessionFromServer,
-  type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { canReviewAndEdit } from "@/lib/rbac";
 import {
   JOINABLE_DEMO_CODES,
   WEEKLY_SCHEDULE,
-  canCreateOrUpload,
   type CourseCardItem,
 } from "@/lib/mock-data";
 import {
@@ -134,7 +130,7 @@ export function CoursesDashboardClient() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const loadingDemoRef = useRef(false);
 
-  const allowCreate = canCreateOrUpload(session.role);
+  const allowReviewTools = canReviewAndEdit(session.role);
   const firstCourse = courses[0] ?? null;
   const firstCourseDocs = useMemo(
     () =>
@@ -191,15 +187,15 @@ export function CoursesDashboardClient() {
   }, [router, showToast]);
 
   const handleEmptySidebarUpload = useCallback(() => {
-    setActiveModal(allowCreate ? "create" : "join");
-  }, [allowCreate]);
+    setActiveModal("create");
+  }, []);
 
   const { openMobileMenu } = useWorkspaceShell({
     activeNav: "courses",
     currentCourseId: firstCourse?.id ?? "",
     currentDocId: firstDocId,
     openFlagCount: totalOpenFlags,
-    allowStaffTools: allowCreate,
+    allowStaffTools: allowReviewTools,
     onOpenUpload: courses.length === 0 ? handleEmptySidebarUpload : undefined,
     onLoadFullDemo: courses.length === 0 ? () => void handleLoadFullDemo() : undefined,
   });
@@ -288,27 +284,6 @@ export function CoursesDashboardClient() {
     }, 150);
   };
 
-  const handleSwitchDemoRole = async (account: DemoAccount) => {
-    if (isSupabaseConfigured()) {
-      try {
-        clearClientWorkspaceCache();
-        await signInWithSupabaseDemoPersona(account.role);
-        await syncWorkspaceFromServer();
-        showToast(`Switched Supabase session to ${account.roleLabel}.`);
-        router.refresh();
-        return;
-      } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Could not switch demo persona."
-        );
-        return;
-      }
-    }
-    const nextSession = buildSessionFromAccount(account);
-    saveDemoSession(nextSession);
-    showToast(`Switched active demo role to ${account.roleLabel}.`);
-  };
-
   const handleAddSamplePptx = async (
     starterOverride?: CourseCardItem,
     existingTarget?: CourseCardItem | null
@@ -360,8 +335,12 @@ export function CoursesDashboardClient() {
     }
   };
 
-  const handleResetWorkspace = () => {
-    resetDemoWorkspaceStore({ resetTour: true });
+  const handleResetWorkspace = async () => {
+    const res = await resetDemoWorkspaceStore({ resetTour: true });
+    if (!res.ok) {
+      showToast(res.error || "Could not reset workspace in database.");
+      return;
+    }
     setSearchQuery("");
     setFilterMode("all");
     showToast("Workspace reset to clean empty state (0 courses, 0 decks).");
@@ -380,6 +359,7 @@ export function CoursesDashboardClient() {
       courseName: payload.courseName,
       department: "STEM",
       coordinator: session.user.full_name,
+      createdBy: session.user.id,
       assistantCount: 1,
       workspaceMode: payload.workspaceMode,
       inviteCode: `${payload.courseCode.slice(0, 4)}26`,
@@ -395,11 +375,12 @@ export function CoursesDashboardClient() {
     const res = await addOrJoinCourseAsync(newCourse);
     if (!res.ok) {
       showToast(res.error || "Could not create course in database.");
-      return;
+      return res;
     }
     showToast(
       `Created blank course ${newCourse.courseCode}. Open it to upload slides or add 1 sample .pptx.`
     );
+    return res;
   };
 
   const handleJoinCourse = async (
@@ -568,17 +549,15 @@ export function CoursesDashboardClient() {
                   <span>Join Code</span>
                 </button>
 
-                {/* Create Course Primary Action */}
-                {allowCreate && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal("create")}
-                    className="inline-flex min-h-[2.5rem] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] sm:flex-none"
-                  >
-                    <Plus aria-hidden="true" className="h-4 w-4" />
-                    <span>Create Course</span>
-                  </button>
-                )}
+                {/* Create Course Primary Action (All roles: Classroom Official for staff, Private Study for Volunteer/Reader) */}
+                <button
+                  type="button"
+                  onClick={() => setActiveModal("create")}
+                  className="inline-flex min-h-[2.5rem] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] sm:flex-none"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  <span>Create Course</span>
+                </button>
               </div>
 
               {/* Re-open Right Panel Button when collapsed */}
@@ -637,8 +616,8 @@ export function CoursesDashboardClient() {
               </div>
             )}
 
-            {/* Section 1: Continue Remediation (Staff only, when >= 1 active deck is in review) */}
-            {allowCreate && activeRemediations.length > 0 && (
+            {/* Section 1: Continue Remediation (Staff & Volunteers only, when >= 1 active deck is in review) */}
+            {allowReviewTools && activeRemediations.length > 0 && (
               <ContinueRemediationRow items={activeRemediations} />
             )}
 
@@ -646,7 +625,7 @@ export function CoursesDashboardClient() {
             <CourseCardGrid
               courses={filteredCourses}
               totalCourseCount={courses.length}
-              allowCreate={allowCreate}
+              allowCreate={true}
               isSeedingSample={isSeedingSample}
               isLoadingDemo={isLoadingDemo}
               demoProgressLabel={demoProgressLabel}
@@ -712,11 +691,11 @@ export function CoursesDashboardClient() {
             >
               <WorkspaceRightPanel
                 session={session}
+                isSessionResolved={rawSession !== null}
                 courses={courses}
                 schedule={WEEKLY_SCHEDULE}
                 openFlagCount={totalOpenFlags}
                 isLoadingDemo={isLoadingDemo}
-                onSwitchDemoRole={handleSwitchDemoRole}
                 onLoadFullDemo={() => void handleLoadFullDemo()}
                 onResetWorkspace={
                   courses.length > 0 ? handleResetWorkspace : undefined
@@ -740,6 +719,7 @@ export function CoursesDashboardClient() {
       {/* Native <dialog> Modals for Create Course & Join Code */}
       <CourseActionModals
         activeModal={activeModal}
+        userRole={session.role}
         onClose={() => setActiveModal(null)}
         onCreateCourse={handleCreateCourse}
         onJoinCourse={handleJoinCourse}

@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, X } from "lucide-react";
+import { canCreateWorkspace } from "@/lib/rbac";
 import { cn } from "@/lib/utils";
-import type { WorkspaceMode } from "@/types/database";
+import type { CourseRole, WorkspaceMode } from "@/types/database";
 
 export interface CreateCoursePayload {
   courseCode: string;
@@ -13,8 +14,11 @@ export interface CreateCoursePayload {
 
 export interface CourseActionModalsProps {
   activeModal: "create" | "join" | null;
+  userRole?: CourseRole;
   onClose: () => void;
-  onCreateCourse: (payload: CreateCoursePayload) => void | Promise<void>;
+  onCreateCourse: (
+    payload: CreateCoursePayload
+  ) => Promise<{ ok: boolean; error?: string } | void> | void;
   onJoinCourse: (
     inviteCode: string
   ) =>
@@ -31,18 +35,25 @@ export interface CourseActionModalsProps {
  */
 export function CourseActionModals({
   activeModal,
+  userRole = "assistant",
   onClose,
   onCreateCourse,
   onJoinCourse,
 }: CourseActionModalsProps) {
   const createDialogRef = useRef<HTMLDialogElement>(null);
   const joinDialogRef = useRef<HTMLDialogElement>(null);
+  const canCreateOfficial = canCreateWorkspace(userRole, "classroom_official");
 
   const [courseCode, setCourseCode] = useState("");
   const [courseName, setCourseName] = useState("");
-  const [workspaceMode, setWorkspaceMode] =
-    useState<WorkspaceMode>("classroom_official");
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>(
+    canCreateOfficial ? "classroom_official" : "private_accommodation"
+  );
+  const effectiveWorkspaceMode: WorkspaceMode = canCreateOfficial
+    ? workspaceMode
+    : "private_accommodation";
   const [createError, setCreateError] = useState<string | null>(null);
+  const [isSubmittingCreate, setIsSubmittingCreate] = useState(false);
 
   const [inviteCode, setInviteCode] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -107,8 +118,9 @@ export function CourseActionModals({
     return () => cleanups.forEach((fn) => fn());
   }, []);
 
-  const handleCreateSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isSubmittingCreate) return;
     const code = courseCode.trim().toUpperCase();
     const name = courseName.trim();
 
@@ -120,11 +132,35 @@ export function CourseActionModals({
     }
 
     setCreateError(null);
-    onCreateCourse({ courseCode: code, courseName: name, workspaceMode });
-    setCourseCode("");
-    setCourseName("");
-    setWorkspaceMode("classroom_official");
-    onClose();
+    setIsSubmittingCreate(true);
+    try {
+      const result = await onCreateCourse({
+        courseCode: code,
+        courseName: name,
+        workspaceMode: effectiveWorkspaceMode,
+      });
+      if (result && !result.ok) {
+        setCreateError(
+          result.error ??
+            "Could not create course in database. Please try again."
+        );
+        return;
+      }
+      setCourseCode("");
+      setCourseName("");
+      setWorkspaceMode(
+        canCreateOfficial ? "classroom_official" : "private_accommodation"
+      );
+      onClose();
+    } catch (error) {
+      setCreateError(
+        error instanceof Error
+          ? error.message
+          : "Could not create course in database. Please try again."
+      );
+    } finally {
+      setIsSubmittingCreate(false);
+    }
   };
 
   const handleJoinSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -248,7 +284,9 @@ export function CourseActionModals({
                   {
                     value: "classroom_official" as const,
                     title: "Classroom Official",
-                    desc: "Lecturer-authorized class access",
+                    desc: canCreateOfficial
+                      ? "Lecturer-authorized class access"
+                      : "Lecturers & TAs only",
                   },
                   {
                     value: "private_accommodation" as const,
@@ -257,7 +295,8 @@ export function CourseActionModals({
                   },
                 ] as const
               ).map((option) => {
-                const isSelected = workspaceMode === option.value;
+                const isAllowed = canCreateWorkspace(userRole, option.value);
+                const isSelected = effectiveWorkspaceMode === option.value;
                 return (
                   <div key={option.value} className="relative">
                     <input
@@ -265,17 +304,22 @@ export function CourseActionModals({
                       type="radio"
                       name="workspace_mode"
                       value={option.value}
+                      disabled={!isAllowed}
                       checked={isSelected}
-                      onChange={() => setWorkspaceMode(option.value)}
+                      onChange={() => {
+                        if (isAllowed) setWorkspaceMode(option.value);
+                      }}
                       className="peer sr-only"
                     />
                     <label
                       htmlFor={`mode-${option.value}`}
                       className={cn(
-                        "flex min-h-[3.5rem] cursor-pointer flex-col justify-center rounded-[10px] border px-3 py-2 text-left transition-colors peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0B5D6B]",
-                        isSelected
-                          ? "border-[#0B5D6B] bg-[#E6F2F4]/60"
-                          : "border-[#C6C3BA] bg-white hover:border-[#0B5D6B]/60"
+                        "flex min-h-[3.5rem] flex-col justify-center rounded-[10px] border px-3 py-2 text-left transition-colors peer-focus-visible:outline-[3px] peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#0B5D6B]",
+                        !isAllowed
+                          ? "cursor-not-allowed border-[#E4E2DC] bg-[#FAF9F5] opacity-60"
+                          : isSelected
+                            ? "cursor-pointer border-[#0B5D6B] bg-[#E6F2F4]/60"
+                            : "cursor-pointer border-[#C6C3BA] bg-white hover:border-[#0B5D6B]/60"
                       )}
                     >
                       <span className="text-[0.8125rem] font-semibold text-[#16181A]">
@@ -311,9 +355,10 @@ export function CourseActionModals({
             </button>
             <button
               type="submit"
-              className="min-h-[2.75rem] cursor-pointer rounded-[10px] bg-[#0B5D6B] px-5 py-2 text-[0.875rem] font-semibold text-white hover:bg-[#084853]"
+              disabled={isSubmittingCreate}
+              className="min-h-[2.75rem] cursor-pointer rounded-[10px] bg-[#0B5D6B] px-5 py-2 text-[0.875rem] font-semibold text-white hover:bg-[#084853] disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Course
+              {isSubmittingCreate ? "Creating Course..." : "Create Course"}
             </button>
           </div>
         </form>

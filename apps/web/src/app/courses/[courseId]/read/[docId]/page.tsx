@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { AccessibleReaderClient } from "@/components/courses/AccessibleReaderClient";
 import {
-  getServerCourseById,
-  getServerDocumentById,
+  findServerCourseOrNull,
+  findServerDocumentOrNull,
   getServerInspectionItems,
   getServerSlidesByDocId,
 } from "@/lib/server-db";
@@ -20,9 +21,12 @@ export async function generateMetadata({
 }: AccessibleReaderPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) {
+    return { title: "Accessible Reader Not Found | Equadoc" };
+  }
 
   return {
     title: `Reader: ${document.title} — ${course.courseCode} | Equadoc`,
@@ -45,9 +49,10 @@ export default async function AccessibleReaderPage({
   }
 
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) notFound();
   const [rawItems, slides] = await Promise.all([
     getServerInspectionItems(document.id),
     getServerSlidesByDocId(document.id),

@@ -20,9 +20,29 @@ export function formatHumanQualityNote(rawNote: string | null | undefined): stri
   const lower = trimmed.toLowerCase();
   const hints: string[] = [];
 
-  if (lower.includes("sinhala_integral_corruption") || lower.includes("u+0db1")) {
+  if (lower.includes("sinhala_integral_corruption") || lower.includes("u+0db1") || trimmed.includes("න")) {
     hints.push(
-      "Detected a legacy PDF font symbol that may misread integrals — verify the equation carefully against the original slide crop."
+      "Detected corrupted PDF integral symbol (Sinhala U+0DB1 'න') — verify the equation carefully against the original slide crop."
+    );
+  }
+  if (lower.includes("replacement_char") || lower.includes("u+fffd")) {
+    hints.push(
+      "Detected unreadable Unicode replacement characters (U+FFFD) from broken PDF font mapping."
+    );
+  }
+  if (lower.includes("private_use_area")) {
+    hints.push(
+      "Detected Private Use Area (U+E000..F8FF) glyphs where math symbols fail screen-reader pronunciation."
+    );
+  }
+  if (lower.includes("linear_alt") || lower.includes("linearized_alt")) {
+    hints.push(
+      "Detected non-navigable linearized PDF /Alt text lacking MathML term structure."
+    );
+  }
+  if (lower.includes("image_only") || lower.includes("scanned_page")) {
+    hints.push(
+      "Detected full-page scanned image with no selectable text layer; review heading and summary description carefully."
     );
   }
   if (lower.includes("repeated_template_ornament") || lower.includes("suggested_decorative")) {

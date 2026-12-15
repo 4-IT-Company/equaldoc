@@ -1,4 +1,5 @@
 import type {
+  ChartTableData,
   CourseRole,
   ExtractionOrigin,
   IssueStatus,
@@ -20,6 +21,7 @@ export interface CourseCardItem {
   courseName: string;
   department: string;
   coordinator: string;
+  createdBy?: string;
   assistantCount: number;
   workspaceMode: WorkspaceMode;
   inviteCode: string;
@@ -72,6 +74,7 @@ export interface CourseDocumentItem {
   openFlags: number;
   readinessScore: number;
   status: "reviewing" | "published";
+  publishedVersion?: number;
   rightsLabel: "Author Authorized" | "Private Study";
   uploadedBy: string;
   updatedAt: string;
@@ -591,6 +594,12 @@ export interface DocumentInspectionItem {
   paragraphId?: string;
   /** True if 1x Temml self-correction retry was applied via /worker/retry-formula */
   retriedViaWorker?: boolean;
+  /** P1-01 semantic data table attached to chart_image or visual diagram */
+  chartTable?: ChartTableData | null;
+  /** PDF glyph anomalies reported by PyMuPDF inspector */
+  corruptedGlyphs?: string[];
+  rawTextPreview?: string | null;
+  diagnosticTier?: "corrupted" | "needs_fix" | null;
 }
 
 export function getDocumentById(

@@ -1,7 +1,9 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import {
   applyServerWorkspaceMutation,
   getServerWorkspaceSnapshot,
+  resolveRequestFallbackRole,
   type ServerWorkspaceMutation,
 } from "@/lib/server-db";
 import {
@@ -11,13 +13,16 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { checkWorkerHealth } from "@/lib/worker-client";
 
-async function resolveAuthenticatedUserId(): Promise<string | null> {
-  if (!isSupabaseServerConfigured()) return null;
+async function resolveAuthenticatedContext(): Promise<{
+  userId: string | null;
+  supabase?: SupabaseClient;
+}> {
+  if (!isSupabaseServerConfigured()) return { userId: null };
   const supabase = await createSupabaseServerClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  return user?.id ?? null;
+  return { userId: user?.id ?? null, supabase };
 }
 
 /**
@@ -28,7 +33,7 @@ async function resolveAuthenticatedUserId(): Promise<string | null> {
  */
 export async function GET() {
   const supabaseConfigured = isSupabaseServerConfigured();
-  const userId = await resolveAuthenticatedUserId();
+  const { userId, supabase } = await resolveAuthenticatedContext();
 
   if (supabaseConfigured && !userId) {
     return NextResponse.json(
@@ -38,7 +43,7 @@ export async function GET() {
   }
 
   const [state, workerHealth, databaseHealth] = await Promise.all([
-    getServerWorkspaceSnapshot(userId),
+    getServerWorkspaceSnapshot(userId, supabase),
     checkWorkerHealth(),
     checkSupabaseHealth(),
   ]);
@@ -61,7 +66,7 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const supabaseConfigured = isSupabaseServerConfigured();
-    const userId = await resolveAuthenticatedUserId();
+    const { userId, supabase } = await resolveAuthenticatedContext();
 
     if (supabaseConfigured && !userId) {
       return NextResponse.json(
@@ -78,11 +83,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const result = await applyServerWorkspaceMutation(body, userId);
+    const fallbackRole = resolveRequestFallbackRole(request);
+    const result = await applyServerWorkspaceMutation(
+      body,
+      userId,
+      fallbackRole,
+      supabase
+    );
     if (result.error) {
       return NextResponse.json(
         { ok: false, error: result.error, state: result.state },
-        { status: 404 }
+        { status: result.status ?? 404 }
       );
     }
 

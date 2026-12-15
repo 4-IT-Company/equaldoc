@@ -299,7 +299,7 @@ function AuthPreviewCarouselInner({
       <div
         role="group"
         aria-label="Workflow preview slides"
-        className="mt-7 flex items-center justify-center gap-2"
+        className="mt-7 flex items-center justify-center gap-1.5"
       >
         {PREVIEW_CARDS.map((card, idx) => {
           const isActive = idx === activeIndex;
@@ -310,7 +310,7 @@ function AuthPreviewCarouselInner({
               onClick={() => handleSelectDot(idx)}
               aria-label={`Show preview ${idx + 1} of ${CARD_COUNT}: ${card.title}`}
               aria-current={isActive ? "true" : undefined}
-              className="group flex h-6 cursor-pointer items-center justify-center rounded-full px-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+              className="group flex min-h-[24px] min-w-[24px] h-7 w-7 cursor-pointer items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <span
                 className={

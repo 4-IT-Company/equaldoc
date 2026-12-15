@@ -20,8 +20,9 @@ export async function GET(request: Request) {
     ? "application/pdf"
     : "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-  // Locate artifacts directory relative to equadoc/apps/web -> ../../evidence/pilot-formula/artifacts
+  // Locate bundled samples (Vercel Root Directory = apps/web) or repo evidence artifacts
   const candidates = [
+    path.resolve(process.cwd(), "samples", fileName),
     path.resolve(
       process.cwd(),
       "..",

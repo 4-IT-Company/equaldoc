@@ -1,4 +1,5 @@
 import type {
+  ExtractChartResponse,
   HealthResponse,
   InspectionResult,
   RetryFormulaRequest,
@@ -51,20 +52,36 @@ export async function inspectDocumentWithWorker(params: {
   formData.append("file_type", params.fileType);
   formData.append("file", params.file, params.fileName);
 
-  const response = await fetch(`${baseUrl}/worker/inspect`, {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 55_000);
+  try {
+    const response = await fetch(`${baseUrl}/worker/inspect`, {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => "Unknown worker error");
-    throw new Error(
-      `FastAPI worker /worker/inspect returned ${response.status}: ${errorBody}`
-    );
+    if (!response.ok) {
+      const errorBody = await response
+        .text()
+        .catch(() => "Unknown worker error");
+      throw new Error(
+        `FastAPI worker /worker/inspect returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as InspectionResult;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(
+        "FastAPI worker /worker/inspect timed out after 55 seconds."
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-
-  return (await response.json()) as InspectionResult;
 }
 
 /**
@@ -75,19 +92,76 @@ export async function retryFormulaWithWorker(
   payload: RetryFormulaRequest
 ): Promise<RetryFormulaResponse> {
   const baseUrl = getWorkerBaseUrl();
-  const response = await fetch(`${baseUrl}/worker/retry-formula`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(`${baseUrl}/worker/retry-formula`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => "Unknown worker error");
-    throw new Error(
-      `FastAPI worker /worker/retry-formula returned ${response.status}: ${errorBody}`
-    );
+    if (!response.ok) {
+      const errorBody = await response
+        .text()
+        .catch(() => "Unknown worker error");
+      throw new Error(
+        `FastAPI worker /worker/retry-formula returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as RetryFormulaResponse;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("FastAPI worker /worker/retry-formula timed out.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  return (await response.json()) as RetryFormulaResponse;
+/**
+ * Calls FastAPI POST /worker/extract-chart (SSOT P1-01) to extract chart
+ * categories and series values into a structured table payload.
+ */
+export async function extractChartWithWorker(params: {
+  documentId: string;
+  slideIndex: number;
+  chartImageBlob: Blob;
+  fileName?: string;
+}): Promise<ExtractChartResponse> {
+  const baseUrl = getWorkerBaseUrl();
+  const formData = new FormData();
+  formData.append("document_id", params.documentId);
+  formData.append("slide_index", String(params.slideIndex));
+  formData.append(
+    "chart_image",
+    params.chartImageBlob,
+    params.fileName ?? "chart-crop.png"
+  );
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(`${baseUrl}/worker/extract-chart`, {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "Unknown worker error");
+      throw new Error(
+        `FastAPI worker /worker/extract-chart returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as ExtractChartResponse;
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -73,15 +73,20 @@ export async function seedOneSamplePptxDeck(
       ? crypto.randomUUID()
       : starterTemplate.id;
 
-  const targetCourse: CourseCardItem = existingCourse
+      const targetCourse: CourseCardItem = existingCourse
     ? existingCourse
     : {
         ...starterTemplate,
         id: generatedCourseId,
+        workspaceMode:
+          session.role === "volunteer" || session.role === "student"
+            ? "private_accommodation"
+            : starterTemplate.workspaceMode,
         coordinator:
           session.role === "lecturer" || session.role === "assistant"
             ? session.user.full_name
             : starterTemplate.coordinator,
+        createdBy: session.user.id,
       };
 
   if (!existingCourse) {

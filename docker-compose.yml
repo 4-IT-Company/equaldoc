@@ -1,0 +1,73 @@
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    container_name: equadoc-worker-offline
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: "offline-docker"
+      VISION_PROVIDER: "${VISION_PROVIDER:-mock}"
+      VISION_MODEL: "${VISION_MODEL:-gemini-2.5-flash}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      ENABLE_LOCAL_CACHE: "true"
+      CACHE_DIR: "/app/.cache"
+      CORS_ORIGINS: "http://localhost:3000,http://127.0.0.1:3000"
+    volumes:
+      - equadoc_worker_cache:/app/.cache
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    container_name: equadoc-web-offline
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    depends_on:
+      worker:
+        condition: service_healthy
+    environment:
+      NODE_ENV: "production"
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      FASTAPI_WORKER_URL: "http://worker:8000"
+      DEMO_LOGIN_ENABLED: "true"
+      NEXT_PUBLIC_ENABLE_DEMO_SWITCHER: "true"
+      NEXT_PUBLIC_DEMO_FALLBACK_MODE: "true"
+      # Explicitly unset Supabase in offline stage mode so JSON persistence activates cleanly
+      NEXT_PUBLIC_SUPABASE_URL: ""
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ""
+      SUPABASE_SERVICE_ROLE_KEY: ""
+    volumes:
+      - equadoc_web_data:/app/.data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+volumes:
+  equadoc_worker_cache:
+  equadoc_web_data:

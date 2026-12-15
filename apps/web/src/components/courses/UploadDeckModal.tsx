@@ -280,7 +280,7 @@ export function UploadDeckModal({
         body: formData,
       });
 
-      const payload = (await response.json()) as {
+      const payload = (await response.json().catch(() => ({}))) as {
         document?: CourseDocumentItem;
         slides?: SlideDocument[];
         items?: DocumentInspectionItem[];
@@ -293,10 +293,16 @@ export function UploadDeckModal({
         setIsUploading(false);
         setProgress(35);
         setStatusStep(null);
+        const friendlyFallback =
+          response.status === 413
+            ? "File exceeds the 4.5 MB cloud serverless upload cap. Run via Docker offline or localhost for larger decks up to 50 MB."
+            : response.status === 504
+              ? "Worker inspection timed out while scanning PDF/Vision. Please try again."
+              : `Worker inspection failed (HTTP ${response.status}).`;
         setError(
           payload.error
             ? `${payload.error}${payload.hint ? ` — ${payload.hint}` : ""}`
-            : `Worker inspection failed (HTTP ${response.status}).`
+            : friendlyFallback
         );
         return;
       }
@@ -456,6 +462,12 @@ export function UploadDeckModal({
                 </button>
               )}
             </div>
+
+            {selectedFile.sizeBytes > 4.2 * 1024 * 1024 && (
+              <p className="mt-2 rounded-[8px] border border-[#D97706]/30 bg-[#FEF3C7] px-3 py-1.5 text-[0.75rem] font-medium text-[#92400E]">
+                Large deck (&gt;4.2 MB): works natively on localhost &amp; Docker; cloud serverless deployments cap uploads near 4.5 MB.
+              </p>
+            )}
 
             {/* Flush 3px Bottom-Edge Progress Bar */}
             <div

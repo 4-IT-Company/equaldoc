@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DocumentOverviewClient } from "@/components/courses/DocumentOverviewClient";
 import {
-  getServerCourseById,
-  getServerDocumentById,
+  findServerCourseOrNull,
+  findServerDocumentOrNull,
   getServerInspectionItems,
 } from "@/lib/server-db";
 
@@ -17,9 +18,12 @@ export async function generateMetadata({
 }: DocumentOverviewPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) {
+    return { title: "Document Not Found | Equadoc" };
+  }
 
   return {
     title: `${document.title} — ${course.courseCode} | Equadoc`,
@@ -32,9 +36,10 @@ export default async function DocumentOverviewPage({
 }: DocumentOverviewPageProps) {
   const { courseId, docId } = await params;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) notFound();
   const items = await getServerInspectionItems(document.id);
 
   return (

@@ -18,37 +18,45 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
   ClipboardEdit,
   Clock,
   Contrast,
   Copy,
+  Download,
   Flag,
   Heading2,
   Image as ImageIcon,
   Menu,
   Sigma,
+  Table2,
   Volume2,
   X,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
-import { useWorkspaceEntrance } from "@/components/ui/workspace-motion";
+import {
+  useWorkspaceEntrance,
+  useWorkspaceReducedMotion,
+} from "@/components/ui/workspace-motion";
 import {
   DEMO_ACCOUNTS,
   buildSessionFromAccount,
   getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
   syncAuthSessionFromServer,
-  type DemoAccount,
   type DemoSession,
 } from "@/lib/demo-auth";
+import {
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
-  canCreateOrUpload,
   getFlagsByCourseId,
+  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
   type DocumentInspectionItem,
@@ -59,22 +67,31 @@ import {
   selectDocumentById,
   selectFlagsByCourseId,
   selectInspectionItems,
+  selectMembersByCourseId,
   selectSlidesByDocId,
   submitStudentFlagInStore,
   useWorkspaceStore,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
+import { summarizeFormulaStructureId } from "@/lib/formula-risk";
 import { ReaderReportRequestSchema } from "@/lib/schemas";
 import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import type { SlideDocument } from "@/types/worker";
-import {
-  isFormulaIssue,
-  type CourseRole,
-  type ReaderReportCategory,
-} from "@/types/database";
+import { isFormulaIssue, type ReaderReportCategory } from "@/types/database";
 
 type TextScale = "100" | "115" | "130";
+
+interface OutlineEntry {
+  id: string;
+  kind: "issue" | "table";
+  slideNumber: number;
+  title: string;
+  sectionId: string;
+  headingId: string;
+  isFormula: boolean;
+  isFlagged: boolean;
+}
 
 export interface AccessibleReaderClientProps {
   course: CourseCardItem;
@@ -219,8 +236,12 @@ export function AccessibleReaderClient({
 }: AccessibleReaderClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
+  const outlineListRef = useRef<HTMLOListElement>(null);
   const flagDialogRef = useRef<HTMLDialogElement>(null);
   const flagNoteRef = useRef<HTMLTextAreaElement>(null);
+  const isProgrammaticJumpRef = useRef(false);
+  const jumpTimerRef = useRef<number | null>(null);
+  const reducedMotion = useWorkspaceReducedMotion();
 
   useWorkspaceEntrance(mainRef);
 
@@ -292,6 +313,29 @@ export function AccessibleReaderClient({
     }
     return out;
   }, [parsedSlides]);
+  const outlineEntries = useMemo<OutlineEntry[]>(() => {
+    const issueEntries: OutlineEntry[] = items.map((item) => ({
+      id: item.id,
+      kind: "issue",
+      slideNumber: item.slideNumber,
+      title: item.slideTitle,
+      sectionId: `reader-item-${item.id}`,
+      headingId: `reader-heading-${item.id}`,
+      isFormula: isFormulaIssue(item.issueType),
+      isFlagged: item.status === "flagged_by_student",
+    }));
+    const tableEntries: OutlineEntry[] = tableBlocks.map((tbl) => ({
+      id: `table:${tbl.elementId}`,
+      kind: "table",
+      slideNumber: tbl.slideIndex,
+      title: tbl.slideTitle,
+      sectionId: `slide-table-${tbl.elementId}`,
+      headingId: `table-heading-${tbl.elementId}`,
+      isFormula: false,
+      isFlagged: false,
+    }));
+    return [...issueEntries, ...tableEntries];
+  }, [items, tableBlocks]);
   const courseOpenFlagCount = useMemo(
     () =>
       selectFlagsByCourseId(
@@ -301,15 +345,37 @@ export function AccessibleReaderClient({
       ).filter((f) => f.status === "open").length,
     [workspaceState, course.id]
   );
+  const courseMembers = useMemo(
+    () =>
+      selectMembersByCourseId(
+        workspaceState,
+        course.id,
+        getMembersByCourseId(course.id)
+      ),
+    [workspaceState, course.id]
+  );
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
+  );
 
   const [textScale, setTextScale] = useState<TextScale>("100");
   const [highContrast, setHighContrast] = useState(false);
   const [activeItemId, setActiveItemId] = useState<string>(
     initialItems[0]?.id ?? ""
   );
-  const effectiveActiveItemId = items.some((i) => i.id === activeItemId)
+  const effectiveActiveItemId = outlineEntries.some(
+    (entry) => entry.id === activeItemId
+  )
     ? activeItemId
-    : (items[0]?.id ?? "");
+    : (outlineEntries[0]?.id ?? "");
   const [copiedItemId, setCopiedItemId] = useState<string | null>(null);
   const [liveAnnouncement, setLiveAnnouncement] = useState<string | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
@@ -322,13 +388,15 @@ export function AccessibleReaderClient({
     useState<ReaderReportCategory>("math_readout_issue");
   const [flagNote, setFlagNote] = useState("");
   const [flagError, setFlagError] = useState<string | null>(null);
+  const [isSubmittingFlag, setIsSubmittingFlag] = useState(false);
 
   const isPublicShowcase =
     initialCourse.id === "calc-2" &&
     initialDoc.id === "bab-4-integral" &&
     (isSupabaseConfigured() ? !isAuthenticatedSession : !rawSession);
 
-  const allowEdit = !isPublicShowcase && canCreateOrUpload(session.role);
+  const allowEdit = !isPublicShowcase && caps.canReview;
+  const allowUpload = !isPublicShowcase && caps.canUpload;
   const openFlagCount = courseOpenFlagCount;
 
   const compiledMathMap = useMemo(() => {
@@ -428,9 +496,9 @@ export function AccessibleReaderClient({
     setFlagError(null);
   };
 
-  const handleFlagSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleFlagSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!flagTarget) return;
+    if (!flagTarget || isSubmittingFlag) return;
 
     const parsed = ReaderReportRequestSchema.safeParse({
       outputId: `out-${doc.id}`,
@@ -452,22 +520,36 @@ export function AccessibleReaderClient({
       REPORT_CATEGORIES.find((c) => c.value === flagCategory)?.label ??
       "Accessibility Flag";
 
-    submitStudentFlagInStore({
-      courseId: course.id,
-      doc,
-      fallbackItems: initialItems,
-      item: flagTarget,
-      category: flagCategory,
-      categoryLabel,
-      note: parsed.data.note,
-      reportedBy: session.user.full_name,
-    });
+    setIsSubmittingFlag(true);
+    setFlagError(null);
+    try {
+      const flagRes = await submitStudentFlagInStore({
+        courseId: course.id,
+        doc,
+        fallbackItems: initialItems,
+        item: flagTarget,
+        category: flagCategory,
+        categoryLabel,
+        note: parsed.data.note,
+        reportedBy: session.user.full_name,
+      });
 
-    const reportedSlide = flagTarget.slideNumber;
-    handleCloseFlagModal();
-    setLiveAnnouncement(
-      `Accessibility flag submitted for Slide ${reportedSlide}. Teaching assistants have been notified in the review queue.`
-    );
+      if (!flagRes.ok) {
+        setFlagError(
+          flagRes.error ??
+            "Could not save accessibility flag to database. Please try again."
+        );
+        return;
+      }
+
+      const reportedSlide = flagTarget.slideNumber;
+      handleCloseFlagModal();
+      setLiveAnnouncement(
+        `Accessibility flag submitted for Slide ${reportedSlide}. Teaching assistants have been notified in the review queue.`
+      );
+    } finally {
+      setIsSubmittingFlag(false);
+    }
   };
 
   const handleCopyLatex = async (item: DocumentInspectionItem) => {
@@ -483,30 +565,135 @@ export function AccessibleReaderClient({
     }, 2200);
   };
 
-  const handleJumpToItem = (itemId: string) => {
-    setActiveItemId(itemId);
-    const section = window.document.getElementById(`reader-item-${itemId}`);
-    const heading = window.document.getElementById(`reader-heading-${itemId}`);
+  const handleJumpToItem = (entry: OutlineEntry) => {
+    if (jumpTimerRef.current !== null) {
+      window.clearTimeout(jumpTimerRef.current);
+    }
+    isProgrammaticJumpRef.current = true;
+    jumpTimerRef.current = window.setTimeout(() => {
+      isProgrammaticJumpRef.current = false;
+      jumpTimerRef.current = null;
+    }, 650);
+
+    setActiveItemId(entry.id);
+    const section = window.document.getElementById(entry.sectionId);
+    const heading = window.document.getElementById(entry.headingId);
     if (section) {
-      section.scrollIntoView({ behavior: "smooth", block: "start" });
+      section.scrollIntoView({
+        behavior: reducedMotion ? "auto" : "smooth",
+        block: "start",
+      });
     }
     if (heading) {
       heading.focus({ preventScroll: true });
     }
   };
 
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
-        return;
-      } catch {
-        // Fallback below
+  useEffect(() => {
+    return () => {
+      if (jumpTimerRef.current !== null) {
+        window.clearTimeout(jumpTimerRef.current);
       }
+    };
+  }, []);
+
+  // Scroll-spy: sync active Slide Outline item while reading the right sheet
+  useEffect(() => {
+    if (outlineEntries.length === 0) return;
+
+    const visibleIds = new Set<string>();
+    const pickTopVisibleEntry = () => {
+      if (isProgrammaticJumpRef.current) return;
+
+      const nearBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 24;
+      if (nearBottom) {
+        const last = outlineEntries[outlineEntries.length - 1];
+        if (last) setActiveItemId(last.id);
+        return;
+      }
+
+      if (window.scrollY <= 40) {
+        const first = outlineEntries[0];
+        if (first) setActiveItemId(first.id);
+        return;
+      }
+
+      for (const entry of outlineEntries) {
+        if (visibleIds.has(entry.sectionId)) {
+          setActiveItemId(entry.id);
+          return;
+        }
+      }
+    };
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const ioEntry of entries) {
+          if (ioEntry.isIntersecting) {
+            visibleIds.add(ioEntry.target.id);
+          } else {
+            visibleIds.delete(ioEntry.target.id);
+          }
+        }
+        pickTopVisibleEntry();
+      },
+      {
+        rootMargin: "-14% 0px -55% 0px",
+        threshold: 0,
+      }
+    );
+
+    for (const entry of outlineEntries) {
+      const el = window.document.getElementById(entry.sectionId);
+      if (el) observer.observe(el);
     }
-    saveDemoSession(buildSessionFromAccount(account));
-  };
+
+    const handleScrollEdge = () => {
+      if (isProgrammaticJumpRef.current) return;
+      if (
+        window.scrollY <= 40 ||
+        window.innerHeight + window.scrollY >=
+          document.documentElement.scrollHeight - 24
+      ) {
+        pickTopVisibleEntry();
+      }
+    };
+
+    window.addEventListener("scroll", handleScrollEdge, { passive: true });
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", handleScrollEdge);
+    };
+  }, [outlineEntries]);
+
+  // Keep active Slide Outline button visible inside the independent <ol> scroller without moving window scroll
+  useEffect(() => {
+    const list = outlineListRef.current;
+    if (!list || !effectiveActiveItemId) return;
+
+    const targetBtn = list.querySelector<HTMLElement>(
+      `[data-outline-id="${CSS.escape(effectiveActiveItemId)}"]`
+    );
+    if (!targetBtn) return;
+
+    const listRect = list.getBoundingClientRect();
+    const btnRect = targetBtn.getBoundingClientRect();
+    const edgePad = 16;
+
+    if (btnRect.top < listRect.top + edgePad) {
+      list.scrollBy({
+        top: btnRect.top - listRect.top - edgePad,
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
+    } else if (btnRect.bottom > listRect.bottom - edgePad) {
+      list.scrollBy({
+        top: btnRect.bottom - listRect.bottom + edgePad,
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
+    }
+  }, [effectiveActiveItemId, reducedMotion]);
 
   const bodySizeClass =
     textScale === "130"
@@ -534,11 +721,12 @@ export function AccessibleReaderClient({
     openFlagCount,
     allowStaffTools: allowEdit,
     hideSidebar: isPublicShowcase,
-    onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
+    onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
   return (
     <div
+      data-high-contrast={highContrast ? "true" : undefined}
       className={cn(
         "flex min-h-full flex-1 flex-col",
         highContrast
@@ -591,7 +779,7 @@ export function AccessibleReaderClient({
                       {course.courseCode}
                     </Link>
                   </li>
-                  <li className="flex items-center">
+                  <li className="flex items-center gap-2">
                     <Link
                       href={ROUTES.documentRead(course.id, doc.id)}
                       aria-current="page"
@@ -599,6 +787,11 @@ export function AccessibleReaderClient({
                     >
                       {doc.weekLabel} Reader
                     </Link>
+                    {doc.status === "published" && (
+                      <span className="rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
+                        v{doc.publishedVersion ?? 1}
+                      </span>
+                    )}
                   </li>
                 </ol>
               </nav>
@@ -656,41 +849,38 @@ export function AccessibleReaderClient({
             </div>
 
             {isPublicShowcase ? (
-              <Link
-                href={ROUTES.login}
-                className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
-              >
-                <span>Sign In to Workspace</span>
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  href={`/api/documents/export?courseId=${encodeURIComponent(course.id)}&docId=${encodeURIComponent(doc.id)}`}
+                  download
+                  className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                >
+                  <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>Export HTML5</span>
+                </a>
+                <Link
+                  href={ROUTES.login}
+                  className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                >
+                  <span>Sign In to Workspace</span>
+                  <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </Link>
+              </div>
             ) : (
               <>
-                {/* Compact Demo Role Switcher */}
-                <div
-                  role="group"
-                  aria-label="Switch active demo role"
-                  className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-                >
-                  {DEMO_ACCOUNTS.map((account) => {
-                    const isCurrent = session.role === (account.role as CourseRole);
-                    return (
-                      <button
-                        key={account.role}
-                        type="button"
-                        aria-pressed={isCurrent}
-                        onClick={() => handleRoleSwitch(account)}
-                        className={cn(
-                          "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                          isCurrent
-                            ? "bg-[#0B5D6B] text-white"
-                            : "text-[#5C646D] hover:text-[#16181A]"
-                        )}
-                      >
-                        {account.roleBadge}
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+                <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
+
+                {(doc.status === "published" || allowEdit) && (
+                  <a
+                    href={`/api/documents/export?courseId=${encodeURIComponent(course.id)}&docId=${encodeURIComponent(doc.id)}`}
+                    download
+                    className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                  >
+                    <Download aria-hidden="true" className="h-3.5 w-3.5" />
+                    <span>Export HTML5</span>
+                  </a>
+                )}
 
                 {/* Staff Quick Shortcut to Side-by-Side Review */}
                 {allowEdit && (
@@ -737,35 +927,41 @@ export function AccessibleReaderClient({
           )}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
-            {/* LEFT COLUMN (3 cols): Sticky Slide Outline (TOC) & Screen Reader Guide */}
+            {/* LEFT COLUMN (3 cols): Viewport-Bounded Sticky Slide Outline (TOC) & Screen Reader Guide */}
             <aside
               data-eq-column
-              className="space-y-4 lg:sticky lg:top-[5.5rem] lg:col-span-3"
+              className="flex flex-col gap-3.5 lg:sticky lg:top-[5.5rem] lg:col-span-3 lg:max-h-[calc(100dvh-6.75rem)]"
             >
               <nav
                 data-eq-enter
                 data-tour="reader-outline"
                 aria-label="Slide outline"
-                className={cn("rounded-[16px] p-4", cardSurfaceClass)}
+                className={cn(
+                  "flex min-h-0 flex-1 flex-col rounded-[16px] p-4",
+                  cardSurfaceClass
+                )}
               >
-                <div className="mb-3 flex items-center justify-between">
+                <div className="mb-3 flex shrink-0 items-center justify-between">
                   <h2 className="text-[0.8125rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                     Slide Outline
                   </h2>
                   <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                    {items.length} sections
+                    {outlineEntries.length} sections
                   </span>
                 </div>
 
-                <ol className="space-y-1">
-                  {items.map((item) => {
-                    const isActive = effectiveActiveItemId === item.id;
-                    const isFormula = isFormulaIssue(item.issueType);
+                <ol
+                  ref={outlineListRef}
+                  className="equadoc-outline-scroller max-h-[16rem] min-h-0 flex-1 space-y-1 pr-1.5 lg:max-h-none"
+                >
+                  {outlineEntries.map((entry) => {
+                    const isActive = effectiveActiveItemId === entry.id;
                     return (
-                      <li key={item.id}>
+                      <li key={entry.id}>
                         <button
                           type="button"
-                          onClick={() => handleJumpToItem(item.id)}
+                          data-outline-id={entry.id}
+                          onClick={() => handleJumpToItem(entry)}
                           aria-current={isActive ? "location" : undefined}
                           className={cn(
                             "flex min-h-[2.5rem] w-full cursor-pointer items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[0.8125rem] transition-colors",
@@ -775,17 +971,22 @@ export function AccessibleReaderClient({
                           )}
                         >
                           <span className="shrink-0 font-mono text-[0.6875rem] font-bold">
-                            S{item.slideNumber}
+                            S{entry.slideNumber}
                           </span>
                           <span className="min-w-0 flex-1 truncate">
-                            {item.slideTitle}
+                            {entry.title}
                           </span>
-                          {item.status === "flagged_by_student" ? (
+                          {entry.isFlagged ? (
                             <Flag
                               aria-hidden="true"
                               className="h-3.5 w-3.5 shrink-0 text-[#991B1B]"
                             />
-                          ) : isFormula ? (
+                          ) : entry.kind === "table" ? (
+                            <Table2
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0 opacity-75"
+                            />
+                          ) : entry.isFormula ? (
                             <Sigma
                               aria-hidden="true"
                               className="h-3.5 w-3.5 shrink-0 opacity-75"
@@ -803,15 +1004,25 @@ export function AccessibleReaderClient({
                 </ol>
               </nav>
 
-              {/* NVDA + MathCAT Assistive Navigation Guide */}
-              <div
+              {/* NVDA + MathCAT Assistive Navigation Guide (Collapsible) */}
+              <details
+                open
                 data-eq-enter
-                className={cn("rounded-[16px] p-4", cardSurfaceClass)}
+                className={cn(
+                  "group shrink-0 rounded-[16px] p-3.5",
+                  cardSurfaceClass
+                )}
               >
-                <div className="flex items-center gap-1.5 text-[0.75rem] font-bold text-[#0B5D6B]">
-                  <BookOpen aria-hidden="true" className="h-4 w-4" />
-                  <span>NVDA + MathCAT Ready</span>
-                </div>
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[8px] text-[0.75rem] font-bold text-[#0B5D6B] [&::-webkit-details-marker]:hidden">
+                  <span className="inline-flex items-center gap-1.5">
+                    <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    <span>NVDA + MathCAT Ready</span>
+                  </span>
+                  <ChevronDown
+                    aria-hidden="true"
+                    className="h-4 w-4 shrink-0 text-[#5C646D] transition-transform duration-200 group-open:rotate-180"
+                  />
+                </summary>
                 <ul className="mt-2.5 space-y-1.5 text-[0.75rem] text-[#5C646D]">
                   <li className="flex items-start gap-2">
                     <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.6875rem] font-bold text-[#16181A]">
@@ -832,7 +1043,7 @@ export function AccessibleReaderClient({
                     <span>Navigate verified diagram alt-text figures.</span>
                   </li>
                 </ul>
-              </div>
+              </details>
             </aside>
 
             {/* RIGHT COLUMN (9 cols): Focused Single-Column HTML5 + MathML Reading Sheet */}
@@ -907,6 +1118,11 @@ export function AccessibleReaderClient({
                             />
                           ) : item.issueType === "missing_title" ? (
                             <Heading2
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 text-[#0B5D6B]"
+                            />
+                          ) : item.issueType === "chart_image" || item.chartTable ? (
+                            <Table2
                               aria-hidden="true"
                               className="h-3.5 w-3.5 text-[#0B5D6B]"
                             />
@@ -1022,9 +1238,13 @@ export function AccessibleReaderClient({
                         </p>
                       )}
 
-                    {/* Native MathML Block OR Semantic <figure> / <figcaption> Block */}
+                    {/* Native MathML Block OR Semantic <figure> / <figcaption> Block (SSOT 11.3) */}
                     {isFormula ? (
-                      <div className="mt-4 space-y-2.5">
+                      <figure
+                        className="equadoc-math-block mt-4 space-y-2.5"
+                        id={`eq-slide-${item.slideNumber}-${item.id}`}
+                        aria-labelledby={`reader-heading-${item.id}`}
+                      >
                         <div
                           className={cn(
                             "overflow-x-auto rounded-[12px] border px-4 py-5 sm:px-6",
@@ -1047,8 +1267,15 @@ export function AccessibleReaderClient({
                           )}
                         </div>
 
-                        {/* NVDA + MathCAT Spoken Readout & TeX Source */}
-                        <div className="rounded-[10px] border border-[#ECEAE4] bg-[#FAF9F5] px-3.5 py-2.5">
+                        {/* NVDA + MathCAT Spoken Readout & Indonesian Structure Fallback (SSOT R-02) */}
+                        <div
+                          className={cn(
+                            "rounded-[10px] border px-3.5 py-2.5",
+                            highContrast
+                              ? "border-2 border-[#16181A] bg-white"
+                              : "border-[#ECEAE4] bg-[#FAF9F5]"
+                          )}
+                        >
                           <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                             <Volume2
                               aria-hidden="true"
@@ -1060,8 +1287,21 @@ export function AccessibleReaderClient({
                             &ldquo;{buildMathCatSpeechPreview(item.latexOrText)}
                             &rdquo;
                           </p>
+                          <p
+                            className={cn(
+                              "mt-1.5 border-t pt-1.5 text-[0.75rem]",
+                              highContrast
+                                ? "border-[#16181A] text-[#000000]"
+                                : "border-[#ECEAE4] text-[#5C646D]"
+                            )}
+                          >
+                            <span className="font-semibold text-[#16181A]">
+                              Ringkasan Struktur (ID):{" "}
+                            </span>
+                            <span>{summarizeFormulaStructureId(item.latexOrText)}</span>
+                          </p>
                         </div>
-                      </div>
+                      </figure>
                     ) : item.issueType === "missing_title" ? (
                       <div className="mt-4 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] px-4 py-3.5">
                         <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
@@ -1097,6 +1337,55 @@ export function AccessibleReaderClient({
                           </span>
                           {item.latexOrText}
                         </figcaption>
+
+                        {item.chartTable &&
+                          item.chartTable.headers.length > 0 &&
+                          item.chartTable.rows.length > 0 && (
+                            <div
+                              tabIndex={0}
+                              role="region"
+                              aria-label={`Semantic data table for Slide ${item.slideNumber}: ${item.chartTable.caption}`}
+                              className={cn(
+                                "overflow-x-auto border-t bg-white",
+                                highContrast
+                                  ? "border-t-2 border-[#16181A]"
+                                  : "border-[#E4E2DC]"
+                              )}
+                            >
+                              <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
+                                <caption className="border-b border-[#ECEAE4] bg-[#FAF9F5] px-4 py-2.5 text-left text-[0.75rem] font-bold text-[#16181A]">
+                                  {item.chartTable.caption}
+                                </caption>
+                                <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
+                                  <tr>
+                                    {item.chartTable.headers.map((header, hIdx) => (
+                                      <th
+                                        key={`${item.id}-chart-h-${hIdx}`}
+                                        scope="col"
+                                        className="px-4 py-2.5"
+                                      >
+                                        {header}
+                                      </th>
+                                    ))}
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#ECEAE4]">
+                                  {item.chartTable.rows.map((row, rIdx) => (
+                                    <tr key={`${item.id}-chart-r-${rIdx}`}>
+                                      {item.chartTable!.headers.map((_, cIdx) => (
+                                        <td
+                                          key={`${item.id}-chart-r-${rIdx}-c-${cIdx}`}
+                                          className="px-4 py-2 text-[#16181A]"
+                                        >
+                                          {row[cIdx] ?? ""}
+                                        </td>
+                                      ))}
+                                    </tr>
+                                  ))}
+                                </tbody>
+                              </table>
+                            </div>
+                          )}
                       </figure>
                     )}
 
@@ -1137,7 +1426,8 @@ export function AccessibleReaderClient({
                   </div>
                   <h2
                     id={`table-heading-${tbl.elementId}`}
-                    className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em]"
+                    tabIndex={-1}
+                    className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
                   >
                     {tbl.slideTitle}
                   </h2>
@@ -1330,10 +1620,11 @@ export function AccessibleReaderClient({
               </button>
               <button
                 type="submit"
-                className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-4 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                disabled={isSubmittingFlag}
+                className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-4 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] disabled:cursor-wait disabled:opacity-60"
               >
                 <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Submit Flag</span>
+                <span>{isSubmittingFlag ? "Submitting..." : "Submit Flag"}</span>
               </button>
             </div>
           </form>
