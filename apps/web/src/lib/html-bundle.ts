@@ -6,6 +6,10 @@ import {
   normalizeChartTable,
 } from "@/lib/semantic-html";
 import {
+  buildUnifiedSlideReaderModel,
+  type UnifiedReaderBlock,
+} from "@/lib/slide-reader";
+import {
   buildMathCatSpeechPreview,
   compileLatexToMathML,
 } from "@/lib/temml";
@@ -57,57 +61,15 @@ function extractNativeSlideTables(
  * document ready to open directly in browsers paired with NVDA 2025.1+ / MathCAT
  * even completely offline without Equadoc server dependencies.
  */
-export function buildAccessibleHtmlBundle(
-  params: AccessibleHtmlBundleInput
-): string {
-  const activeItems = params.items.filter((i) => !i.isDecorative);
-  const nativeTables = extractNativeSlideTables(params.slides ?? []);
-  const versionLabel = params.publishedVersion
-    ? `Edition v${params.publishedVersion}`
-    : "Accessible Edition";
-
-  const tocEntries: { href: string; label: string }[] = activeItems.map(
-    (item, idx) => ({
-      href: `#slide-item-${idx + 1}`,
-      label: `Slide ${item.slideNumber}: ${item.slideTitle}`,
-    })
-  );
-  nativeTables.forEach((tbl, idx) => {
-    tocEntries.push({
-      href: `#slide-table-${idx + 1}`,
-      label: `Slide ${tbl.slideIndex}: ${tbl.slideTitle} (Table)`,
-    });
+function renderFormulaBundleHtml(latex: string, headingId: string): string {
+  const compiled = compileLatexToMathML(latex, {
+    displayMode: true,
+    annotate: true,
   });
-
-  const tocHtml =
-    tocEntries.length > 0
-      ? `<nav aria-label="Slide outline" class="eq-toc"><h2>Slide Outline (${tocEntries.length} ${tocEntries.length === 1 ? "section" : "sections"})</h2><ol>${tocEntries
-          .map(
-            (entry) =>
-              `<li><a href="${escapeHtml(entry.href)}">${escapeHtml(entry.label)}</a></li>`
-          )
-          .join("")}</ol></nav>`
-      : "";
-
-  const itemSections = activeItems
-    .map((item, idx) => {
-      const headingId = `heading-item-${idx + 1}`;
-      const sectionId = `slide-item-${idx + 1}`;
-      const heading = `<h2 id="${headingId}">Slide ${item.slideNumber}: ${escapeHtml(item.slideTitle)}</h2>`;
-
-      if (isFormulaIssue(item.issueType)) {
-        const compiled = compileLatexToMathML(item.latexOrText, {
-          displayMode: true,
-          annotate: true,
-        });
-        const spokenPreview = buildMathCatSpeechPreview(item.latexOrText);
-        const structureId = summarizeFormulaStructureId(item.latexOrText);
-        return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
-  ${heading}
-  ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-  <figure class="equadoc-math-block">
-    <div class="eq-math-render">${compiled.mathml || `<code>${escapeHtml(item.latexOrText)}</code>`}</div>
+  const spokenPreview = buildMathCatSpeechPreview(latex);
+  const structureId = summarizeFormulaStructureId(latex);
+  return `<figure class="equadoc-math-block" aria-labelledby="${headingId}">
+    <div class="eq-math-render">${compiled.mathml || `<code>${escapeHtml(latex)}</code>`}</div>
     <figcaption class="eq-spoken">
       <p><strong>Spoken Readout Preview:</strong> &ldquo;${escapeHtml(spokenPreview)}&rdquo;</p>
       <p class="eq-structure"><strong>Ringkasan Struktur (ID):</strong> ${escapeHtml(structureId)}</p>
@@ -115,25 +77,186 @@ export function buildAccessibleHtmlBundle(
   </figure>
   <details class="eq-latex-details">
     <summary>LaTeX Source</summary>
-    <pre><code>${escapeHtml(item.latexOrText)}</code></pre>
-  </details>
-</section>`;
-      }
+    <pre><code>${escapeHtml(latex)}</code></pre>
+  </details>`;
+}
 
-      if (item.issueType === "missing_title") {
+function renderUnifiedBlockHtml(
+  block: UnifiedReaderBlock,
+  slideNumber: number,
+  slideTitle: string,
+  headingId: string
+): string {
+  switch (block.kind) {
+    case "subheading":
+      return `<h3 class="eq-subheading">${escapeHtml(block.text)}</h3>`;
+    case "paragraph":
+      return `<p class="eq-para">${escapeHtml(block.text)}</p>`;
+    case "list":
+      return `<ul class="eq-list">${block.items
+        .map((it) => `<li>${escapeHtml(it)}</li>`)
+        .join("")}</ul>`;
+    case "table": {
+      const html = buildSemanticTableHtml({
+        caption: `Slide ${slideNumber}: ${slideTitle}`,
+        headers: block.headers,
+        rows: block.rows,
+      });
+      return `<div class="eq-table-wrap eq-table-card" tabindex="0" role="region" aria-label="${escapeHtml(`Structured data table from Slide ${slideNumber}: ${slideTitle}`)}">${html}</div>`;
+    }
+    case "formula_item":
+      return renderFormulaBundleHtml(block.item.latexOrText, headingId);
+    case "clean_math":
+      return renderFormulaBundleHtml(block.latex, headingId);
+    case "visual_item": {
+      const item = block.item;
+      const normalizedTable = normalizeChartTable(item.chartTable);
+      const tableHtml = normalizedTable
+        ? `<div class="eq-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(`Semantic data table for Slide ${slideNumber}: ${normalizedTable.caption}`)}">${buildSemanticTableHtml(normalizedTable)}</div>`
+        : "";
+      const longDescHtml =
+        item.longDescription && item.longDescription.length > 0
+          ? `<details class="eq-latex-details eq-long-desc"><summary>Detailed Visual Breakdown</summary><ul>${item.longDescription
+              .map((pt) => `<li>${escapeHtml(pt)}</li>`)
+              .join("")}</ul></details>`
+          : "";
+      return `<figure class="eq-figure">
+        ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
+        <figcaption class="eq-alt-caption"><strong>Verified Figure Description (Alt-Text):</strong> ${escapeHtml(item.latexOrText)}${longDescHtml}</figcaption>
+        ${tableHtml}
+      </figure>`;
+    }
+    case "clean_figure":
+      return `<figure class="eq-figure">
+        <figcaption class="eq-alt-caption"><strong>Source Figure Alt-Text (Clean):</strong> ${escapeHtml(block.altText)}</figcaption>
+      </figure>`;
+    case "image_only_item": {
+      const item = block.item;
+      const ocrHtml =
+        item.ocrTextBlocks && item.ocrTextBlocks.length > 0
+          ? `<div class="eq-ocr-wrap">${item.ocrTextBlocks
+              .map((ocr) => {
+                if (ocr.type === "formula") {
+                  return renderFormulaBundleHtml(ocr.text, headingId);
+                }
+                if (ocr.type === "heading") {
+                  return `<h3 class="eq-subheading">${escapeHtml(ocr.text)}</h3>`;
+                }
+                return `<p class="eq-para">${escapeHtml(ocr.text)}</p>`;
+              })
+              .join("\n")}</div>`
+          : "";
+      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Scanned Slide Transcription / Alt-Text:</strong> ${escapeHtml(item.latexOrText)}</figcaption></figure>`;
+    }
+  }
+}
+
+export function buildAccessibleHtmlBundle(
+  params: AccessibleHtmlBundleInput
+): string {
+  const readerModel = buildUnifiedSlideReaderModel({
+    docId: "export-bundle",
+    slides: params.slides ?? [],
+    items: params.items,
+  });
+  const versionLabel = params.publishedVersion
+    ? `Edition v${params.publishedVersion}`
+    : "Accessible Edition";
+
+  let tocHtml = "";
+  let bodySectionsHtml = "";
+
+  if (readerModel.mode === "full_slides") {
+    const slidesList = readerModel.slides;
+    tocHtml =
+      slidesList.length > 0
+        ? `<nav aria-label="Slide outline" class="eq-toc"><h2>Slide Outline (${slidesList.length} ${slidesList.length === 1 ? "slide" : "slides"})</h2><ol>${slidesList
+            .map(
+              (s) =>
+                `<li><a href="#slide-${s.slideNumber}">Slide ${s.slideNumber}: ${escapeHtml(s.title)}</a></li>`
+            )
+            .join("")}</ol></nav>`
+        : "";
+
+    bodySectionsHtml = slidesList
+      .map((slide) => {
+        const headingId = `heading-slide-${slide.slideNumber}`;
+        const sectionId = `slide-${slide.slideNumber}`;
+        const blocksHtml =
+          slide.blocks.length > 0
+            ? slide.blocks
+                .map((b) =>
+                  renderUnifiedBlockHtml(b, slide.slideNumber, slide.title, headingId)
+                )
+                .join("\n")
+            : `<p class="eq-para eq-muted">Heading-only or divider slide.</p>`;
+        const notesHtml = slide.speakerNotes
+          ? `<details class="eq-notes"><summary>Speaker Notes (Slide ${slide.slideNumber})</summary><p>${escapeHtml(slide.speakerNotes)}</p></details>`
+          : "";
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
+  <div class="eq-meta"><span class="eq-badge">Slide ${slide.slideNumber}</span><span class="eq-tag">WCAG 2.2 AA</span></div>
+  <h2 id="${headingId}">Slide ${slide.slideNumber}: ${escapeHtml(slide.title)}</h2>
+  ${blocksHtml}
+  ${notesHtml}
+</section>`;
+      })
+      .join("\n");
+  } else {
+    const activeItems = params.items.filter((i) => !i.isDecorative);
+    const nativeTables = extractNativeSlideTables(params.slides ?? []);
+
+    const tocEntries: { href: string; label: string }[] = activeItems.map(
+      (item, idx) => ({
+        href: `#slide-item-${idx + 1}`,
+        label: `Slide ${item.slideNumber}: ${item.slideTitle}`,
+      })
+    );
+    nativeTables.forEach((tbl, idx) => {
+      tocEntries.push({
+        href: `#slide-table-${idx + 1}`,
+        label: `Slide ${tbl.slideIndex}: ${tbl.slideTitle} (Table)`,
+      });
+    });
+
+    tocHtml =
+      tocEntries.length > 0
+        ? `<nav aria-label="Slide outline" class="eq-toc"><h2>Slide Outline (${tocEntries.length} ${tocEntries.length === 1 ? "section" : "sections"})</h2><ol>${tocEntries
+            .map(
+              (entry) =>
+                `<li><a href="${escapeHtml(entry.href)}">${escapeHtml(entry.label)}</a></li>`
+            )
+            .join("")}</ol></nav>`
+        : "";
+
+    const itemSections = activeItems
+      .map((item, idx) => {
+        const headingId = `heading-item-${idx + 1}`;
+        const sectionId = `slide-item-${idx + 1}`;
+        const heading = `<h2 id="${headingId}">Slide ${item.slideNumber}: ${escapeHtml(item.slideTitle)}</h2>`;
+
+        if (isFormulaIssue(item.issueType)) {
+          return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
+  <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
+  ${heading}
+  ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
+  ${renderFormulaBundleHtml(item.latexOrText, headingId)}
+</section>`;
+        }
+
+        if (item.issueType === "missing_title") {
+          return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
   ${heading}
   <p class="eq-landmark">${escapeHtml(item.latexOrText)}</p>
 </section>`;
-      }
+        }
 
-      const normalizedTable = normalizeChartTable(item.chartTable);
-      const tableHtml = normalizedTable
-        ? `<div class="eq-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(`Semantic data table for Slide ${item.slideNumber}: ${normalizedTable.caption}`)}">${buildSemanticTableHtml(normalizedTable)}</div>`
-        : "";
+        const normalizedTable = normalizeChartTable(item.chartTable);
+        const tableHtml = normalizedTable
+          ? `<div class="eq-table-wrap" tabindex="0" role="region" aria-label="${escapeHtml(`Semantic data table for Slide ${item.slideNumber}: ${normalizedTable.caption}`)}">${buildSemanticTableHtml(normalizedTable)}</div>`
+          : "";
 
-      return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
+        return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
   ${heading}
   <figure class="eq-figure">
@@ -142,25 +265,28 @@ export function buildAccessibleHtmlBundle(
     ${tableHtml}
   </figure>
 </section>`;
-    })
-    .join("\n");
+      })
+      .join("\n");
 
-  const tableSections = nativeTables
-    .map((tbl, idx) => {
-      const headingId = `heading-table-${idx + 1}`;
-      const sectionId = `slide-table-${idx + 1}`;
-      const html = buildSemanticTableHtml({
-        caption: `Slide ${tbl.slideIndex}: ${tbl.slideTitle}`,
-        headers: tbl.headers,
-        rows: tbl.rows,
-      });
-      return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
+    const tableSections = nativeTables
+      .map((tbl, idx) => {
+        const headingId = `heading-table-${idx + 1}`;
+        const sectionId = `slide-table-${idx + 1}`;
+        const html = buildSemanticTableHtml({
+          caption: `Slide ${tbl.slideIndex}: ${tbl.slideTitle}`,
+          headers: tbl.headers,
+          rows: tbl.rows,
+        });
+        return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta"><span class="eq-badge">Slide ${tbl.slideIndex}</span><span class="eq-tag">Native Table &bull; WCAG 1.3.1</span></div>
   <h2 id="${headingId}">Slide ${tbl.slideIndex}: ${escapeHtml(tbl.slideTitle)}</h2>
   <div class="eq-table-wrap" tabindex="0" role="region" aria-labelledby="${headingId}">${html}</div>
 </section>`;
-    })
-    .join("\n");
+      })
+      .join("\n");
+
+    bodySectionsHtml = `${itemSections}\n${tableSections}`;
+  }
 
   const metaParts = [
     params.courseCode ? escapeHtml(params.courseCode) : null,
@@ -227,6 +353,16 @@ export function buildAccessibleHtmlBundle(
     .eq-badge { background: var(--eq-ink); color: #FFFFFF; padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 700; }
     .eq-tag { background: var(--eq-inset); border: 1px solid var(--eq-border); color: var(--eq-muted); padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 600; }
     .eq-card h2 { margin: 0.25rem 0 0.5rem; font-size: 1.25rem; }
+    .eq-subheading { margin: 1rem 0 0.35rem; font-size: 1.05rem; color: var(--eq-ink); }
+    .eq-para { margin: 0.5rem 0 0; }
+    .eq-muted { color: var(--eq-muted); }
+    .eq-list { margin: 0.5rem 0 0; padding-left: 1.35rem; display: grid; gap: 0.25rem; }
+    .eq-notes { margin-top: 0.9rem; background: var(--eq-inset); border: 1px solid var(--eq-border); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 0.9rem; }
+    .eq-notes summary { cursor: pointer; font-weight: 600; color: var(--eq-teal); }
+    .eq-notes p { margin: 0.45rem 0 0; white-space: pre-line; }
+    .eq-long-desc { margin-top: 0.5rem; }
+    .eq-long-desc ul { margin: 0.4rem 0 0; padding-left: 1.25rem; }
+    .eq-table-card { margin-top: 0.75rem; border: 1px solid var(--eq-border); border-radius: 10px; }
     .eq-context { margin: 0 0 0.75rem; color: var(--eq-muted); }
     .equadoc-math-block, .eq-figure {
       margin: 0.75rem 0;
@@ -266,8 +402,7 @@ export function buildAccessibleHtmlBundle(
     </header>
     ${tocHtml}
     <main id="main-content" tabindex="-1">
-      ${itemSections}
-      ${tableSections}
+      ${bodySectionsHtml}
     </main>
   </div>
 </body>

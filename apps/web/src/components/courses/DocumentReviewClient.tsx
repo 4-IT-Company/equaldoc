@@ -1312,6 +1312,12 @@ export function DocumentReviewClient({
                           <span>Corrupted</span>
                         </span>
                       )}
+
+                      {activeItem.figureKind && (
+                        <span className="inline-flex items-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D] capitalize">
+                          {activeItem.figureKind.replace("_", " ")}
+                        </span>
+                      )}
                     </div>
 
                     {activeItem.status === "verified" ? (
@@ -1416,6 +1422,52 @@ export function DocumentReviewClient({
                     <p className="mt-3 text-[0.8125rem] leading-[1.45] text-[#5C646D]">
                       {activeItem.contextCaption}
                     </p>
+
+                    {activeItem.occurrences && activeItem.occurrences > 1 && (
+                      <p className="mt-2 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                        Appears {activeItem.occurrences}× across deck
+                        {activeItem.otherSlides && activeItem.otherSlides.length > 0
+                          ? ` (also Slide ${activeItem.otherSlides.join(", ")})`
+                          : ""}{" "}
+                        — marking decorative once clears all occurrences.
+                      </p>
+                    )}
+
+                    {activeItem.longDescription &&
+                      activeItem.longDescription.length > 0 && (
+                        <details className="mt-3 rounded-[10px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.75rem]">
+                          <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                            AI Structured Description ({activeItem.longDescription.length}{" "}
+                            {activeItem.longDescription.length === 1 ? "point" : "points"})
+                          </summary>
+                          <ul className="mt-2 list-disc space-y-1 pl-4 text-[#16181A]">
+                            {activeItem.longDescription.map((point, idx) => (
+                              <li key={`ld-${idx}`}>{point}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+
+                    {activeItem.issueType === "image_only_slide" &&
+                      activeItem.ocrTextBlocks &&
+                      activeItem.ocrTextBlocks.length > 0 && (
+                        <details className="mt-3 rounded-[10px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.75rem]">
+                          <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                            Vision OCR Draft ({activeItem.ocrTextBlocks.length}{" "}
+                            {activeItem.ocrTextBlocks.length === 1 ? "block" : "blocks"})
+                          </summary>
+                          <ul className="mt-2 space-y-1.5 text-[#16181A]">
+                            {activeItem.ocrTextBlocks.map((blk, idx) => (
+                              <li key={`ocr-${idx}`}>
+                                <span className="mr-1.5 rounded bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-[#5C646D] uppercase">
+                                  {blk.type}
+                                </span>
+                                <span>{blk.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                   </div>
 
                   {/* Student Flag Callout */}
@@ -1803,6 +1855,8 @@ export function DocumentReviewClient({
                           courseId={course.id}
                           slideNumber={activeItem.slideNumber}
                           slideTitle={activeItem.slideTitle}
+                          contextText={activeItem.contextCaption}
+                          initialNote={activeItem.chartTableNote ?? null}
                           cropImageBase64={activeItem.cropImageBase64}
                           value={activeChartTable}
                           readOnly={isStudent}
@@ -1858,11 +1912,19 @@ export function DocumentReviewClient({
                           </button>
                         )}
 
-                        {!isFormula && activeItem.suggestedDecorative && !activeItem.isDecorative && (
+                        {!isFormula &&
+                          (activeItem.suggestedDecorative ||
+                            activeItem.figureKind === "decorative") &&
+                          !activeItem.isDecorative && (
                           <button
                             type="button"
                             onClick={() => void handleMarkDecorative()}
-                            className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            className={cn(
+                              "inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors",
+                              activeItem.figureKind === "decorative"
+                                ? "border-[#0B5D6B] bg-[#E6F2F4] text-[#0B5D6B] hover:bg-[#0B5D6B] hover:text-white"
+                                : "border-[#D4D1C9] bg-[#FAF9F5] text-[#16181A] hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            )}
                           >
                             <span>Mark Decorative</span>
                           </button>

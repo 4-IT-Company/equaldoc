@@ -9,9 +9,18 @@ import type {
 export function getWorkerBaseUrl(): string {
   return (
     process.env.FASTAPI_WORKER_URL ||
+    process.env.WORKER_URL ||
     process.env.NEXT_PUBLIC_FASTAPI_WORKER_URL ||
     "http://127.0.0.1:8000"
   ).replace(/\/+$/, "");
+}
+
+function getInspectTimeoutMs(): number {
+  const raw = Number(process.env.WORKER_INSPECT_TIMEOUT_MS);
+  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 120_000) {
+    return Math.round(raw);
+  }
+  return 55_000;
 }
 
 /**
@@ -52,8 +61,9 @@ export async function inspectDocumentWithWorker(params: {
   formData.append("file_type", params.fileType);
   formData.append("file", params.file, params.fileName);
 
+  const timeoutMs = getInspectTimeoutMs();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 55_000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${baseUrl}/worker/inspect`, {
       method: "POST",
@@ -75,7 +85,7 @@ export async function inspectDocumentWithWorker(params: {
   } catch (err) {
     if (err instanceof Error && err.name === "AbortError") {
       throw new Error(
-        "FastAPI worker /worker/inspect timed out after 55 seconds."
+        `FastAPI worker /worker/inspect timed out after ${Math.round(timeoutMs / 1000)} seconds.`
       );
     }
     throw err;
@@ -132,6 +142,7 @@ export async function extractChartWithWorker(params: {
   slideIndex: number;
   chartImageBlob: Blob;
   fileName?: string;
+  contextText?: string;
 }): Promise<ExtractChartResponse> {
   const baseUrl = getWorkerBaseUrl();
   const formData = new FormData();
@@ -142,9 +153,12 @@ export async function extractChartWithWorker(params: {
     params.chartImageBlob,
     params.fileName ?? "chart-crop.png"
   );
+  if (params.contextText && params.contextText.trim().length > 0) {
+    formData.append("context_text", params.contextText.trim());
+  }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 35_000);
   try {
     const response = await fetch(`${baseUrl}/worker/extract-chart`, {
       method: "POST",

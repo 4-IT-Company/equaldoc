@@ -282,6 +282,14 @@ function mapIssueRowToInspectionItem(
 
   return {
     id: row.id,
+    workerElementId:
+      typeof meta.worker_element_id === "string"
+        ? meta.worker_element_id
+        : undefined,
+    originalElementId:
+      typeof meta.original_element_id === "string"
+        ? meta.original_element_id
+        : undefined,
     documentId: row.document_id,
     slideNumber: row.page_number,
     slideTitle:
@@ -301,6 +309,8 @@ function mapIssueRowToInspectionItem(
     verifiedBy,
     flagNote: typeof meta.flag_note === "string" ? meta.flag_note : undefined,
     cropImageBase64: signedCrop ?? fallbackBase64,
+    imageSha256:
+      typeof meta.image_sha256 === "string" ? meta.image_sha256 : null,
     suggestedDecorative: Boolean(meta.suggested_decorative),
     isDecorative: Boolean(meta.is_decorative),
     qualityNote:
@@ -329,6 +339,30 @@ function mapIssueRowToInspectionItem(
         ? meta.diagnostic_tier
         : null,
     chartTable: normalizeChartTable(meta.chart_table),
+    chartTableNote:
+      typeof meta.chart_table_note === "string" ? meta.chart_table_note : null,
+    figureKind:
+      typeof meta.figure_kind === "string"
+        ? (meta.figure_kind as DocumentInspectionItem["figureKind"])
+        : null,
+    longDescription: Array.isArray(meta.long_description)
+      ? meta.long_description
+          .map((line) => String(line ?? "").trim())
+          .filter((line) => line.length > 0)
+      : undefined,
+    ocrText: typeof meta.ocr_text === "string" ? meta.ocr_text : null,
+    ocrTextBlocks: Array.isArray(meta.ocr_text_blocks)
+      ? (meta.ocr_text_blocks as DocumentInspectionItem["ocrTextBlocks"])
+      : undefined,
+    occurrences:
+      typeof meta.occurrences === "number" ? meta.occurrences : undefined,
+    otherSlides: Array.isArray(meta.other_slides)
+      ? meta.other_slides
+          .map((n) => Number(n))
+          .filter((n) => Number.isFinite(n))
+      : undefined,
+    mergedBlocks:
+      typeof meta.merged_blocks === "number" ? meta.merged_blocks : undefined,
   };
 }
 
@@ -1142,6 +1176,8 @@ export async function saveInspectedDocumentToSupabase(params: {
       wcag_ref: normalizeWcagRef(item.wcagRef),
       region_meta: {
         original_element_id: item.id,
+        worker_element_id: item.workerElementId ?? null,
+        image_sha256: item.imageSha256 ?? null,
         slide_title: item.slideTitle,
         context_caption: item.contextCaption,
         extraction_origin: item.extractionOrigin,
@@ -1160,6 +1196,14 @@ export async function saveInspectedDocumentToSupabase(params: {
         raw_text_preview: item.rawTextPreview ?? null,
         diagnostic_tier: item.diagnosticTier ?? null,
         chart_table: item.chartTable ?? null,
+        chart_table_note: item.chartTableNote ?? null,
+        figure_kind: item.figureKind ?? null,
+        long_description: item.longDescription ?? null,
+        ocr_text: item.ocrText ?? null,
+        ocr_text_blocks: item.ocrTextBlocks ?? null,
+        occurrences: item.occurrences ?? null,
+        other_slides: item.otherSlides ?? null,
+        merged_blocks: item.mergedBlocks ?? null,
       },
       status: item.status,
     });

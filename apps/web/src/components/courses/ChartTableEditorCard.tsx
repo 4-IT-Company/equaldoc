@@ -10,6 +10,8 @@ export interface ChartTableEditorCardProps {
   courseId: string;
   slideNumber: number;
   slideTitle: string;
+  contextText?: string | null;
+  initialNote?: string | null;
   cropImageBase64?: string | null;
   value: ChartTableData | null;
   readOnly: boolean;
@@ -22,6 +24,8 @@ export function ChartTableEditorCard({
   courseId,
   slideNumber,
   slideTitle,
+  contextText,
+  initialNote,
   cropImageBase64,
   value,
   readOnly,
@@ -47,12 +51,15 @@ export function ChartTableEditorCard({
           courseId,
           slideIndex: slideNumber,
           caption: slideTitle || `Slide ${slideNumber} Chart Data`,
+          contextText: contextText ?? slideTitle,
           cropImageBase64: cropImageBase64 ?? null,
         }),
       });
       const payload = (await res.json()) as {
         ok?: boolean;
         mode?: "live_worker" | "manual_template";
+        status?: "ok" | "needs_manual_edit" | string;
+        note?: string | null;
         notice?: string;
         error?: string;
         table?: ChartTableData;
@@ -66,10 +73,18 @@ export function ChartTableEditorCard({
       }
 
       onChange(payload.table);
-      const mode = payload.mode === "live_worker" ? "live_worker" : "manual_template";
+      const needsCheck =
+        payload.mode !== "live_worker" ||
+        payload.status === "needs_manual_edit" ||
+        Boolean(payload.note);
+      const mode: "live_worker" | "manual_template" = needsCheck
+        ? "manual_template"
+        : "live_worker";
       const noticeText =
-        mode === "live_worker"
-          ? "Extracted live chart data from image. Verify headers and cell values below."
+        payload.mode === "live_worker"
+          ? needsCheck
+            ? `Verify numbers before publishing — AI flagged: ${payload.note || "estimated or incomplete chart cells"}.`
+            : "Extracted live chart data from image. Verify headers and cell values below."
           : payload.notice ||
             "Starter semantic table created. Edit headers and values to match the slide chart.";
       setExtractNotice({ mode, text: noticeText });
@@ -189,20 +204,21 @@ export function ChartTableEditorCard({
         )}
       </div>
 
-      {extractNotice && (
+      {(extractNotice || (value && initialNote)) && (
         <div
           role="status"
           aria-live="polite"
           className={cn(
             "mt-3 rounded-[10px] border px-3 py-2 text-[0.75rem] font-medium",
-            extractNotice.mode === "live_worker"
+            extractNotice?.mode === "live_worker"
               ? "border-[#0A7A5B]/25 bg-[#ECFDF5] text-[#0A5C44]"
-              : extractNotice.mode === "error"
+              : extractNotice?.mode === "error"
                 ? "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B]"
                 : "border-[#D97706]/30 bg-[#FEF3C7]/60 text-[#92400E]"
           )}
         >
-          {extractNotice.text}
+          {extractNotice?.text ||
+            `Check chart numbers before publishing (${initialNote}).`}
         </div>
       )}
 

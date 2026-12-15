@@ -321,28 +321,103 @@ export function mapWorkerIssueToItem(params: {
     issue.context_text?.slice(0, 72) ||
     `Slide ${issue.page_number}`;
 
+  const rawChartTable = issue.region_meta.chart_table;
+  const chartTableNote =
+    rawChartTable &&
+    typeof rawChartTable === "object" &&
+    "note" in rawChartTable &&
+    typeof rawChartTable.note === "string" &&
+    rawChartTable.note.trim().length > 0
+      ? rawChartTable.note.trim()
+      : null;
+  const rawOcrText =
+    typeof issue.region_meta.ocr_text === "string" &&
+    issue.region_meta.ocr_text.trim().length > 0
+      ? issue.region_meta.ocr_text.trim()
+      : null;
+  const ocrTextBlocks = Array.isArray(issue.region_meta.ocr_text_blocks)
+    ? issue.region_meta.ocr_text_blocks.filter(
+        (
+          b
+        ): b is {
+          type: "heading" | "paragraph" | "list_item" | "formula";
+          text: string;
+        } =>
+          Boolean(b) &&
+          typeof b === "object" &&
+          typeof b.text === "string" &&
+          b.text.trim().length > 0 &&
+          (b.type === "heading" ||
+            b.type === "paragraph" ||
+            b.type === "list_item" ||
+            b.type === "formula")
+      )
+    : undefined;
+  const longDescription = Array.isArray(issue.region_meta.long_description)
+    ? issue.region_meta.long_description
+        .map((line) => String(line ?? "").trim())
+        .filter((line) => line.length > 0)
+    : undefined;
+  const validFigureKinds = new Set([
+    "diagram",
+    "chart",
+    "photo",
+    "qr_code",
+    "formula",
+    "table",
+    "decorative",
+    "other",
+  ]);
+  const figureKind =
+    typeof issue.region_meta.figure_kind === "string" &&
+    validFigureKinds.has(issue.region_meta.figure_kind)
+      ? (issue.region_meta.figure_kind as NonNullable<
+          DocumentInspectionItem["figureKind"]
+        >)
+      : null;
+  const diagnosticTier: "corrupted" | "needs_fix" | null =
+    issue.diagnostic_status === "corrupted" ||
+    issue.region_meta.diagnostic_tier === "corrupted"
+      ? "corrupted"
+      : issue.diagnostic_status === "needs_fix" ||
+          issue.region_meta.diagnostic_tier === "needs_fix"
+        ? "needs_fix"
+        : null;
+  const suggestedDecorative =
+    Boolean(issue.suggested_decorative) || figureKind === "decorative";
+
   let latexOrText = "";
   if (isFormulaIssue(issue.issue_type)) {
     latexOrText = validatedLatex ?? issue.draft_latex ?? "";
   } else if (issue.issue_type === "missing_title") {
     latexOrText =
       issue.draft_heading || slide?.title_candidate || `Slide ${issue.page_number} Title`;
+  } else if (issue.issue_type === "image_only_slide") {
+    latexOrText =
+      rawOcrText ||
+      issue.draft_alt_text ||
+      `Scanned page on Slide ${issue.page_number} awaiting review.`;
   } else {
     latexOrText =
       issue.draft_alt_text ||
-      (issue.suggested_decorative
+      (suggestedDecorative
         ? "Repeated decorative graphic or slide template element."
         : `Technical visual on Slide ${issue.page_number} awaiting description.`);
   }
 
   const contextCaption =
     issue.context_text ||
+    (issue.issue_type === "image_only_slide" && issue.draft_alt_text
+      ? issue.draft_alt_text
+      : null) ||
     (issue.quality_note
       ? `Worker diagnostic: ${issue.quality_note}`
       : `Extracted from Slide ${issue.page_number} (${issue.extraction_origin}).`);
 
   return {
     id: `${documentId}-${issue.element_id}`,
+    workerElementId: issue.element_id,
+    originalElementId: `${documentId}-${issue.element_id}`,
     documentId,
     slideNumber: issue.page_number,
     slideTitle,
@@ -354,7 +429,8 @@ export function mapWorkerIssueToItem(params: {
     temmlCompilePassed,
     status: "pending_review",
     cropImageBase64: issue.crop_image_base64 ?? null,
-    suggestedDecorative: issue.suggested_decorative,
+    imageSha256: issue.image_sha256 ?? null,
+    suggestedDecorative,
     isDecorative: false,
     qualityNote: issue.quality_note ?? null,
     confidenceScore: issue.confidence_score,
@@ -371,12 +447,28 @@ export function mapWorkerIssueToItem(params: {
       typeof issue.region_meta.raw_text_preview === "string"
         ? issue.region_meta.raw_text_preview
         : null,
-    diagnosticTier:
-      issue.region_meta.diagnostic_tier === "corrupted" ||
-      issue.region_meta.diagnostic_tier === "needs_fix"
-        ? issue.region_meta.diagnostic_tier
-        : null,
+    diagnosticTier,
     chartTable: normalizeChartTable(issue.region_meta.chart_table),
+    chartTableNote,
+    figureKind,
+    longDescription:
+      longDescription && longDescription.length > 0 ? longDescription : undefined,
+    ocrText: rawOcrText,
+    ocrTextBlocks:
+      ocrTextBlocks && ocrTextBlocks.length > 0 ? ocrTextBlocks : undefined,
+    occurrences:
+      typeof issue.region_meta.occurrences === "number"
+        ? issue.region_meta.occurrences
+        : undefined,
+    otherSlides: Array.isArray(issue.region_meta.other_slides)
+      ? issue.region_meta.other_slides
+          .map((n) => Number(n))
+          .filter((n) => Number.isFinite(n))
+      : undefined,
+    mergedBlocks:
+      typeof issue.region_meta.merged_blocks === "number"
+        ? issue.region_meta.merged_blocks
+        : undefined,
   };
 }
 

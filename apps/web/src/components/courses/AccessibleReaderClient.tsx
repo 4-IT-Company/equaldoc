@@ -24,6 +24,7 @@ import {
   Contrast,
   Copy,
   Download,
+  FileText,
   Flag,
   Heading2,
   Image as ImageIcon,
@@ -75,6 +76,10 @@ import {
 import { ROUTES } from "@/lib/routes";
 import { summarizeFormulaStructureId } from "@/lib/formula-risk";
 import { ReaderReportRequestSchema } from "@/lib/schemas";
+import {
+  buildUnifiedSlideReaderModel,
+  type UnifiedReaderBlock,
+} from "@/lib/slide-reader";
 import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import type { SlideDocument } from "@/types/worker";
@@ -84,12 +89,13 @@ type TextScale = "100" | "115" | "130";
 
 interface OutlineEntry {
   id: string;
-  kind: "issue" | "table";
+  kind: "slide" | "issue" | "table";
   slideNumber: number;
   title: string;
   sectionId: string;
   headingId: string;
   isFormula: boolean;
+  hasTable?: boolean;
   isFlagged: boolean;
 }
 
@@ -274,16 +280,29 @@ export function AccessibleReaderClient({
       selectDocumentById(workspaceState, course.id, initialDoc.id, initialDoc),
     [workspaceState, course.id, initialDoc]
   );
+  const allItems = useMemo(
+    () => selectInspectionItems(workspaceState, doc.id, initialItems),
+    [workspaceState, doc.id, initialItems]
+  );
   const items = useMemo(
     () =>
-      [...selectInspectionItems(workspaceState, doc.id, initialItems)]
+      [...allItems]
         .filter((item) => !item.isDecorative)
         .sort((a, b) => a.slideNumber - b.slideNumber),
-    [workspaceState, doc.id, initialItems]
+    [allItems]
   );
   const parsedSlides = useMemo(
     () => selectSlidesByDocId(workspaceState, doc.id, initialSlides),
     [workspaceState, doc.id, initialSlides]
+  );
+  const readerModel = useMemo(
+    () =>
+      buildUnifiedSlideReaderModel({
+        docId: doc.id,
+        slides: parsedSlides,
+        items: allItems,
+      }),
+    [doc.id, parsedSlides, allItems]
   );
   const tableBlocks = useMemo(() => {
     const out: {
@@ -314,6 +333,19 @@ export function AccessibleReaderClient({
     return out;
   }, [parsedSlides]);
   const outlineEntries = useMemo<OutlineEntry[]>(() => {
+    if (readerModel.mode === "full_slides") {
+      return readerModel.slides.map((slide) => ({
+        id: `slide-${slide.slideNumber}`,
+        kind: "slide",
+        slideNumber: slide.slideNumber,
+        title: slide.title,
+        sectionId: slide.sectionId,
+        headingId: slide.headingId,
+        isFormula: slide.hasFormula,
+        hasTable: slide.hasTable,
+        isFlagged: slide.hasFlagged,
+      }));
+    }
     const issueEntries: OutlineEntry[] = items.map((item) => ({
       id: item.id,
       kind: "issue",
@@ -332,10 +364,11 @@ export function AccessibleReaderClient({
       sectionId: `slide-table-${tbl.elementId}`,
       headingId: `table-heading-${tbl.elementId}`,
       isFormula: false,
+      hasTable: true,
       isFlagged: false,
     }));
     return [...issueEntries, ...tableEntries];
-  }, [items, tableBlocks]);
+  }, [readerModel, items, tableBlocks]);
   const courseOpenFlagCount = useMemo(
     () =>
       selectFlagsByCourseId(
@@ -401,17 +434,37 @@ export function AccessibleReaderClient({
 
   const compiledMathMap = useMemo(() => {
     const map = new Map<string, string | null>();
+    const compileLatex = (key: string, latex: string) => {
+      if (map.has(key) || !latex.trim()) return;
+      const res = compileLatexToMathML(latex, {
+        displayMode: true,
+        annotate: true,
+      });
+      map.set(key, res.valid ? res.mathml : null);
+    };
     for (const item of items) {
       if (isFormulaIssue(item.issueType)) {
-        const res = compileLatexToMathML(item.latexOrText, {
-          displayMode: true,
-          annotate: true,
+        compileLatex(item.id, item.latexOrText);
+      }
+      if (item.ocrTextBlocks) {
+        item.ocrTextBlocks.forEach((blk, idx) => {
+          if (blk.type === "formula") {
+            compileLatex(`${item.id}-ocr-${idx}`, blk.text);
+          }
         });
-        map.set(item.id, res.valid ? res.mathml : null);
+      }
+    }
+    if (readerModel.mode === "full_slides") {
+      for (const slide of readerModel.slides) {
+        for (const blk of slide.blocks) {
+          if (blk.kind === "clean_math") {
+            compileLatex(blk.id, blk.latex);
+          }
+        }
       }
     }
     return map;
-  }, [items]);
+  }, [items, readerModel]);
 
   // Manage native <dialog> showModal(), close reset, and pointer light-dismiss fallback
   useEffect(() => {
@@ -552,17 +605,21 @@ export function AccessibleReaderClient({
     }
   };
 
-  const handleCopyLatex = async (item: DocumentInspectionItem) => {
+  const copyLatexValue = async (key: string, slideNumber: number, latex: string) => {
     try {
-      await navigator.clipboard.writeText(item.latexOrText);
+      await navigator.clipboard.writeText(latex);
     } catch {
       // Clipboard fallback still provides visual feedback in demo environments
     }
-    setCopiedItemId(item.id);
-    setLiveAnnouncement(`Copied LaTeX expression from Slide ${item.slideNumber}.`);
+    setCopiedItemId(key);
+    setLiveAnnouncement(`Copied LaTeX expression from Slide ${slideNumber}.`);
     window.setTimeout(() => {
-      setCopiedItemId((prev) => (prev === item.id ? null : prev));
+      setCopiedItemId((prev) => (prev === key ? null : prev));
     }, 2200);
+  };
+
+  const handleCopyLatex = async (item: DocumentInspectionItem) => {
+    await copyLatexValue(item.id, item.slideNumber, item.latexOrText);
   };
 
   const handleJumpToItem = (entry: OutlineEntry) => {
@@ -946,7 +1003,14 @@ export function AccessibleReaderClient({
                     Slide Outline
                   </h2>
                   <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                    {outlineEntries.length} sections
+                    {outlineEntries.length}{" "}
+                    {readerModel.mode === "full_slides"
+                      ? outlineEntries.length === 1
+                        ? "slide"
+                        : "slides"
+                      : outlineEntries.length === 1
+                        ? "section"
+                        : "sections"}
                   </span>
                 </div>
 
@@ -981,13 +1045,18 @@ export function AccessibleReaderClient({
                               aria-hidden="true"
                               className="h-3.5 w-3.5 shrink-0 text-[#991B1B]"
                             />
-                          ) : entry.kind === "table" ? (
+                          ) : entry.kind === "table" || entry.hasTable ? (
                             <Table2
                               aria-hidden="true"
                               className="h-3.5 w-3.5 shrink-0 opacity-75"
                             />
                           ) : entry.isFormula ? (
                             <Sigma
+                              aria-hidden="true"
+                              className="h-3.5 w-3.5 shrink-0 opacity-75"
+                            />
+                          ) : entry.kind === "slide" ? (
+                            <FileText
                               aria-hidden="true"
                               className="h-3.5 w-3.5 shrink-0 opacity-75"
                             />
@@ -1085,393 +1154,1124 @@ export function AccessibleReaderClient({
                 </p>
               </header>
 
-              {/* 2. Sequential Semantic Slide Sections */}
-              {items.map((item, idx) => {
-                const isFormula = isFormulaIssue(item.issueType);
-                const renderedMathMl = isFormula
-                  ? compiledMathMap.get(item.id)
-                  : null;
-                const isCopied = copiedItemId === item.id;
+              {/* 2. Sequential Semantic Slide Sections (Full-Slide Mode or Legacy Item Fallback) */}
+              {readerModel.mode === "full_slides" ? (
+                readerModel.slides.map((slide, sIdx) => {
+                  const renderFormulaBlock = (opts: {
+                    blockKey: string;
+                    slideNumber: number;
+                    latex: string;
+                    mathMl: string | null | undefined;
+                    headingId: string;
+                    caption?: string | null;
+                    item?: DocumentInspectionItem;
+                  }) => {
+                    const isCopied = copiedItemId === opts.blockKey;
+                    const item = opts.item;
+                    return (
+                      <div key={opts.blockKey} className="mt-4 space-y-2.5">
+                        {item && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                                <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                                <span>WCAG {item.wcagRef}</span>
+                              </span>
+                              {item.status === "verified" ? (
+                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>Verified</span>
+                                </span>
+                              ) : item.status === "flagged_by_student" ? (
+                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
+                                  <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>Flagged</span>
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
+                                  <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>Draft</span>
+                                </span>
+                              )}
+                            </div>
 
-                return (
-                  <section
-                    key={item.id}
-                    id={`reader-item-${item.id}`}
-                    aria-labelledby={`reader-heading-${item.id}`}
-                    data-eq-enter={idx < 6 ? "" : undefined}
-                    className={cn(
-                      "scroll-mt-24 rounded-[16px] p-5 lg:p-6",
-                      cardSurfaceClass
-                    )}
-                  >
-                    {/* Slide Meta & Student Actions Row */}
-                    <div className="flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
-                          Slide {item.slideNumber}
-                        </span>
-                        <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                          {isFormula ? (
-                            <Sigma
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 text-[#0B5D6B]"
-                            />
-                          ) : item.issueType === "missing_title" ? (
-                            <Heading2
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 text-[#0B5D6B]"
-                            />
-                          ) : item.issueType === "chart_image" || item.chartTable ? (
-                            <Table2
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 text-[#0B5D6B]"
-                            />
-                          ) : (
-                            <ImageIcon
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 text-[#0B5D6B]"
-                            />
-                          )}
-                          <span>WCAG {item.wcagRef}</span>
-                        </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void copyLatexValue(
+                                    opts.blockKey,
+                                    opts.slideNumber,
+                                    opts.latex
+                                  )
+                                }
+                                className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#0A5C44]" />
+                                    <span className="text-[#0A5C44]">
+                                      Copied LaTeX
+                                      <span className="sr-only">
+                                        {" "}
+                                        for Slide {opts.slideNumber}
+                                      </span>
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy aria-hidden="true" className="h-3.5 w-3.5 text-[#5C646D]" />
+                                    <span>
+                                      Copy LaTeX
+                                      <span className="sr-only">
+                                        {" "}
+                                        for Slide {opts.slideNumber}
+                                      </span>
+                                    </span>
+                                  </>
+                                )}
+                              </button>
 
-                        {item.status === "verified" ? (
-                          <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
-                            <CheckCircle2
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5"
-                            />
-                            <span>Verified</span>
-                          </span>
-                        ) : item.status === "flagged_by_student" ? (
-                          <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
-                            <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                            <span>Flagged</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
-                            <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                            <span>Draft</span>
-                          </span>
+                              {!isPublicShowcase && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenFlagModal(item)}
+                                  className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                                >
+                                  <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>
+                                    Flag Element
+                                    <span className="sr-only">
+                                      {" "}
+                                      on Slide {opts.slideNumber}
+                                    </span>
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {!item && (
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void copyLatexValue(
+                                  opts.blockKey,
+                                  opts.slideNumber,
+                                  opts.latex
+                                )
+                              }
+                              className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            >
+                              {isCopied ? (
+                                <>
+                                  <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#0A5C44]" />
+                                  <span className="text-[#0A5C44]">Copied LaTeX</span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy aria-hidden="true" className="h-3.5 w-3.5 text-[#5C646D]" />
+                                  <span>Copy LaTeX</span>
+                                </>
+                              )}
+                            </button>
+                          </div>
+                        )}
+
+                        <figure
+                          className="equadoc-math-block space-y-2.5"
+                          aria-labelledby={opts.headingId}
+                        >
+                          <div
+                            className={cn(
+                              "overflow-x-auto rounded-[12px] border px-4 py-5 sm:px-6",
+                              highContrast
+                                ? "border-2 border-[#16181A] bg-white"
+                                : "border-[#E4E2DC] bg-[#FAF9F5]"
+                            )}
+                          >
+                            {opts.mathMl ? (
+                              <div
+                                className={cn("mx-auto w-max", mathSizeClass)}
+                                dangerouslySetInnerHTML={{ __html: opts.mathMl }}
+                              />
+                            ) : (
+                              <code className="font-mono text-[0.875rem]">
+                                {opts.latex}
+                              </code>
+                            )}
+                          </div>
+
+                          <div
+                            className={cn(
+                              "rounded-[10px] border px-3.5 py-2.5",
+                              highContrast
+                                ? "border-2 border-[#16181A] bg-white"
+                                : "border-[#ECEAE4] bg-[#FAF9F5]"
+                            )}
+                          >
+                            <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                              <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                              <span>Spoken Readout Preview (Screen Reader)</span>
+                            </div>
+                            <p className="mt-1 text-pretty font-mono text-[0.75rem] leading-[1.5] text-[#16181A]">
+                              &ldquo;{buildMathCatSpeechPreview(opts.latex)}&rdquo;
+                            </p>
+                            <p
+                              className={cn(
+                                "mt-1.5 border-t pt-1.5 text-[0.75rem]",
+                                highContrast
+                                  ? "border-[#16181A] text-[#000000]"
+                                  : "border-[#ECEAE4] text-[#5C646D]"
+                              )}
+                            >
+                              <span className="font-semibold text-[#16181A]">
+                                Ringkasan Struktur (ID):{" "}
+                              </span>
+                              <span>{summarizeFormulaStructureId(opts.latex)}</span>
+                            </p>
+                          </div>
+                        </figure>
+
+                        {item?.flagNote && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
+                            <span className="font-medium">{item.flagNote}</span>
+                            {allowEdit && (
+                              <Link
+                                href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`}
+                                className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                              >
+                                <span>Resolve in Review</span>
+                                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                              </Link>
+                            )}
+                          </div>
                         )}
                       </div>
+                    );
+                  };
 
-                      {/* Accessible Action Buttons (Disambiguated per Slide for WCAG 4.1.2 & 2.5.3) */}
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isFormula && (
-                          <button
-                            type="button"
-                            onClick={() => void handleCopyLatex(item)}
-                            className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                  const renderSlideBlock = (block: UnifiedReaderBlock) => {
+                    switch (block.kind) {
+                      case "subheading":
+                        return (
+                          <h3
+                            key={block.id}
+                            className="mt-4 text-[1.0625rem] font-bold leading-[1.35] text-[#16181A]"
                           >
-                            {isCopied ? (
-                              <>
-                                <Check
-                                  aria-hidden="true"
-                                  className="h-3.5 w-3.5 text-[#0A5C44]"
-                                />
-                                <span className="text-[#0A5C44]">
-                                  Copied LaTeX
-                                  <span className="sr-only">
-                                    {" "}
-                                    for Slide {item.slideNumber}
-                                  </span>
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                <Copy
-                                  aria-hidden="true"
-                                  className="h-3.5 w-3.5 text-[#5C646D]"
-                                />
-                                <span>
-                                  Copy LaTeX
-                                  <span className="sr-only">
-                                    {" "}
-                                    for Slide {item.slideNumber}
-                                  </span>
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        )}
+                            {block.text}
+                          </h3>
+                        );
 
-                        {!isPublicShowcase && (
+                      case "paragraph":
+                        return (
+                          <p
+                            key={block.id}
+                            className={cn(
+                              "mt-3 text-pretty",
+                              bodySizeClass,
+                              highContrast ? "text-[#000000]" : "text-[#16181A]"
+                            )}
+                          >
+                            {block.text}
+                          </p>
+                        );
+
+                      case "list":
+                        return (
+                          <ul
+                            key={block.id}
+                            className={cn(
+                              "mt-3 list-disc space-y-1.5 pl-5",
+                              bodySizeClass,
+                              highContrast ? "text-[#000000]" : "text-[#16181A]"
+                            )}
+                          >
+                            {block.items.map((bullet, bIdx) => (
+                              <li key={`${block.id}-li-${bIdx}`}>{bullet}</li>
+                            ))}
+                          </ul>
+                        );
+
+                      case "table":
+                        return (
+                          <div
+                            key={block.id}
+                            tabIndex={0}
+                            role="region"
+                            aria-label={`Slide ${slide.slideNumber} data table`}
+                            className={cn(
+                              "mt-4 overflow-x-auto rounded-[12px] border",
+                              highContrast
+                                ? "border-2 border-[#16181A]"
+                                : "border-[#E4E2DC]"
+                            )}
+                          >
+                            <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
+                              <caption className="sr-only">
+                                {`Structured data table from Slide ${slide.slideNumber}: ${slide.title}`}
+                              </caption>
+                              <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
+                                <tr>
+                                  {block.headers.map((header, hIdx) => (
+                                    <th
+                                      key={`${block.id}-h-${hIdx}`}
+                                      scope="col"
+                                      className="px-4 py-2.5"
+                                    >
+                                      {header}
+                                    </th>
+                                  ))}
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-[#ECEAE4]">
+                                {block.rows.map((row, rIdx) => (
+                                  <tr key={`${block.id}-r-${rIdx}`}>
+                                    {block.headers.map((_, cIdx) => (
+                                      <td
+                                        key={`${block.id}-r-${rIdx}-c-${cIdx}`}
+                                        className="px-4 py-2 text-[#16181A]"
+                                      >
+                                        {row[cIdx] ?? ""}
+                                      </td>
+                                    ))}
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        );
+
+                      case "formula_item":
+                        return renderFormulaBlock({
+                          blockKey: block.item.id,
+                          slideNumber: slide.slideNumber,
+                          latex: block.item.latexOrText,
+                          mathMl: compiledMathMap.get(block.item.id),
+                          headingId: slide.headingId,
+                          caption: block.item.contextCaption,
+                          item: block.item,
+                        });
+
+                      case "clean_math":
+                        return renderFormulaBlock({
+                          blockKey: block.id,
+                          slideNumber: slide.slideNumber,
+                          latex: block.latex,
+                          mathMl: compiledMathMap.get(block.id),
+                          headingId: slide.headingId,
+                        });
+
+                      case "visual_item": {
+                        const item = block.item;
+                        return (
+                          <div key={block.id} className="mt-4 space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                                  {item.issueType === "chart_image" ||
+                                  item.chartTable ? (
+                                    <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                                  ) : (
+                                    <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                                  )}
+                                  <span>WCAG {item.wcagRef}</span>
+                                </span>
+                                {item.status === "verified" ? (
+                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                                    <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                                    <span>Verified</span>
+                                  </span>
+                                ) : item.status === "flagged_by_student" ? (
+                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
+                                    <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                    <span>Flagged</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
+                                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                                    <span>Draft</span>
+                                  </span>
+                                )}
+                              </div>
+
+                              {!isPublicShowcase && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenFlagModal(item)}
+                                  className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                                >
+                                  <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>
+                                    Flag Element
+                                    <span className="sr-only">
+                                      {" "}
+                                      on Slide {slide.slideNumber}
+                                    </span>
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
+                              <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                                {item.cropImageBase64 ? (
+                                  /* eslint-disable-next-line @next/next/no-img-element */
+                                  <img
+                                    src={item.cropImageBase64}
+                                    alt={item.latexOrText}
+                                    className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
+                                  />
+                                ) : (
+                                  <ReaderFigureSvg courseId={course.id} item={item} />
+                                )}
+                              </div>
+                              <figcaption
+                                className={cn(
+                                  "p-4 text-pretty",
+                                  bodySizeClass,
+                                  highContrast ? "text-[#000000]" : "text-[#16181A]"
+                                )}
+                              >
+                                <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                                  Verified Figure Description (Alt-Text)
+                                </span>
+                                {item.latexOrText}
+                                {item.longDescription &&
+                                  item.longDescription.length > 0 && (
+                                    <details className="mt-2.5 rounded-[8px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.8125rem]">
+                                      <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                                        Detailed Visual Breakdown
+                                      </summary>
+                                      <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[#16181A]">
+                                        {item.longDescription.map((pt, pIdx) => (
+                                          <li key={`${item.id}-ld-${pIdx}`}>{pt}</li>
+                                        ))}
+                                      </ul>
+                                    </details>
+                                  )}
+                              </figcaption>
+
+                              {item.chartTable &&
+                                item.chartTable.headers.length > 0 &&
+                                item.chartTable.rows.length > 0 && (
+                                  <div
+                                    tabIndex={0}
+                                    role="region"
+                                    aria-label={`Semantic data table for Slide ${slide.slideNumber}: ${item.chartTable.caption}`}
+                                    className={cn(
+                                      "overflow-x-auto border-t bg-white",
+                                      highContrast
+                                        ? "border-t-2 border-[#16181A]"
+                                        : "border-[#E4E2DC]"
+                                    )}
+                                  >
+                                    <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
+                                      <caption className="border-b border-[#ECEAE4] bg-[#FAF9F5] px-4 py-2.5 text-left text-[0.75rem] font-bold text-[#16181A]">
+                                        {item.chartTable.caption}
+                                      </caption>
+                                      <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
+                                        <tr>
+                                          {item.chartTable.headers.map(
+                                            (header, hIdx) => (
+                                              <th
+                                                key={`${item.id}-chart-h-${hIdx}`}
+                                                scope="col"
+                                                className="px-4 py-2.5"
+                                              >
+                                                {header}
+                                              </th>
+                                            )
+                                          )}
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-[#ECEAE4]">
+                                        {item.chartTable.rows.map((row, rIdx) => (
+                                          <tr key={`${item.id}-chart-r-${rIdx}`}>
+                                            {item.chartTable!.headers.map(
+                                              (_, cIdx) => (
+                                                <td
+                                                  key={`${item.id}-chart-r-${rIdx}-c-${cIdx}`}
+                                                  className="px-4 py-2 text-[#16181A]"
+                                                >
+                                                  {row[cIdx] ?? ""}
+                                                </td>
+                                              )
+                                            )}
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                            </figure>
+
+                            {item.flagNote && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
+                                <span className="font-medium">{item.flagNote}</span>
+                                {allowEdit && (
+                                  <Link
+                                    href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`}
+                                    className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                                  >
+                                    <span>Resolve in Review</span>
+                                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+
+                      case "clean_figure":
+                        return (
+                          <figure
+                            key={block.id}
+                            className="mt-4 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4"
+                          >
+                            <figcaption
+                              className={cn(
+                                "text-pretty",
+                                bodySizeClass,
+                                highContrast ? "text-[#000000]" : "text-[#16181A]"
+                              )}
+                            >
+                              <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0A5C44]">
+                                Source Figure Alt-Text (Clean)
+                              </span>
+                              {block.altText}
+                            </figcaption>
+                          </figure>
+                        );
+
+                      case "image_only_item": {
+                        const item = block.item;
+                        const ocrBlocks = item.ocrTextBlocks ?? [];
+                        return (
+                          <div key={block.id} className="mt-4 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                                <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                                <span>Scanned Page OCR &bull; WCAG {item.wcagRef}</span>
+                              </span>
+                              {!isPublicShowcase && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenFlagModal(item)}
+                                  className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                                >
+                                  <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                  <span>
+                                    Flag Element
+                                    <span className="sr-only">
+                                      {" "}
+                                      on Slide {slide.slideNumber}
+                                    </span>
+                                  </span>
+                                </button>
+                              )}
+                            </div>
+
+                            {ocrBlocks.length > 0 ? (
+                              <div className="space-y-2.5 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
+                                {ocrBlocks.map((ocr, oIdx) => {
+                                  if (ocr.type === "formula") {
+                                    const mml = compiledMathMap.get(
+                                      `${item.id}-ocr-${oIdx}`
+                                    );
+                                    return (
+                                      <div
+                                        key={`${item.id}-ocr-${oIdx}`}
+                                        className="overflow-x-auto rounded-[10px] border border-[#E4E2DC] bg-white p-3 text-center"
+                                      >
+                                        {mml ? (
+                                          <div
+                                            className={cn("mx-auto w-max", mathSizeClass)}
+                                            dangerouslySetInnerHTML={{ __html: mml }}
+                                          />
+                                        ) : (
+                                          <code className="font-mono text-[0.875rem]">
+                                            {ocr.text}
+                                          </code>
+                                        )}
+                                      </div>
+                                    );
+                                  }
+                                  if (ocr.type === "heading") {
+                                    return (
+                                      <h3
+                                        key={`${item.id}-ocr-${oIdx}`}
+                                        className="text-[1rem] font-bold text-[#16181A]"
+                                      >
+                                        {ocr.text}
+                                      </h3>
+                                    );
+                                  }
+                                  return (
+                                    <p
+                                      key={`${item.id}-ocr-${oIdx}`}
+                                      className={cn(
+                                        "text-pretty",
+                                        bodySizeClass,
+                                        highContrast
+                                          ? "text-[#000000]"
+                                          : "text-[#16181A]"
+                                      )}
+                                    >
+                                      {ocr.text}
+                                    </p>
+                                  );
+                                })}
+                              </div>
+                            ) : null}
+
+                            <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
+                              {item.cropImageBase64 && (
+                                <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={item.cropImageBase64}
+                                    alt={item.latexOrText}
+                                    className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
+                                  />
+                                </div>
+                              )}
+                              <figcaption
+                                className={cn(
+                                  "p-4 text-pretty",
+                                  bodySizeClass,
+                                  highContrast ? "text-[#000000]" : "text-[#16181A]"
+                                )}
+                              >
+                                <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                                  Scanned Slide Transcription / Alt-Text
+                                </span>
+                                {item.latexOrText}
+                              </figcaption>
+                            </figure>
+
+                            {item.flagNote && (
+                              <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
+                                <span className="font-medium">{item.flagNote}</span>
+                                {allowEdit && (
+                                  <Link
+                                    href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`}
+                                    className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                                  >
+                                    <span>Resolve in Review</span>
+                                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                                  </Link>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      }
+                    }
+                  };
+
+                  return (
+                    <section
+                      key={slide.sectionId}
+                      id={slide.sectionId}
+                      aria-labelledby={slide.headingId}
+                      data-eq-enter={sIdx < 6 ? "" : undefined}
+                      className={cn(
+                        "scroll-mt-24 rounded-[16px] p-5 lg:p-6",
+                        cardSurfaceClass
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
+                            Slide {slide.slideNumber}
+                          </span>
+                          {slide.isCleanSlide && (
+                            <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                              <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Accessible Slide</span>
+                            </span>
+                          )}
+                          {slide.hasTable && (
+                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                              <span>Semantic Table</span>
+                            </span>
+                          )}
+                          {slide.hasFlagged && (
+                            <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
+                              <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Flagged</span>
+                            </span>
+                          )}
+                        </div>
+
+                        {slide.titleItem && !isPublicShowcase && (
                           <button
                             type="button"
-                            onClick={() => handleOpenFlagModal(item)}
+                            onClick={() => handleOpenFlagModal(slide.titleItem!)}
                             className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
                           >
                             <Flag aria-hidden="true" className="h-3.5 w-3.5" />
                             <span>
-                              Flag Element
+                              Flag Slide Heading
                               <span className="sr-only">
                                 {" "}
-                                on Slide {item.slideNumber}
+                                on Slide {slide.slideNumber}
                               </span>
                             </span>
                           </button>
                         )}
                       </div>
-                    </div>
 
-                    {/* Semantic H2 Heading for Screen Reader Outline */}
-                    <h2
-                      id={`reader-heading-${item.id}`}
-                      tabIndex={-1}
-                      className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
-                    >
-                      {item.slideTitle}
-                    </h2>
+                      <h2
+                        id={slide.headingId}
+                        tabIndex={-1}
+                        className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
+                      >
+                        {slide.title}
+                      </h2>
 
-                    {item.contextCaption &&
-                      item.contextCaption.trim().toLowerCase() !==
-                        item.slideTitle.trim().toLowerCase() && (
+                      {slide.blocks.length > 0 ? (
+                        slide.blocks.map((block) => renderSlideBlock(block))
+                      ) : (
                         <p
                           className={cn(
-                            "mt-2 text-pretty",
-                            bodySizeClass,
+                            "mt-2 text-pretty text-[0.875rem]",
                             highContrast ? "text-[#000000]" : "text-[#5C646D]"
                           )}
                         >
-                          {item.contextCaption}
+                          Heading-only or divider slide with clean reading order.
                         </p>
                       )}
 
-                    {/* Native MathML Block OR Semantic <figure> / <figcaption> Block (SSOT 11.3) */}
-                    {isFormula ? (
-                      <figure
-                        className="equadoc-math-block mt-4 space-y-2.5"
-                        id={`eq-slide-${item.slideNumber}-${item.id}`}
-                        aria-labelledby={`reader-heading-${item.id}`}
-                      >
-                        <div
-                          className={cn(
-                            "overflow-x-auto rounded-[12px] border px-4 py-5 sm:px-6",
-                            highContrast
-                              ? "border-2 border-[#16181A] bg-white"
-                              : "border-[#E4E2DC] bg-[#FAF9F5]"
-                          )}
-                        >
-                          {renderedMathMl ? (
-                            <div
-                              className={cn("mx-auto w-max", mathSizeClass)}
-                              dangerouslySetInnerHTML={{
-                                __html: renderedMathMl,
-                              }}
-                            />
-                          ) : (
-                            <code className="font-mono text-[0.875rem]">
-                              {item.latexOrText}
-                            </code>
-                          )}
-                        </div>
-
-                        {/* NVDA + MathCAT Spoken Readout & Indonesian Structure Fallback (SSOT R-02) */}
-                        <div
-                          className={cn(
-                            "rounded-[10px] border px-3.5 py-2.5",
-                            highContrast
-                              ? "border-2 border-[#16181A] bg-white"
-                              : "border-[#ECEAE4] bg-[#FAF9F5]"
-                          )}
-                        >
-                          <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
-                            <Volume2
-                              aria-hidden="true"
-                              className="h-3.5 w-3.5 text-[#0B5D6B]"
-                            />
-                            <span>Spoken Readout Preview (Screen Reader)</span>
-                          </div>
-                          <p className="mt-1 text-pretty font-mono text-[0.75rem] leading-[1.5] text-[#16181A]">
-                            &ldquo;{buildMathCatSpeechPreview(item.latexOrText)}
-                            &rdquo;
-                          </p>
-                          <p
-                            className={cn(
-                              "mt-1.5 border-t pt-1.5 text-[0.75rem]",
-                              highContrast
-                                ? "border-[#16181A] text-[#000000]"
-                                : "border-[#ECEAE4] text-[#5C646D]"
-                            )}
-                          >
-                            <span className="font-semibold text-[#16181A]">
-                              Ringkasan Struktur (ID):{" "}
-                            </span>
-                            <span>{summarizeFormulaStructureId(item.latexOrText)}</span>
-                          </p>
-                        </div>
-                      </figure>
-                    ) : item.issueType === "missing_title" ? (
-                      <div className="mt-4 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] px-4 py-3.5">
-                        <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                          REMEDIATED HEADING LANDMARK
-                        </div>
-                        <p className={cn("mt-1 font-semibold", bodySizeClass)}>
-                          {item.latexOrText}
-                        </p>
-                      </div>
-                    ) : (
-                      <figure className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
-                        <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
-                          {item.cropImageBase64 ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={item.cropImageBase64}
-                              alt={item.latexOrText}
-                              className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
-                            />
-                          ) : (
-                            <ReaderFigureSvg courseId={course.id} item={item} />
-                          )}
-                        </div>
-                        <figcaption
-                          className={cn(
-                            "p-4 text-pretty",
-                            bodySizeClass,
-                            highContrast ? "text-[#000000]" : "text-[#16181A]"
-                          )}
-                        >
-                          <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
-                            Verified Figure Description (Alt-Text)
+                      {slide.titleItem?.flagNote && (
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
+                          <span className="font-medium">
+                            {slide.titleItem.flagNote}
                           </span>
-                          {item.latexOrText}
-                        </figcaption>
+                          {allowEdit && (
+                            <Link
+                              href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(slide.titleItem.id)}`}
+                              className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                            >
+                              <span>Resolve in Review</span>
+                              <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                            </Link>
+                          )}
+                        </div>
+                      )}
 
-                        {item.chartTable &&
-                          item.chartTable.headers.length > 0 &&
-                          item.chartTable.rows.length > 0 && (
-                            <div
-                              tabIndex={0}
-                              role="region"
-                              aria-label={`Semantic data table for Slide ${item.slideNumber}: ${item.chartTable.caption}`}
+                      {slide.speakerNotes && (
+                        <details className="mt-4 rounded-[10px] border border-[#E4E2DC] bg-[#FAF9F5] px-3.5 py-2.5 text-[0.8125rem]">
+                          <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                            Speaker Notes (Slide {slide.slideNumber})
+                          </summary>
+                          <p className="mt-1.5 whitespace-pre-line text-[#16181A]">
+                            {slide.speakerNotes}
+                          </p>
+                        </details>
+                      )}
+                    </section>
+                  );
+                })
+              ) : (
+                <>
+                  {items.map((item, idx) => {
+                    const isFormula = isFormulaIssue(item.issueType);
+                    const renderedMathMl = isFormula
+                      ? compiledMathMap.get(item.id)
+                      : null;
+                    const isCopied = copiedItemId === item.id;
+
+                    return (
+                      <section
+                        key={item.id}
+                        id={`reader-item-${item.id}`}
+                        aria-labelledby={`reader-heading-${item.id}`}
+                        data-eq-enter={idx < 6 ? "" : undefined}
+                        className={cn(
+                          "scroll-mt-24 rounded-[16px] p-5 lg:p-6",
+                          cardSurfaceClass
+                        )}
+                      >
+                        {/* Slide Meta & Student Actions Row */}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
+                              Slide {item.slideNumber}
+                            </span>
+                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              {isFormula ? (
+                                <Sigma
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              ) : item.issueType === "missing_title" ? (
+                                <Heading2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              ) : item.issueType === "chart_image" ||
+                                item.chartTable ? (
+                                <Table2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              ) : (
+                                <ImageIcon
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                              )}
+                              <span>WCAG {item.wcagRef}</span>
+                            </span>
+
+                            {item.status === "verified" ? (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                                <CheckCircle2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5"
+                                />
+                                <span>Verified</span>
+                              </span>
+                            ) : item.status === "flagged_by_student" ? (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
+                                <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>Flagged</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
+                                <Clock aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>Draft</span>
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Accessible Action Buttons (Disambiguated per Slide for WCAG 4.1.2 & 2.5.3) */}
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isFormula && (
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyLatex(item)}
+                                className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check
+                                      aria-hidden="true"
+                                      className="h-3.5 w-3.5 text-[#0A5C44]"
+                                    />
+                                    <span className="text-[#0A5C44]">
+                                      Copied LaTeX
+                                      <span className="sr-only">
+                                        {" "}
+                                        for Slide {item.slideNumber}
+                                      </span>
+                                    </span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy
+                                      aria-hidden="true"
+                                      className="h-3.5 w-3.5 text-[#5C646D]"
+                                    />
+                                    <span>
+                                      Copy LaTeX
+                                      <span className="sr-only">
+                                        {" "}
+                                        for Slide {item.slideNumber}
+                                      </span>
+                                    </span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+
+                            {!isPublicShowcase && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenFlagModal(item)}
+                                className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#991B1B]/50 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                              >
+                                <Flag aria-hidden="true" className="h-3.5 w-3.5" />
+                                <span>
+                                  Flag Element
+                                  <span className="sr-only">
+                                    {" "}
+                                    on Slide {item.slideNumber}
+                                  </span>
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Semantic H2 Heading for Screen Reader Outline */}
+                        <h2
+                          id={`reader-heading-${item.id}`}
+                          tabIndex={-1}
+                          className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
+                        >
+                          {item.slideTitle}
+                        </h2>
+
+                        {item.contextCaption &&
+                          item.contextCaption.trim().toLowerCase() !==
+                            item.slideTitle.trim().toLowerCase() && (
+                            <p
                               className={cn(
-                                "overflow-x-auto border-t bg-white",
-                                highContrast
-                                  ? "border-t-2 border-[#16181A]"
-                                  : "border-[#E4E2DC]"
+                                "mt-2 text-pretty",
+                                bodySizeClass,
+                                highContrast ? "text-[#000000]" : "text-[#5C646D]"
                               )}
                             >
-                              <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
-                                <caption className="border-b border-[#ECEAE4] bg-[#FAF9F5] px-4 py-2.5 text-left text-[0.75rem] font-bold text-[#16181A]">
-                                  {item.chartTable.caption}
-                                </caption>
-                                <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
-                                  <tr>
-                                    {item.chartTable.headers.map((header, hIdx) => (
-                                      <th
-                                        key={`${item.id}-chart-h-${hIdx}`}
-                                        scope="col"
-                                        className="px-4 py-2.5"
-                                      >
-                                        {header}
-                                      </th>
-                                    ))}
-                                  </tr>
-                                </thead>
-                                <tbody className="divide-y divide-[#ECEAE4]">
-                                  {item.chartTable.rows.map((row, rIdx) => (
-                                    <tr key={`${item.id}-chart-r-${rIdx}`}>
-                                      {item.chartTable!.headers.map((_, cIdx) => (
-                                        <td
-                                          key={`${item.id}-chart-r-${rIdx}-c-${cIdx}`}
-                                          className="px-4 py-2 text-[#16181A]"
-                                        >
-                                          {row[cIdx] ?? ""}
-                                        </td>
-                                      ))}
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            </div>
+                              {item.contextCaption}
+                            </p>
                           )}
-                      </figure>
-                    )}
 
-                    {/* Active Student Flag Callout */}
-                    {item.flagNote && (
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
-                        <span className="font-medium">{item.flagNote}</span>
-                        {allowEdit && (
-                          <Link
-                            href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`}
-                            className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                        {/* Native MathML Block OR Semantic <figure> / <figcaption> Block (SSOT 11.3) */}
+                        {isFormula ? (
+                          <figure
+                            className="equadoc-math-block mt-4 space-y-2.5"
+                            id={`eq-slide-${item.slideNumber}-${item.id}`}
+                            aria-labelledby={`reader-heading-${item.id}`}
                           >
-                            <span>Resolve in Review</span>
-                            <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-                          </Link>
-                        )}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
-
-              {/* 2B. Native Extracted Semantic Tables from Slide AST (<a:tbl>) */}
-              {tableBlocks.map((tbl) => (
-                <section
-                  key={tbl.elementId}
-                  id={`slide-table-${tbl.elementId}`}
-                  aria-labelledby={`table-heading-${tbl.elementId}`}
-                  className={cn("scroll-mt-24 rounded-[16px] p-5 lg:p-6", cardSurfaceClass)}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
-                      Slide {tbl.slideIndex}
-                    </span>
-                    <span className="rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
-                      Slide Native Table &bull; WCAG 1.3.1
-                    </span>
-                  </div>
-                  <h2
-                    id={`table-heading-${tbl.elementId}`}
-                    tabIndex={-1}
-                    className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
-                  >
-                    {tbl.slideTitle}
-                  </h2>
-                  <div
-                    tabIndex={0}
-                    role="region"
-                    aria-labelledby={`table-heading-${tbl.elementId}`}
-                    className="mt-4 overflow-x-auto rounded-[12px] border border-[#E4E2DC]"
-                  >
-                    <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
-                      <caption className="sr-only">
-                        {`Structured data table from Slide ${tbl.slideIndex}: ${tbl.slideTitle}`}
-                      </caption>
-                      <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
-                        <tr>
-                          {tbl.headers.map((header, idx) => (
-                            <th
-                              key={`${tbl.elementId}-h-${idx}`}
-                              scope="col"
-                              className="px-4 py-3"
+                            <div
+                              className={cn(
+                                "overflow-x-auto rounded-[12px] border px-4 py-5 sm:px-6",
+                                highContrast
+                                  ? "border-2 border-[#16181A] bg-white"
+                                  : "border-[#E4E2DC] bg-[#FAF9F5]"
+                              )}
                             >
-                              {header}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#ECEAE4]">
-                        {tbl.rows.map((row, rIdx) => (
-                          <tr key={`${tbl.elementId}-r-${rIdx}`}>
-                            {row.map((cell, cIdx) => (
-                              <td
-                                key={`${tbl.elementId}-r-${rIdx}-c-${cIdx}`}
-                                className="px-4 py-2.5 text-[#16181A]"
+                              {renderedMathMl ? (
+                                <div
+                                  className={cn("mx-auto w-max", mathSizeClass)}
+                                  dangerouslySetInnerHTML={{
+                                    __html: renderedMathMl,
+                                  }}
+                                />
+                              ) : (
+                                <code className="font-mono text-[0.875rem]">
+                                  {item.latexOrText}
+                                </code>
+                              )}
+                            </div>
+
+                            {/* NVDA + MathCAT Spoken Readout & Indonesian Structure Fallback (SSOT R-02) */}
+                            <div
+                              className={cn(
+                                "rounded-[10px] border px-3.5 py-2.5",
+                                highContrast
+                                  ? "border-2 border-[#16181A] bg-white"
+                                  : "border-[#ECEAE4] bg-[#FAF9F5]"
+                              )}
+                            >
+                              <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                                <Volume2
+                                  aria-hidden="true"
+                                  className="h-3.5 w-3.5 text-[#0B5D6B]"
+                                />
+                                <span>Spoken Readout Preview (Screen Reader)</span>
+                              </div>
+                              <p className="mt-1 text-pretty font-mono text-[0.75rem] leading-[1.5] text-[#16181A]">
+                                &ldquo;{buildMathCatSpeechPreview(item.latexOrText)}
+                                &rdquo;
+                              </p>
+                              <p
+                                className={cn(
+                                  "mt-1.5 border-t pt-1.5 text-[0.75rem]",
+                                  highContrast
+                                    ? "border-[#16181A] text-[#000000]"
+                                    : "border-[#ECEAE4] text-[#5C646D]"
+                                )}
                               >
-                                {cell}
-                              </td>
+                                <span className="font-semibold text-[#16181A]">
+                                  Ringkasan Struktur (ID):{" "}
+                                </span>
+                                <span>{summarizeFormulaStructureId(item.latexOrText)}</span>
+                              </p>
+                            </div>
+                          </figure>
+                        ) : item.issueType === "missing_title" ? (
+                          <div className="mt-4 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] px-4 py-3.5">
+                            <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              REMEDIATED HEADING LANDMARK
+                            </div>
+                            <p className={cn("mt-1 font-semibold", bodySizeClass)}>
+                              {item.latexOrText}
+                            </p>
+                          </div>
+                        ) : (
+                          <figure className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
+                            <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                              {item.cropImageBase64 ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={item.cropImageBase64}
+                                  alt={item.latexOrText}
+                                  className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
+                                />
+                              ) : (
+                                <ReaderFigureSvg courseId={course.id} item={item} />
+                              )}
+                            </div>
+                            <figcaption
+                              className={cn(
+                                "p-4 text-pretty",
+                                bodySizeClass,
+                                highContrast ? "text-[#000000]" : "text-[#16181A]"
+                              )}
+                            >
+                              <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                                Verified Figure Description (Alt-Text)
+                              </span>
+                              {item.latexOrText}
+                            </figcaption>
+
+                            {item.chartTable &&
+                              item.chartTable.headers.length > 0 &&
+                              item.chartTable.rows.length > 0 && (
+                                <div
+                                  tabIndex={0}
+                                  role="region"
+                                  aria-label={`Semantic data table for Slide ${item.slideNumber}: ${item.chartTable.caption}`}
+                                  className={cn(
+                                    "overflow-x-auto border-t bg-white",
+                                    highContrast
+                                      ? "border-t-2 border-[#16181A]"
+                                      : "border-[#E4E2DC]"
+                                  )}
+                                >
+                                  <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
+                                    <caption className="border-b border-[#ECEAE4] bg-[#FAF9F5] px-4 py-2.5 text-left text-[0.75rem] font-bold text-[#16181A]">
+                                      {item.chartTable.caption}
+                                    </caption>
+                                    <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
+                                      <tr>
+                                        {item.chartTable.headers.map((header, hIdx) => (
+                                          <th
+                                            key={`${item.id}-chart-h-${hIdx}`}
+                                            scope="col"
+                                            className="px-4 py-2.5"
+                                          >
+                                            {header}
+                                          </th>
+                                        ))}
+                                      </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-[#ECEAE4]">
+                                      {item.chartTable.rows.map((row, rIdx) => (
+                                        <tr key={`${item.id}-chart-r-${rIdx}`}>
+                                          {item.chartTable!.headers.map((_, cIdx) => (
+                                            <td
+                                              key={`${item.id}-chart-r-${rIdx}-c-${cIdx}`}
+                                              className="px-4 py-2 text-[#16181A]"
+                                            >
+                                              {row[cIdx] ?? ""}
+                                            </td>
+                                          ))}
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              )}
+                          </figure>
+                        )}
+
+                        {/* Active Student Flag Callout */}
+                        {item.flagNote && (
+                          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
+                            <span className="font-medium">{item.flagNote}</span>
+                            {allowEdit && (
+                              <Link
+                                href={`${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(item.id)}`}
+                                className="inline-flex shrink-0 items-center gap-1 font-bold underline underline-offset-4"
+                              >
+                                <span>Resolve in Review</span>
+                                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                              </Link>
+                            )}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+
+                  {/* 2B. Native Extracted Semantic Tables from Slide AST (<a:tbl>) */}
+                  {tableBlocks.map((tbl) => (
+                    <section
+                      key={tbl.elementId}
+                      id={`slide-table-${tbl.elementId}`}
+                      aria-labelledby={`table-heading-${tbl.elementId}`}
+                      className={cn(
+                        "scroll-mt-24 rounded-[16px] p-5 lg:p-6",
+                        cardSurfaceClass
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
+                          Slide {tbl.slideIndex}
+                        </span>
+                        <span className="rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
+                          Slide Native Table &bull; WCAG 1.3.1
+                        </span>
+                      </div>
+                      <h2
+                        id={`table-heading-${tbl.elementId}`}
+                        tabIndex={-1}
+                        className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
+                      >
+                        {tbl.slideTitle}
+                      </h2>
+                      <div
+                        tabIndex={0}
+                        role="region"
+                        aria-labelledby={`table-heading-${tbl.elementId}`}
+                        className="mt-4 overflow-x-auto rounded-[12px] border border-[#E4E2DC]"
+                      >
+                        <table className="equadoc-data-table w-full border-collapse text-left text-[0.875rem]">
+                          <caption className="sr-only">
+                            {`Structured data table from Slide ${tbl.slideIndex}: ${tbl.slideTitle}`}
+                          </caption>
+                          <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] font-semibold text-[#16181A]">
+                            <tr>
+                              {tbl.headers.map((header, idx) => (
+                                <th
+                                  key={`${tbl.elementId}-h-${idx}`}
+                                  scope="col"
+                                  className="px-4 py-3"
+                                >
+                                  {header}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#ECEAE4]">
+                            {tbl.rows.map((row, rIdx) => (
+                              <tr key={`${tbl.elementId}-r-${rIdx}`}>
+                                {row.map((cell, cIdx) => (
+                                  <td
+                                    key={`${tbl.elementId}-r-${rIdx}-c-${cIdx}`}
+                                    className="px-4 py-2.5 text-[#16181A]"
+                                  >
+                                    {cell}
+                                  </td>
+                                ))}
+                              </tr>
                             ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  ))}
+                </>
+              )}
 
               {/* 3. Reader Bottom Navigation Footer */}
               <footer className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[#E4E2DC] bg-white px-5 py-4">

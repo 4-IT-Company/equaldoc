@@ -600,6 +600,30 @@ export interface DocumentInspectionItem {
   corruptedGlyphs?: string[];
   rawTextPreview?: string | null;
   diagnosticTier?: "corrupted" | "needs_fix" | null;
+  /** Worker fields (feat/pdf-accuracy) for 1:1 full-slide reader & Vision metadata */
+  workerElementId?: string;
+  originalElementId?: string;
+  imageSha256?: string | null;
+  figureKind?:
+    | "diagram"
+    | "chart"
+    | "photo"
+    | "qr_code"
+    | "formula"
+    | "table"
+    | "decorative"
+    | "other"
+    | null;
+  longDescription?: string[];
+  ocrText?: string | null;
+  ocrTextBlocks?: {
+    type: "heading" | "paragraph" | "list_item" | "formula";
+    text: string;
+  }[];
+  occurrences?: number;
+  otherSlides?: number[];
+  mergedBlocks?: number;
+  chartTableNote?: string | null;
 }
 
 export function getDocumentById(

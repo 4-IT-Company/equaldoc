@@ -45,14 +45,28 @@ export function formatHumanQualityNote(rawNote: string | null | undefined): stri
       "Detected full-page scanned image with no selectable text layer; review heading and summary description carefully."
     );
   }
-  if (lower.includes("repeated_template_ornament") || lower.includes("suggested_decorative")) {
+  if (
+    lower.includes("repeated_template_ornament") ||
+    lower.includes("suggested_decorative") ||
+    lower.includes("vision_ornament")
+  ) {
     hints.push(
-      "Detected as a repeated slide decoration or header accent — safe to mark as decorative so screen readers skip it."
+      "Detected as a repeated or ornamental slide decoration — safe to mark as decorative so screen readers skip it."
     );
   }
   if (lower.includes("auto_generated_filename_alt")) {
     hints.push(
       "The source slide used a raw filename as alt text; please provide a clear academic description."
+    );
+  }
+  if (lower.includes("vision_error:quota_exceeded") && hints.length === 0) {
+    hints.push(
+      "Automated AI draft hit the Vision API quota limit; verify or enter a concise description manually below."
+    );
+  }
+  if (lower.includes("vision_error:timeout") && hints.length === 0) {
+    hints.push(
+      "Automated AI draft timed out contacting Gemini Vision; enter or verify a concise description manually below."
     );
   }
   if (lower.includes("vision_error") && hints.length === 0) {

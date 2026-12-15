@@ -22,6 +22,7 @@ const ExtractChartRequestSchema = z.object({
   courseId: z.string().optional(),
   slideIndex: z.number().int().min(1).max(1000),
   caption: z.string().max(300).optional(),
+  contextText: z.string().max(1500).optional(),
   cropImageBase64: z.string().max(8_000_000).nullable().optional(),
 });
 
@@ -103,8 +104,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const { documentId, courseId, slideIndex, caption, cropImageBase64 } =
-      parsed.data;
+    const {
+      documentId,
+      courseId,
+      slideIndex,
+      caption,
+      contextText,
+      cropImageBase64,
+    } = parsed.data;
 
     // Role & membership authorization
     if (isSupabaseServerConfigured() && authenticatedUserId) {
@@ -189,6 +196,7 @@ export async function POST(request: Request) {
           slideIndex,
           chartImageBlob: imageBlob,
           fileName,
+          contextText: contextText ?? caption,
         });
 
         if (
@@ -203,8 +211,14 @@ export async function POST(request: Request) {
               ok: true,
               mode: "live_worker",
               status: workerRes.status,
+              note: workerRes.note ?? null,
+              confidence: workerRes.confidence ?? null,
+              chartType: workerRes.chart_type ?? "other",
+              provider: workerRes.provider ?? "gemini",
+              cacheHit: Boolean(workerRes.cache_hit),
               table: {
-                caption: workerRes.caption || caption || `Slide ${slideIndex} Chart Data`,
+                caption:
+                  workerRes.caption || caption || `Slide ${slideIndex} Chart Data`,
                 headers: workerRes.headers.map((h) => String(h)),
                 rows: workerRes.rows.map((r) => r.map((cell) => String(cell))),
               },
@@ -218,8 +232,11 @@ export async function POST(request: Request) {
             ok: true,
             mode: "manual_template",
             status: workerRes.status,
+            note: workerRes.note ?? null,
             notice:
-              "Worker returned template draft (stub_p1_01). Enter the chart's headers and cell values below.",
+              workerRes.status === "stub_p1_01"
+                ? "Worker returned stub template (stub_p1_01). Enter the chart's headers and cell values below."
+                : "Chart extractor returned no tabular rows. Enter the chart's headers and cell values below.",
             table: buildStarterTemplate(caption),
           },
           { status: 200 }

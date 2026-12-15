@@ -59,6 +59,14 @@ Built for **STACK 2026** by Google Developer Groups on Campus (GDGoC) ITB under 
 - **Plan 2 — Supabase RLS, Private Storage Scoping & Authoritative Publish Gate:** Authored idempotent PostgreSQL + Storage RLS migration (`supabase/migrations/20261212_000001_rls_and_publish_gate.sql`), migrated user queries/Signed URLs to `createSupabaseServerClient()`, isolated `notFound()` private UUID SSR pages, and added DB re-verification + `v1 -> v2` versioning on publish.
 - **Plan 3 — SSOT `P1-01`, `P1-02` & PDF Diagnostic Triage:** Implemented `formula-risk.ts` (`P1-02`), `diagnostics.ts` (`Corrupted` / `Needs Fix` / `Clean / Verified`), `semantic-html.ts` + `ChartTableEditorCard.tsx` + `POST /api/documents/extract-chart` (`P1-01` with graceful `manual_template` fallback), `<figure class="equadoc-math-block">`, High Contrast legibility, and `X-Robots-Tag: noindex, nofollow`.
 - **Plan 4 — Production Hardening, HTML5 Export, Docker Offline Stack & WCAG Audit:** Added `GET /api/documents/export` + `Export HTML5` UI actions, `GET /api/health`, `maxDuration = 60` + `AbortController` timeouts, bundled `apps/web/samples/` binaries for Vercel Root Directory builds, added zero-conflict `docker-compose.yml` offline stage stack, and ran automated `axe-core` WCAG 2.2 AA auditing (`./evidence/a11y-audit/`).
+- **Plan 5 — Full-Flow Bugfix & Supabase E2E Hardening:** Fixed course-creation/reset server validation, Postgres RLS `.insert()` creator enrollment, publish-gate mutation flush ordering, member 404 dialog retention, and `"student"` default auth parity.
+- **Plan 6 — PDF Accuracy Worker Integration & Full-Slide Semantic Reader:** Merged `feat/pdf-accuracy` (`pdf_parser.py` block merging & false-positive reduction, `pymupdf-layout` table recovery, `draft_page_ocr` for scanned pages, live `/worker/extract-chart`, and `evidence/pilot-pdf-accuracy/` benchmarks) and unified `/read` + `GET /api/documents/export` via `slide-reader.ts` to render full slides in original reading order.
+
+### Verified PDF & Formula Benchmarks
+- **Formula Temml Pipeline (`./evidence/pilot-formula/`):** **55/55 (100%)** synthetic STEM expressions passed deterministic Temml compilation on 1st attempt (`0` retries needed).
+- **PDF Accuracy Upgrade (`./evidence/pilot-pdf-accuracy/RESULTS.md`):**
+  - **Synthetic Corpus (3 decks, 27 pages):** Formula recall improved `6/15 (40%) -> 15/15 (100%)`, precision `6/50 (12%) -> 15/15 (100%)`, false-positive prose formulas dropped `29/33 (88%) -> 0/33 (0%)`, and tables recovered rose `0/3 -> 3/3 (100%)`.
+  - **Real Smart-City Deck (33 OCR'd slides):** Review issues dropped `63 -> 16`, false `formula_bitmap` issues dropped `30 -> 0`, and semantic tables recovered rose `0 -> 12` (`REAL_CORPUS.md` additionally stress-tested 48 real lecture files with `0` crashes).
 
 ---
 
@@ -145,7 +153,8 @@ equadoc/
 ├── evidence/
 │   ├── audit/                  # Reproducible slide & PDF corruption audit CSVs/scripts
 │   ├── a11y-audit/             # Automated axe-core WCAG 2.2 AA reports
-│   └── pilot-formula/          # 50+ synthetic & OMML formula benchmark suite
+│   ├── pilot-formula/          # 50+ synthetic & OMML formula benchmark suite
+│   └── pilot-pdf-accuracy/     # Before/after PDF accuracy & real-corpus benchmarks
 ├── supabase/migrations/        # Idempotent PostgreSQL & Storage RLS + Publish Gate SQL
 └── docker-compose.yml          # Offline Bandung venue fallback stack
 ```
@@ -155,7 +164,7 @@ equadoc/
 ## Honest Known Limitations & AI Disclosure
 
 ### Known Limitations
-- **Complex Chart / Diagram Extraction:** Automated chart table extraction depends on worker endpoint upgrades (`stub_p1_01` triggers `manual_template` in `apps/web` so reviewers can verify/enter exact rows and columns manually without blocking workflows).
+- **Complex Chart / Diagram Extraction:** `POST /worker/extract-chart` uses Multimodal Vision LLM extraction paired with deterministic table validation (`needs_manual_edit` flags estimated `~` values or incomplete cells); when offline or rate-limited, `/api/documents/extract-chart` falls back gracefully to `manual_template` so reviewers can verify/enter exact rows manually.
 - **Vision API Rate Limits & Offline Mode:** Legacy scanned PDFs depend on external Vision LLM credentials when online; in air-gapped Docker offline mode, Vision falls back cleanly to `VISION_PROVIDER=mock` placeholder drafts alongside deterministic OpenXML & Temml parsing.
 - **Browser Preview vs Desktop Assistive Technology:** In-browser readout previews approximate spoken phrasing deterministically; official accessibility validation for blind learners uses standalone HTML5 + MathML opened in desktop browsers paired with **NVDA 2025.1+ and MathCAT**.
 - **Cloud Serverless Payload Cap:** Vercel Hobby caps request bodies at ~4.5 MB, whereas local/Docker runs support lecture files up to 50 MB.

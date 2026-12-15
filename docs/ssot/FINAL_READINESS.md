@@ -27,33 +27,33 @@ Posisi kode aplikasi di `origin/main` (`c5f8519`) masih berada pada baseline MVP
 ### A. Peningkatan Akurasi Konversi PDF & Klasifikasi Kerusakan *(Nilai Jual Utama)*
 Target: membuat konversi `.pdf` jauh lebih akurat dibanding versi Semifinal dan memperlihatkan secara transparan **mana elemen yang rusak total vs mana yang perlu diperbaiki**.
 
-- [ ] **Gabungkan blok rumus berdekatan (*Adjacent Math-Block Merging*):** Perbaiki `apps/worker/parsers/pdf_parser.py` (saat ini memotong blok PyMuPDF satu per satu dengan padding `8 pt`) agar pecahan, integral + batas atas/bawah, dan persamaan multi-baris digabung ke satu *crop* utuh dengan padding adaptif (`14–16 pt`).
-- [ ] **Klasifikasi Diagnostik Tegas (*Corrupted* vs *Needs Fix* vs *Clean*):** Perbaiki deteksi struktur di `pdf_parser.py` (`_has_struct_alt_entries` tidak lagi global satu dokumen) menjadi label per elemen:
+- [x] **Gabungkan blok rumus berdekatan (*Adjacent Math-Block Merging*):** Perbaiki `apps/worker/parsers/pdf_parser.py` (saat ini memotong blok PyMuPDF satu per satu dengan padding `8 pt`) agar pecahan, integral + batas atas/bawah, dan persamaan multi-baris digabung ke satu *crop* utuh dengan padding adaptif (`14–16 pt`).
+- [x] **Klasifikasi Diagnostik Tegas (*Corrupted* vs *Needs Fix* vs *Clean*):** Perbaiki deteksi struktur di `pdf_parser.py` (`_has_struct_alt_entries` tidak lagi global satu dokumen) menjadi label per elemen:
   - **`Corrupted` (Rusak):** simbol integral jadi Sinhala `න` (`U+0DB1`), `U+FFFD`, glyph PUA (`U+E000..F8FF`), `/Alt` linear > 100 karakter tak bisa dinavigasi, atau halaman scan penuh (`image_only_slide`).
   - **`Needs Fix` (Perlu Perbaikan):** gambar tanpa `/Alt`, halaman tanpa heading semantik, blok rumus bitmap/math-font belum jadi MathML, grafik tanpa tabel data.
   - **`Clean` (Lolos):** teks semantik bersih, gambar dekoratif terverifikasi, atau elemen dengan alt/MathML valid.
-- [ ] **Perluas deteksi rumus non-Cambria & kurangi *false positive*:** Tangkap pola matematika berbasis selisih posisi `origin_y` (subskrip/superskrip), garis pecahan vektor (`page.get_drawings()`), serta saring kalimat prosa panjang yang hanya kebetulan memuat simbol seperti `±`.
-- [ ] **Aktifkan Vision/OCR untuk halaman scan (`image_only_slide`):** Update `apps/worker/services/vision.py` (`enrich_issues`) agar `image_only_slide` juga menghasilkan draf teks + rumus awal, bukan dibiarkan kosong.
-- [ ] **Tampilkan Ringkasan Diagnostik PDF di UI:** Di halaman `Document Overview` (`/documents/[docId]`) dan `/review`, tampilkan badge hitungan **Corrupted vs Needs Fix vs Verified** serta alasan kerusakan (`quality_note`) agar asisten dan juri langsung melihat bagian mana yang rusak dan mana yang sudah diperbaiki.
+- [x] **Perluas deteksi rumus non-Cambria & kurangi *false positive*:** Tangkap pola matematika berbasis selisih posisi `origin_y` (subskrip/superskrip), garis pecahan vektor (`page.get_drawings()`), serta saring kalimat prosa panjang yang hanya kebetulan memuat simbol seperti `±`.
+- [x] **Aktifkan Vision/OCR untuk halaman scan (`image_only_slide`):** Update `apps/worker/services/vision.py` (`enrich_issues`) agar `image_only_slide` juga menghasilkan draf teks + rumus awal, bukan dibiarkan kosong.
+- [x] **Tampilkan Ringkasan Diagnostik PDF di UI:** Di halaman `Document Overview` (`/documents/[docId]`) dan `/review`, tampilkan badge hitungan **Corrupted vs Needs Fix vs Verified** serta alasan kerusakan (`quality_note`) agar asisten dan juri langsung melihat bagian mana yang rusak dan mana yang sudah diperbaiki.
 
 ### B. Keamanan Database & Integritas Server
-- [ ] **Supabase Row Level Security (RLS) Penuh:** Simpan migrasi SQL di repo (`supabase/migrations/`) dengan kebijakan RLS per peran (`lecturer`, `assistant`, `volunteer`, `student`) dan isolasi ketat mode `private_accommodation`; migrasikan query user di `apps/web/src/lib/supabase/workspace-repo.ts` dari *service role* (`admin.ts`) ke session client terautentikasi.
-- [ ] **Server-Side DB Re-Check pada Publish Gate:** Perbarui `POST /api/documents/publish` agar melakukan query ulang status seluruh `issues` dokumen langsung ke database server sebelum mengizinkan publikasi (tidak hanya percaya payload dari browser).
-- [ ] **Sinkronisasi Git Lokal:** Pastikan seluruh anggota sudah `git pull origin main` (`c5f8519`) sebelum mulai commit fitur Final agar riwayat Git bersih dan terlacak.
+- [x] **Supabase Row Level Security (RLS) Penuh:** Simpan migrasi SQL di repo (`supabase/migrations/`) dengan kebijakan RLS per peran (`lecturer`, `assistant`, `volunteer`, `student`) dan isolasi ketat mode `private_accommodation`; migrasikan query user di `apps/web/src/lib/supabase/workspace-repo.ts` dari *service role* (`admin.ts`) ke session client terautentikasi.
+- [x] **Server-Side DB Re-Check pada Publish Gate:** Perbarui `POST /api/documents/publish` agar melakukan query ulang status seluruh `issues` dokumen langsung ke database server sebelum mengizinkan publikasi (tidak hanya percaya payload dari browser).
+- [x] **Sinkronisasi Git Lokal:** Pastikan seluruh anggota sudah `git pull origin main` (`c5f8519`) sebelum mulai commit fitur Final agar riwayat Git bersih dan terlacak.
 
 ### C. Fitur Lanjutan Final (`P1-01` & `P1-02`)
-- [ ] **`P1-01` Chart-to-Semantic-Table Extractor:**
+- [x] **`P1-01` Chart-to-Semantic-Table Extractor:**
   - Ganti stub `POST /worker/extract-chart` di `apps/worker/main.py` dengan ekstraksi nyata grafik batang/garis menjadi JSON `{ caption, headers, rows }` tervalidasi.
   - Tambah kartu editor tabel mini di `/review` untuk verifikasi angka grafik oleh asisten.
   - Render `<table class="equadoc-data-table">` semantik (`<caption>`, `<th scope="col">`) di bawah grafik pada `/read`.
-- [ ] **`P1-02` Formula Risk Highlighter & Ringkasan Struktur Bahasa Indonesia:**
+- [x] **`P1-02` Formula Risk Highlighter & Ringkasan Struktur Bahasa Indonesia:**
   - Tambah penganalisis deterministik di `/review` (`DocumentReviewClient.tsx`) yang menyorot token LaTeX rawan tertukar (`-`, `^`, `_`, `\le`, `\frac`).
   - Tampilkan ringkasan struktur rumus singkat berbahasa Indonesia (contoh: *"Pecahan dengan integral tentu pada pembilang"*) untuk mempercepat pengecekan visual asisten.
 
 ### D. Kualitas Produksi & Ketahanan Offline
-- [ ] **Docker Offline Fallback Stack:** Buat `Dockerfile` (`apps/web` & `apps/worker`) + `docker-compose.yml` untuk menjalankan seluruh aplikasi secara lokal tanpa internet (memanfaatkan cache SHA-256 + mode `mock` / local JSON fallback).
-- [ ] **Kebersihan Repo & Data Demo:** Hapus file sisa proyek lain (`apps/web/.skill/anti-slop.md`), bersihkan deck duplikat di data demo Supabase (`calc-2`), dan pastikan tidak ada secret/API key ter-commit.
-- [ ] **Quality Gate Hijau:** Lulus 100% pada `npm run typecheck`, `npm run lint`, `npm run build` (`apps/web`), serta `pytest apps/worker/tests -v` (`apps/worker`).
+- [x] **Docker Offline Fallback Stack:** Buat `Dockerfile` (`apps/web` & `apps/worker`) + `docker-compose.yml` untuk menjalankan seluruh aplikasi secara lokal tanpa internet (memanfaatkan cache SHA-256 + mode `mock` / local JSON fallback).
+- [x] **Kebersihan Repo & Data Demo:** Hapus file sisa proyek lain (`apps/web/.skill/anti-slop.md`), bersihkan deck duplikat di data demo Supabase (`calc-2`), dan pastikan tidak ada secret/API key ter-commit.
+- [x] **Quality Gate Hijau:** Lulus 100% pada `npm run typecheck`, `npm run lint`, `npm run build` (`apps/web`), serta `pytest apps/worker/tests -v` (`apps/worker`).
 
 ---
 
