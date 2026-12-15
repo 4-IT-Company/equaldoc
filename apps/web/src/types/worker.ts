@@ -19,6 +19,26 @@ export type BlockType =
   | "table"
   | "chart";
 
+/** FINAL_READINESS Section B per-element diagnostic class (worker >= feat/pdf-accuracy). */
+export type DiagnosticStatus = "corrupted" | "needs_fix" | "clean";
+
+export interface DiagnosticCounts {
+  corrupted: number;
+  needs_fix: number;
+  clean: number;
+}
+
+/** P1-01 chart draft attached to chart_image issues as region_meta.chart_table. */
+export interface ChartTableDraft {
+  caption: string;
+  chart_type: "bar" | "line" | "pie" | "scatter" | "other";
+  headers: string[];
+  rows: string[][];
+  confidence: number;
+  needs_manual_edit: boolean;
+  note: string | null;
+}
+
 export interface HealthResponse {
   status: string;
   service: string;
@@ -70,7 +90,31 @@ export interface IssueDraft {
     corrupted_glyphs?: string[];
     raw_text_preview?: string;
     diagnostic_tier?: "corrupted" | "needs_fix";
-    chart_table?: ChartTableData | null;
+    /** formula_bitmap: fraction/limit fragments merged into this one crop. */
+    merged_blocks?: number;
+    crop_padding_pt?: number;
+    /** PDF figure located inside a full-page slide render. */
+    source?: "figure_region_in_page_render";
+    /** Vision classification of a missing_alt / chart_image figure. */
+    figure_kind?:
+      | "diagram"
+      | "chart"
+      | "photo"
+      | "qr_code"
+      | "formula"
+      | "table"
+      | "decorative"
+      | "other";
+    /** Vision long description for structured figures, one sentence per item. */
+    long_description?: string[];
+    /** chart_image: chart → data table draft (P1-01). */
+    chart_table?: ChartTableDraft | ChartTableData | null;
+    /** image_only_slide: Vision OCR of the page. */
+    ocr_text?: string;
+    ocr_text_blocks?: { type: "heading" | "paragraph" | "list_item" | "formula"; text: string }[];
+    /** PPTX: a repeated decorative picture reported once for all slides it appears on. */
+    occurrences?: number;
+    other_slides?: number[];
     [key: string]: unknown;
   };
   image_sha256: string | null;
@@ -83,6 +127,8 @@ export interface IssueDraft {
   draft_heading: string | null;
   confidence_score: number;
   needs_manual_edit: boolean;
+  /** PDF only: corrupted (broken text layer), needs_fix (missing semantics) or clean. */
+  diagnostic_status?: DiagnosticStatus | null;
 }
 
 export interface InspectionStats {
@@ -100,6 +146,8 @@ export interface InspectionStats {
   charts_detected: number;
   vision_api_calls: number;
   vision_cache_hits: number;
+  /** PDF only: per-element diagnostic totals behind readiness_score_initial. */
+  diagnostics?: DiagnosticCounts | null;
 }
 
 export interface InspectionResult {
@@ -121,19 +169,25 @@ export interface RetryFormulaRequest {
   context_text?: string | null;
 }
 
-export interface RetryFormulaResponse {
-  issue_id: string | null;
-  corrected_latex: string;
-  provider: string;
-  needs_manual_edit: boolean;
-  note: string | null;
-}
-
 export interface ExtractChartResponse {
   document_id: string;
   slide_index: number;
   caption: string;
   headers: string[];
   rows: string[][];
-  status: string;
+  status: "ok" | "needs_manual_edit" | "stub_p1_01";
+  chart_type?: string;
+  confidence?: number;
+  provider?: string;
+  note?: string | null;
+  image_sha256?: string | null;
+  cache_hit?: boolean;
+}
+
+export interface RetryFormulaResponse {
+  issue_id: string | null;
+  corrected_latex: string;
+  provider: string;
+  needs_manual_edit: boolean;
+  note: string | null;
 }

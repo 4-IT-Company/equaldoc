@@ -151,7 +151,10 @@ def test_inspect_pptx_full_features():
         i for i in result.issues
         if i.issue_type == "missing_alt" and i.suggested_decorative is True
     ]
-    assert len(bg_issues) == 4  # 1 per slide
+    # The same background on every slide is one review item, not one per slide.
+    assert len(bg_issues) == 1
+    assert bg_issues[0].region_meta["occurrences"] == 4
+    assert bg_issues[0].region_meta["other_slides"] == [2, 3, 4]
 
     # Verify table extracted in AST
     tbl_blocks = [b for b in result.slides[3].blocks if b.block_type == "table"]
