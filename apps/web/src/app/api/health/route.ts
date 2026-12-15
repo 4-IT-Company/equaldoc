@@ -28,10 +28,12 @@ export async function GET() {
       mode,
       workerConfigured: Boolean(
         process.env.FASTAPI_WORKER_URL ||
+          process.env.WORKER_URL ||
           process.env.NEXT_PUBLIC_FASTAPI_WORKER_URL
       ),
       workerReachable: Boolean(workerHealth?.status),
       workerVisionProvider: workerHealth?.vision_provider ?? null,
+      workerVisionModel: workerHealth?.vision_model ?? null,
       supabaseConfigured,
       supabaseConnected: supabaseHealth.connected,
       bucketReady: supabaseHealth.bucketReady,

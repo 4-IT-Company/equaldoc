@@ -12,7 +12,10 @@ import {
   isValidUuid,
   resolveSupabaseCourseActor,
 } from "@/lib/supabase/workspace-repo";
-import { extractChartWithWorker } from "@/lib/worker-client";
+import {
+  extractChartWithWorker,
+  WorkerHttpError,
+} from "@/lib/worker-client";
 import type { ChartTableData } from "@/types/database";
 
 export const maxDuration = 60;
@@ -241,7 +244,24 @@ export async function POST(request: Request) {
           },
           { status: 200 }
         );
-      } catch {
+      } catch (err) {
+        if (err instanceof WorkerHttpError) {
+          const isQuota =
+            err.reasonCode === "quota_exceeded" || err.status === 429;
+          return NextResponse.json(
+            {
+              ok: true,
+              mode: "manual_template",
+              status: isQuota ? "vision_quota_exceeded" : "worker_error",
+              note: err.reasonCode,
+              notice: isQuota
+                ? "Vision AI quota temporarily reached — starter table ready for manual data entry."
+                : `Chart extractor returned ${err.reasonCode} — starter table ready for manual data entry.`,
+              table: buildStarterTemplate(caption),
+            },
+            { status: 200 }
+          );
+        }
         return NextResponse.json(
           {
             ok: true,

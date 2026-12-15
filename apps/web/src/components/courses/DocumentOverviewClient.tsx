@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -35,22 +35,19 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoSession,
-} from "@/lib/demo-auth";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
 import {
-  getFlagsByCourseId,
-  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
@@ -87,9 +84,12 @@ export interface DocumentOverviewClientProps {
   course: CourseCardItem;
   document: CourseDocumentItem;
   initialItems: readonly DocumentInspectionItem[];
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 function getIssueTypeLabel(issueType: IssueType): string {
   switch (issueType) {
@@ -125,27 +125,15 @@ export function DocumentOverviewClient({
   course: initialCourse,
   document: initialDoc,
   initialItems,
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
 }: DocumentOverviewClientProps) {
   const router = useRouter();
-
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -163,21 +151,14 @@ export function DocumentOverviewClient({
   );
   const courseOpenFlagCount = useMemo(
     () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ).filter((f) => f.status === "open").length,
-    [workspaceState, course.id]
+      selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+        (f) => f.status === "open"
+      ).length,
+    [workspaceState, course.id, initialFlags]
   );
   const courseMembers = useMemo(
-    () =>
-      selectMembersByCourseId(
-        workspaceState,
-        course.id,
-        getMembersByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
   );
   const effectiveRole = resolveClientCourseRole({
     session,

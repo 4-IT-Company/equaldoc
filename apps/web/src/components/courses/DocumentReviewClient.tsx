@@ -2,11 +2,9 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -43,23 +41,20 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoSession,
-} from "@/lib/demo-auth";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
 import { useReviewHotkeys } from "@/lib/hotkeys";
 import {
-  getFlagsByCourseId,
-  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
@@ -97,9 +92,12 @@ export interface DocumentReviewClientProps {
   document: CourseDocumentItem;
   initialItems: readonly DocumentInspectionItem[];
   initialItemId?: string;
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 const LATEX_SNIPPETS: readonly { label: string; snippet: string }[] = [
   { label: "Integral", snippet: String.raw`\int_{a}^{b} ` },
@@ -108,6 +106,23 @@ const LATEX_SNIPPETS: readonly { label: string; snippet: string }[] = [
   { label: "Sum", snippet: String.raw`\sum_{i=1}^{n} ` },
   { label: "XOR", snippet: String.raw`\oplus ` },
 ] as const;
+
+function findNextPendingAfter(
+  items: readonly DocumentInspectionItem[],
+  currentId: string
+): DocumentInspectionItem | null {
+  const idx = items.findIndex((item) => item.id === currentId);
+  if (idx === -1) {
+    return items.find((item) => item.status !== "verified") ?? null;
+  }
+  for (let offset = 1; offset < items.length; offset += 1) {
+    const candidate = items[(idx + offset) % items.length];
+    if (candidate.status !== "verified") {
+      return candidate;
+    }
+  }
+  return null;
+}
 
 function getIssueTypeLabel(issueType: IssueType): string {
   switch (issueType) {
@@ -252,6 +267,9 @@ export function DocumentReviewClient({
   document: initialDoc,
   initialItems,
   initialItemId,
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
 }: DocumentReviewClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
@@ -260,24 +278,10 @@ export function DocumentReviewClient({
 
   useWorkspaceEntrance(mainRef);
 
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -295,21 +299,14 @@ export function DocumentReviewClient({
   );
   const courseOpenFlagCount = useMemo(
     () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ).filter((f) => f.status === "open").length,
-    [workspaceState, course.id]
+      selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+        (f) => f.status === "open"
+      ).length,
+    [workspaceState, course.id, initialFlags]
   );
   const courseMembers = useMemo(
-    () =>
-      selectMembersByCourseId(
-        workspaceState,
-        course.id,
-        getMembersByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
   );
   const effectiveRole = resolveClientCourseRole({
     session,
@@ -376,10 +373,15 @@ export function DocumentReviewClient({
   }, [items, queueTab]);
 
   const activeItem = useMemo(() => {
+    if (queueTab !== "all" && filteredItems.length > 0) {
+      return (
+        filteredItems.find((item) => item.id === selectedId) ?? filteredItems[0]
+      );
+    }
     const exact = items.find((item) => item.id === selectedId);
     if (exact) return exact;
     return filteredItems[0] ?? items[0] ?? null;
-  }, [items, filteredItems, selectedId]);
+  }, [items, filteredItems, selectedId, queueTab]);
 
   const currentFilteredIndex = useMemo(() => {
     if (!activeItem) return -1;
@@ -611,9 +613,7 @@ export function DocumentReviewClient({
         (item.status !== "verified" || !item.temmlCompilePassed)
     ).length;
 
-    const nextPending = updatedItems.find(
-      (item) => item.id !== activeItem.id && item.status !== "verified"
-    );
+    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
 
     if (remainingBlocking === 0) {
       setStatusMessage({
@@ -629,6 +629,8 @@ export function DocumentReviewClient({
 
     if (nextPending) {
       setSelectedId(nextPending.id);
+    } else if (queueTab === "action") {
+      setQueueTab("all");
     }
   }, [
     activeItem,
@@ -642,6 +644,7 @@ export function DocumentReviewClient({
     isStudent,
     isSubmitting,
     items,
+    queueTab,
     session.user.full_name,
   ]);
 
@@ -724,15 +727,20 @@ export function DocumentReviewClient({
       });
       return;
     }
-    const nextPending = items.find(
-      (item) => item.id !== activeItem.id && item.status !== "verified"
+    const updatedItems = items.map((item) =>
+      item.id === activeItem.id
+        ? { ...item, status: "verified" as const, isDecorative: true }
+        : item
     );
+    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
     setStatusMessage({
       tone: "info",
       text: `Marked Slide ${activeItem.slideNumber} graphic as decorative (omitted from screen-reader output).`,
     });
     if (nextPending) {
       setSelectedId(nextPending.id);
+    } else if (queueTab === "action") {
+      setQueueTab("all");
     }
   };
 

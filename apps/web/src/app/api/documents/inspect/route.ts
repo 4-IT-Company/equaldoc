@@ -281,6 +281,10 @@ export async function POST(request: Request) {
       client: userSupabase,
     });
 
+    if (!persisted?.document?.id) {
+      throw new Error("Document persistence completed without a valid document ID.");
+    }
+
     return NextResponse.json(
       {
         mode: inspectionMode,

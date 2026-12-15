@@ -1,11 +1,30 @@
 /**
+ * Redacts query-string `key=...` or sensitive Gemini URL tokens from historical
+ * or error-derived diagnostic strings before persisting or displaying in UI.
+ */
+export function sanitizeQualityNote(rawNote: string | null | undefined): string | null {
+  if (!rawNote) return null;
+  const trimmed = rawNote.trim();
+  if (!trimmed) return null;
+
+  const redacted = trimmed
+    .replace(/([?&]key=)[^&\s'"\n]+/gi, "$1[REDACTED]")
+    .replace(
+      /vision_error:[^\n;]*generativelanguage\.googleapis\.com[^\n;]*/gi,
+      "vision_error:http_503"
+    );
+
+  return redacted;
+}
+
+/**
  * Translates raw backend diagnostic tags (e.g. `suggested_decorative:repeated_template_ornament; vision_error:`)
  * into clear, human-friendly explanations for lecturers, teaching assistants, and peer volunteers.
  */
 export function formatHumanQualityNote(rawNote: string | null | undefined): string | null {
-  if (!rawNote) return null;
-  const trimmed = rawNote.trim();
-  if (!trimmed) return null;
+  const sanitized = sanitizeQualityNote(rawNote);
+  if (!sanitized) return null;
+  const trimmed = sanitized;
 
   // Preserve already human-written notes (offline sample mode or manual messages)
   const looksLikeRawDiagnostic =

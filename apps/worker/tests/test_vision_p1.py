@@ -188,3 +188,37 @@ def test_chart_without_headers_needs_manual_edit():
     out = normalize_chart_table({"headers": [], "rows": [["2024", "10"], ["2025", "12"]], "confidence": 0.9})
     assert "missing_headers" in (out["note"] or "")
     assert out["needs_manual_edit"] is True
+
+
+def test_enrich_issues_short_circuits_after_repeated_quota_errors(monkeypatch):
+    """After 2 quota errors in one deck, remaining gaps fail-fast instead of timing out."""
+    import asyncio
+    import httpx
+    import main
+    from schemas import IssueDraft
+    from services.vision import VisionService
+
+    cfg = main.settings.model_copy(update={"vision_provider": "gemini", "gemini_api_key": "test-key", "vision_max_concurrency": 1})
+    svc = VisionService(cfg)
+    calls = 0
+
+    req = httpx.Request("POST", "https://generativelanguage.googleapis.com/v1beta/models/m:generateContent")
+    err = httpx.HTTPStatusError("429 Too Many Requests", request=req, response=httpx.Response(429, request=req))
+
+    async def always_429(*_a, **_k):
+        nonlocal calls
+        calls += 1
+        raise err
+
+    monkeypatch.setattr(svc, "draft_alt_text", always_429)
+    issues = [
+        IssueDraft(
+            element_id=f"p{i}-pic-1", page_number=i, issue_type="missing_alt", wcag_ref="1.1.1",
+            extraction_origin="vision_llm_draft", region_meta={}, image_sha256=f"sha-{i}",
+            crop_image_base64="data:image/png;base64,AAAA",
+        )
+        for i in range(1, 6)
+    ]
+    asyncio.run(svc.enrich_issues(issues))
+    assert calls == 2
+    assert all(i.quality_note == "vision_error:quota_exceeded" for i in issues)

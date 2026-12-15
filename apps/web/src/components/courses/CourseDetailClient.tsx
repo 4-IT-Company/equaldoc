@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -35,22 +35,19 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoSession,
-} from "@/lib/demo-auth";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
 import {
-  getFlagsByCourseId,
-  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
   recordUploadedDocumentInStore,
@@ -69,35 +66,27 @@ type DeckStatusFilter = "all" | "reviewing" | "published";
 export interface CourseDetailClientProps {
   course: CourseCardItem;
   documents: readonly CourseDocumentItem[];
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
   initialUploadOpen?: boolean;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 export function CourseDetailClient({
   course: initialCourse,
   documents: initialDocuments,
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
   initialUploadOpen = false,
 }: CourseDetailClientProps) {
   const router = useRouter();
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -109,22 +98,12 @@ export function CourseDetailClient({
     [workspaceState, course.id, initialDocuments]
   );
   const courseFlags = useMemo(
-    () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectFlagsByCourseId(workspaceState, course.id, initialFlags),
+    [workspaceState, course.id, initialFlags]
   );
   const courseMembers = useMemo(
-    () =>
-      selectMembersByCourseId(
-        workspaceState,
-        course.id,
-        getMembersByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
   );
   const effectiveRole = resolveClientCourseRole({
     session,
@@ -138,18 +117,20 @@ export function CourseDetailClient({
     isCourseCreator
   );
 
+  const allowUpload = caps.canUpload;
+  const allowReview = caps.canReview;
+  const isStudent = !allowReview;
+
   const [statusFilter, setStatusFilter] = useState<DeckStatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
-  const [isUploadOpen, setIsUploadOpen] = useState(initialUploadOpen);
+  const [isUploadOpen, setIsUploadOpen] = useState(
+    Boolean(initialUploadOpen && allowUpload)
+  );
   const [isSeedingSample, setIsSeedingSample] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [lastUploadedDoc, setLastUploadedDoc] =
     useState<CourseDocumentItem | null>(null);
-
-  const allowUpload = caps.canUpload;
-  const allowReview = caps.canReview;
-  const isStudent = !allowReview;
 
   const totalSlides = documents.reduce((sum, d) => sum + d.slideCount, 0);
   const totalEquations = documents.reduce((sum, d) => sum + d.equationsTotal, 0);
@@ -961,7 +942,8 @@ export function CourseDetailClient({
         onUploaded={(newDoc, slides, items) => {
           recordUploadedDocumentInStore(course.id, newDoc, slides, items);
           setLastUploadedDoc(newDoc);
-          router.refresh();
+          setIsUploadOpen(false);
+          router.push(ROUTES.documentOverview(course.id, newDoc.id));
         }}
       />
     </>

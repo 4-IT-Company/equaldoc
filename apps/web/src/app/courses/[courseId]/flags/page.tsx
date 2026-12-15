@@ -5,7 +5,9 @@ import {
   findServerCourseOrNull,
   getServerDocumentsByCourseId,
   getServerFlagsByCourseId,
+  getServerMembersByCourseId,
 } from "@/lib/server-db";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +34,15 @@ export default async function CourseFlagsPage({
   params,
 }: CourseFlagsPageProps) {
   const { courseId } = await params;
-  const course = await findServerCourseOrNull(courseId);
+  const [course, initialSession] = await Promise.all([
+    findServerCourseOrNull(courseId),
+    getServerInitialSession(),
+  ]);
   if (!course) notFound();
-  const [documents, flags] = await Promise.all([
+  const [documents, flags, members] = await Promise.all([
     getServerDocumentsByCourseId(course.id),
     getServerFlagsByCourseId(course.id),
+    getServerMembersByCourseId(course.id),
   ]);
 
   return (
@@ -44,6 +50,8 @@ export default async function CourseFlagsPage({
       course={course}
       documents={documents}
       initialFlags={flags}
+      initialMembers={members}
+      initialSession={initialSession}
     />
   );
 }

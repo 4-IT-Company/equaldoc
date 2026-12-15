@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -43,23 +42,20 @@ import {
   useWorkspaceReducedMotion,
 } from "@/components/ui/workspace-motion";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoSession,
-} from "@/lib/demo-auth";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
-  getFlagsByCourseId,
-  getMembersByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
@@ -104,10 +100,13 @@ export interface AccessibleReaderClientProps {
   document: CourseDocumentItem;
   initialItems: readonly DocumentInspectionItem[];
   initialSlides?: readonly SlideDocument[];
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
   isAuthenticatedSession?: boolean;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[2]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(2);
 
 const REPORT_CATEGORIES: readonly {
   value: ReaderReportCategory;
@@ -238,6 +237,9 @@ export function AccessibleReaderClient({
   document: initialDoc,
   initialItems,
   initialSlides = [],
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
   isAuthenticatedSession = false,
 }: AccessibleReaderClientProps) {
   const router = useRouter();
@@ -251,24 +253,15 @@ export function AccessibleReaderClient({
 
   useWorkspaceEntrance(mainRef);
 
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session, isSessionResolved } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+    syncOnMount: !(
+      initialCourse.id === "calc-2" &&
+      initialDoc.id === "bab-4-integral" &&
+      !isAuthenticatedSession
+    ),
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -371,21 +364,14 @@ export function AccessibleReaderClient({
   }, [readerModel, items, tableBlocks]);
   const courseOpenFlagCount = useMemo(
     () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ).filter((f) => f.status === "open").length,
-    [workspaceState, course.id]
+      selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+        (f) => f.status === "open"
+      ).length,
+    [workspaceState, course.id, initialFlags]
   );
   const courseMembers = useMemo(
-    () =>
-      selectMembersByCourseId(
-        workspaceState,
-        course.id,
-        getMembersByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
   );
   const effectiveRole = resolveClientCourseRole({
     session,
@@ -426,7 +412,7 @@ export function AccessibleReaderClient({
   const isPublicShowcase =
     initialCourse.id === "calc-2" &&
     initialDoc.id === "bab-4-integral" &&
-    (isSupabaseConfigured() ? !isAuthenticatedSession : !rawSession);
+    (isSupabaseConfigured() ? !isAuthenticatedSession : !isSessionResolved);
 
   const allowEdit = !isPublicShowcase && caps.canReview;
   const allowUpload = !isPublicShowcase && caps.canUpload;

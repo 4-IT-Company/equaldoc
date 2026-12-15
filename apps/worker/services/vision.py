@@ -521,9 +521,24 @@ class VisionService:
 
         api_calls = 0
         cache_hits = 0
+        quota_failures = 0
+        quota_short_circuit = False
+
+        def _mark_group_error(grp_issues: List[IssueDraft], reason: str) -> None:
+            for iss in grp_issues:
+                iss.needs_manual_edit = True
+                iss.quality_note = (
+                    f"{iss.quality_note}; vision_error:{reason}"
+                    if iss.quality_note
+                    else f"vision_error:{reason}"
+                )
 
         async def _process_group(task: str, grp_issues: List[IssueDraft]) -> Tuple[int, int]:
+            nonlocal quota_failures, quota_short_circuit
             rep = grp_issues[0]
+            if quota_short_circuit:
+                _mark_group_error(grp_issues, "quota_exceeded")
+                return 0, 0
             try:
                 if task == "page_ocr":
                     res, hit = await self.draft_page_ocr(
@@ -551,7 +566,11 @@ class VisionService:
                     kind = str(res.get("figure_kind") or "").strip().lower().replace(" ", "_")
                     res["figure_kind"] = kind if kind in FIGURE_KINDS else ("other" if kind else None)
                     chart: Optional[Dict[str, Any]] = None
-                    if res.get("figure_kind") == "chart" and not res.get("is_formula_image"):
+                    if (
+                        res.get("figure_kind") == "chart"
+                        and not res.get("is_formula_image")
+                        and not quota_short_circuit
+                    ):
                         chart, chart_hit = await self.extract_chart_table(
                             rep.crop_image_base64 or "", rep.image_sha256, rep.context_text or ""
                         )
@@ -598,14 +617,12 @@ class VisionService:
                 return (0, 1) if hit else (1, 0)
             except Exception as exc:
                 reason = vision_error_code(exc)
+                if reason == "quota_exceeded":
+                    quota_failures += 1
+                    if quota_failures >= 2:
+                        quota_short_circuit = True
                 logger.warning(f"Vision enrichment failed for {rep.element_id}: {reason}")
-                for iss in grp_issues:
-                    iss.needs_manual_edit = True
-                    iss.quality_note = (
-                        f"{iss.quality_note}; vision_error:{reason}"
-                        if iss.quality_note
-                        else f"vision_error:{reason}"
-                    )
+                _mark_group_error(grp_issues, reason)
                 return 0, 0
 
         results = await asyncio.gather(

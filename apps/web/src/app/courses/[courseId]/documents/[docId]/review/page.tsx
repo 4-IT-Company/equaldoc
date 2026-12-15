@@ -4,8 +4,11 @@ import { DocumentReviewClient } from "@/components/courses/DocumentReviewClient"
 import {
   findServerCourseOrNull,
   findServerDocumentOrNull,
+  getServerFlagsByCourseId,
   getServerInspectionItems,
+  getServerMembersByCourseId,
 } from "@/lib/server-db";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -38,12 +41,17 @@ export default async function DocumentReviewPage({
 }: DocumentReviewPageProps) {
   const { courseId, docId } = await params;
   const { item } = await searchParams;
-  const [course, document] = await Promise.all([
+  const [course, document, initialSession] = await Promise.all([
     findServerCourseOrNull(courseId),
     findServerDocumentOrNull(courseId, docId),
+    getServerInitialSession(),
   ]);
   if (!course || !document) notFound();
-  const items = await getServerInspectionItems(document.id);
+  const [items, members, flags] = await Promise.all([
+    getServerInspectionItems(document.id),
+    getServerMembersByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
 
   return (
     <DocumentReviewClient
@@ -51,6 +59,9 @@ export default async function DocumentReviewPage({
       document={document}
       initialItems={items}
       initialItemId={item}
+      initialMembers={members}
+      initialFlags={flags}
+      initialSession={initialSession}
     />
   );
 }

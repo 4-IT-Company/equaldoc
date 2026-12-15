@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -43,22 +42,19 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoSession,
-} from "@/lib/demo-auth";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
 import {
-  getFlagsByCourseId,
   getRolePermissionSummary,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
   type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
@@ -83,10 +79,12 @@ export interface CourseMembersClientProps {
   course: CourseCardItem;
   documents: readonly CourseDocumentItem[];
   initialMembers: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
   openFlagCount: number;
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 const ROLE_OPTIONS: readonly {
   value: CourseRole;
@@ -143,7 +141,9 @@ export function CourseMembersClient({
   course: initialCourse,
   documents: initialDocuments,
   initialMembers,
+  initialFlags = [],
   openFlagCount: initialOpenFlagCount,
+  initialSession = null,
 }: CourseMembersClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
@@ -153,24 +153,10 @@ export function CourseMembersClient({
 
   useWorkspaceEntrance(mainRef);
 
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -188,12 +174,10 @@ export function CourseMembersClient({
   const openFlagCount = useMemo(() => {
     const storedFlags = workspaceState.flagsByCourseId[course.id];
     if (!storedFlags) return initialOpenFlagCount;
-    return selectFlagsByCourseId(
-      workspaceState,
-      course.id,
-      getFlagsByCourseId(course.id)
-    ).filter((f) => f.status === "open").length;
-  }, [workspaceState, course.id, initialOpenFlagCount]);
+    return selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+      (f) => f.status === "open"
+    ).length;
+  }, [workspaceState, course.id, initialOpenFlagCount, initialFlags]);
 
   const inviteCode = course.inviteCode;
   const workspaceMode = course.workspaceMode;

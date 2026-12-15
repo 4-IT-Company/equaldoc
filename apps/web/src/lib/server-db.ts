@@ -12,6 +12,8 @@ import {
 } from "@/lib/rbac";
 import {
   COURSE_DOCUMENTS,
+  findKnownCourseOrNull,
+  findKnownDocumentOrNull,
   getCourseById,
   getDocumentById,
   getDocumentInspectionItems,
@@ -26,6 +28,7 @@ import {
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import { normalizeChartTable } from "@/lib/semantic-html";
+import { sanitizeQualityNote } from "@/lib/quality-notes";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
@@ -125,10 +128,13 @@ export async function findServerCourseOrNull(
     const bundle = await getSupabaseCourseBundle(courseId);
     if (bundle) return bundle.course;
     if (isValidUuid(courseId)) return null;
+    // Allow static public showcase slugs (e.g. calc-2) while rejecting unknown paths.
+    return findKnownCourseOrNull(courseId);
   }
   const db = readServerDb();
   const custom = db.customCourses.find((c) => c.id === courseId);
-  const base = custom ?? getCourseById(courseId);
+  const base = custom ?? findKnownCourseOrNull(courseId);
+  if (!base) return null;
   const override = db.courseOverrides[courseId];
   return override ? { ...base, ...override } : base;
 }
@@ -179,10 +185,12 @@ export async function findServerDocumentOrNull(
     const bundle = await getSupabaseDocumentBundle(courseId, docId);
     if (bundle) return bundle.document;
     if (isValidUuid(docId) || isValidUuid(courseId)) return null;
+    return findKnownDocumentOrNull(courseId, docId);
   }
   const db = readServerDb();
   const custom = db.customDocuments.find((d) => d.id === docId);
-  const base = custom ?? getDocumentById(courseId, docId);
+  const base = custom ?? findKnownDocumentOrNull(courseId, docId);
+  if (!base) return null;
   const override = db.documentOverrides[docId];
   const merged = override ? { ...base, ...override } : base;
   return merged.courseId === courseId ? merged : { ...merged, courseId };
@@ -432,7 +440,7 @@ export function mapWorkerIssueToItem(params: {
     imageSha256: issue.image_sha256 ?? null,
     suggestedDecorative,
     isDecorative: false,
-    qualityNote: issue.quality_note ?? null,
+    qualityNote: sanitizeQualityNote(issue.quality_note),
     confidenceScore: issue.confidence_score,
     needsManualEdit,
     displayMode: issue.region_meta.display_mode,
@@ -554,7 +562,12 @@ export async function saveInspectedDocumentToServerDb(params: {
   document: CourseDocumentItem;
   items: DocumentInspectionItem[];
 }> {
-  if (isSupabaseServerConfigured() && params.userId) {
+  if (isSupabaseServerConfigured()) {
+    if (!params.userId) {
+      throw new Error(
+        "Authenticated user ID is required to save documents in Supabase mode."
+      );
+    }
     return saveInspectedDocumentToSupabase({
       userId: params.userId,
       courseId: params.courseId,

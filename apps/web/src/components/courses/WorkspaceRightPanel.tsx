@@ -15,14 +15,20 @@ import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { AnimatedCounter } from "@/components/ui/workspace-motion";
 import { type DemoSession } from "@/lib/demo-auth";
 import { canUseDemoSwitcher } from "@/lib/rbac";
-import type { CourseCardItem, WeeklyScheduleDay } from "@/lib/mock-data";
+import type {
+  CourseCardItem,
+  CourseDocumentItem,
+  WeeklyScheduleDay,
+} from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
 
 export interface WorkspaceRightPanelProps {
   session: DemoSession;
   isSessionResolved?: boolean;
   courses: readonly CourseCardItem[];
+  documents?: readonly CourseDocumentItem[];
   schedule: readonly WeeklyScheduleDay[];
+  scheduleMonth?: string;
   openFlagCount: number;
   isLoadingDemo?: boolean;
   onClosePanel: () => void;
@@ -47,7 +53,9 @@ export function WorkspaceRightPanel({
   session,
   isSessionResolved = true,
   courses,
+  documents,
   schedule,
+  scheduleMonth = "Dec 2026",
   openFlagCount,
   isLoadingDemo = false,
   onClosePanel,
@@ -55,12 +63,21 @@ export function WorkspaceRightPanel({
   onLoadFullDemo,
 }: WorkspaceRightPanelProps) {
   const showDemoSwitcher = isSessionResolved && canUseDemoSwitcher(session);
-  const totalDecks = courses.reduce((acc, c) => acc + c.deckCount, 0);
-  const totalEquations = courses.reduce((acc, c) => acc + c.equationCount, 0);
-  const reviewingDecks = courses
-    .filter((c) => c.status === "reviewing")
-    .reduce((acc, c) => acc + c.deckCount, 0);
-  const publishedDecks = Math.max(0, totalDecks - reviewingDecks);
+  const hasExplicitDocs = Array.isArray(documents);
+  const totalDecks = hasExplicitDocs
+    ? documents.length
+    : courses.reduce((acc, c) => acc + c.deckCount, 0);
+  const totalEquations = hasExplicitDocs
+    ? documents.reduce((acc, d) => acc + d.equationsTotal, 0)
+    : courses.reduce((acc, c) => acc + c.equationCount, 0);
+  const reviewingDecks = hasExplicitDocs
+    ? documents.filter((d) => d.status !== "published").length
+    : courses
+        .filter((c) => c.status === "reviewing")
+        .reduce((acc, c) => acc + c.deckCount, 0);
+  const publishedDecks = hasExplicitDocs
+    ? documents.filter((d) => d.status === "published").length
+    : Math.max(0, totalDecks - reviewingDecks);
 
   const chartCourses = courses.slice(0, 4);
   const topScore = Math.max(...chartCourses.map((c) => c.readinessScore), 100);
@@ -201,7 +218,7 @@ export function WorkspaceRightPanel({
             Weekly Schedule
           </h2>
           <span className="rounded-[7px] border border-[#E4E2DC] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-[#5C646D]">
-            Nov 2026
+            {scheduleMonth}
           </span>
         </div>
 

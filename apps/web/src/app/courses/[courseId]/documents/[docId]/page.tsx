@@ -4,8 +4,11 @@ import { DocumentOverviewClient } from "@/components/courses/DocumentOverviewCli
 import {
   findServerCourseOrNull,
   findServerDocumentOrNull,
+  getServerFlagsByCourseId,
   getServerInspectionItems,
+  getServerMembersByCourseId,
 } from "@/lib/server-db";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -35,18 +38,26 @@ export default async function DocumentOverviewPage({
   params,
 }: DocumentOverviewPageProps) {
   const { courseId, docId } = await params;
-  const [course, document] = await Promise.all([
+  const [course, document, initialSession] = await Promise.all([
     findServerCourseOrNull(courseId),
     findServerDocumentOrNull(courseId, docId),
+    getServerInitialSession(),
   ]);
   if (!course || !document) notFound();
-  const items = await getServerInspectionItems(document.id);
+  const [items, members, flags] = await Promise.all([
+    getServerInspectionItems(document.id),
+    getServerMembersByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
 
   return (
     <DocumentOverviewClient
       course={course}
       document={document}
       initialItems={items}
+      initialMembers={members}
+      initialFlags={flags}
+      initialSession={initialSession}
     />
   );
 }

@@ -250,29 +250,48 @@ export function clearClientWorkspaceCache(): void {
 }
 
 /**
- * Fetches authoritative server database state (.data/equadoc-db.json) into the
- * client store so refreshes and multi-tab sessions stay 100% synced.
+ * Hydrates client memory + localStorage cleanly from an authoritative SSR
+ * snapshot without triggering redundant fetches or stale flashes.
  */
-export async function syncWorkspaceFromServer(): Promise<void> {
-  if (typeof window === "undefined") return;
+export function hydrateWorkspaceFromServerState(
+  serverState: Partial<DemoWorkspaceState> | null | undefined
+): void {
+  if (typeof window === "undefined" || !serverState) return;
+  const normalized = normalizeState(serverState);
+  writeState(normalized);
+}
+
+/**
+ * Fetches authoritative server database state into the client store so
+ * refreshes, role switches, and multi-tab sessions stay 100% synced.
+ */
+export async function syncWorkspaceFromServer(): Promise<DemoWorkspaceState | null> {
+  if (typeof window === "undefined") return null;
   try {
     const res = await fetch("/api/workspace", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return null;
     const data = (await res.json()) as {
       state?: Partial<DemoWorkspaceState>;
     };
     if (data.state) {
-      writeState(normalizeState(data.state));
+      const normalized = normalizeState(data.state);
+      writeState(normalized);
+      return normalized;
     }
+    return null;
   } catch {
-    // Ignore transient errors
+    return null;
   }
 }
 
 /**
  * SSR-safe React 19 hook returning the synchronized workspace state.
+ * Accepts an optional server-fetched snapshot so SSR and client initial render
+ * match without flashing empty states on reload.
  */
-export function useWorkspaceStore(): DemoWorkspaceState {
+export function useWorkspaceStore(
+  initialState?: Partial<DemoWorkspaceState>
+): DemoWorkspaceState {
   const version = useSyncExternalStore(
     subscribeWorkspaceStore,
     getWorkspaceStoreVersion,
@@ -280,9 +299,11 @@ export function useWorkspaceStore(): DemoWorkspaceState {
   );
 
   return useMemo<DemoWorkspaceState>(() => {
-    if (version < 0) return EMPTY_STATE;
+    if (version < 0 || (stateVersion === 0 && initialState)) {
+      return initialState ? normalizeState(initialState) : EMPTY_STATE;
+    }
     return ensureMemoryHydrated();
-  }, [version]);
+  }, [version, initialState]);
 }
 
 /* ─────────────────────────── Selectors ─────────────────────────── */

@@ -4,11 +4,12 @@ import { AccessibleReaderClient } from "@/components/courses/AccessibleReaderCli
 import {
   findServerCourseOrNull,
   findServerDocumentOrNull,
+  getServerFlagsByCourseId,
   getServerInspectionItems,
+  getServerMembersByCourseId,
   getServerSlidesByDocId,
 } from "@/lib/server-db";
-import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -39,23 +40,23 @@ export default async function AccessibleReaderPage({
 }: AccessibleReaderPageProps) {
   const { courseId, docId } = await params;
 
-  let isAuthenticatedSession = false;
-  if (isSupabaseServerConfigured()) {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    isAuthenticatedSession = Boolean(user);
-  }
-
-  const [course, document] = await Promise.all([
+  const [initialSession, course, document] = await Promise.all([
+    getServerInitialSession(),
     findServerCourseOrNull(courseId),
     findServerDocumentOrNull(courseId, docId),
   ]);
   if (!course || !document) notFound();
-  const [rawItems, slides] = await Promise.all([
+  const isAuthenticatedSession = Boolean(initialSession);
+
+  const [rawItems, slides, members, flags] = await Promise.all([
     getServerInspectionItems(document.id),
     getServerSlidesByDocId(document.id),
+    isAuthenticatedSession
+      ? getServerMembersByCourseId(course.id)
+      : Promise.resolve([]),
+    isAuthenticatedSession
+      ? getServerFlagsByCourseId(course.id)
+      : Promise.resolve([]),
   ]);
   const sortedItems = [...rawItems].sort(
     (a, b) => a.slideNumber - b.slideNumber
@@ -67,6 +68,9 @@ export default async function AccessibleReaderPage({
       document={document}
       initialItems={sortedItems}
       initialSlides={slides}
+      initialMembers={members}
+      initialFlags={flags}
+      initialSession={initialSession}
       isAuthenticatedSession={isAuthenticatedSession}
     />
   );

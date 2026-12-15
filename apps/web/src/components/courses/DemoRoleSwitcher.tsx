@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Loader2, ShieldCheck } from "lucide-react";
 import {
   DEMO_ACCOUNTS,
@@ -17,6 +17,7 @@ import {
   syncWorkspaceFromServer,
 } from "@/lib/demo-store";
 import { canUseDemoSwitcher } from "@/lib/rbac";
+import { ROUTES } from "@/lib/routes";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { CourseRole } from "@/types/database";
@@ -41,9 +42,12 @@ export function DemoRoleSwitcher({
   className,
 }: DemoRoleSwitcherProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [switchingRole, setSwitchingRole] = useState<CourseRole | null>(null);
-  const currentRole = activeRole ?? session.role;
   const switcherAllowed = canUseDemoSwitcher(session);
+  const currentRole = switcherAllowed
+    ? session.role
+    : (activeRole ?? session.role);
 
   if (!switcherAllowed) {
     if (variant === "panel") {
@@ -74,7 +78,18 @@ export function DemoRoleSwitcher({
       try {
         clearClientWorkspaceCache();
         await signInWithSupabaseDemoPersona(account.role);
-        await syncWorkspaceFromServer();
+        const syncedState = await syncWorkspaceFromServer();
+        const routeCourseMatch = pathname?.match(/^\/courses\/([^/]+)/);
+        const routeCourseId = routeCourseMatch?.[1];
+        if (routeCourseId && routeCourseId !== "calc-2") {
+          const isEnrolledInCurrentCourse = Boolean(
+            syncedState?.customCourses.some((c) => c.id === routeCourseId)
+          );
+          if (!isEnrolledInCurrentCourse) {
+            router.push(`${ROUTES.courses}?roleSwitched=${account.role}`);
+            return;
+          }
+        }
         router.refresh();
         return;
       } catch {

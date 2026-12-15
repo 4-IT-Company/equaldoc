@@ -28,6 +28,7 @@ import {
 } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildAccessibleHtmlBundle } from "@/lib/html-bundle";
+import { sanitizeQualityNote } from "@/lib/quality-notes";
 import {
   buildSemanticTableHtml,
   normalizeChartTable,
@@ -50,7 +51,7 @@ import {
 import type { SlideDocument } from "@/types/worker";
 
 const UUID_REGEX =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function isValidUuid(value: string | null | undefined): boolean {
   return Boolean(value && UUID_REGEX.test(value.trim()));
@@ -313,8 +314,9 @@ function mapIssueRowToInspectionItem(
       typeof meta.image_sha256 === "string" ? meta.image_sha256 : null,
     suggestedDecorative: Boolean(meta.suggested_decorative),
     isDecorative: Boolean(meta.is_decorative),
-    qualityNote:
-      typeof meta.quality_note === "string" ? meta.quality_note : null,
+    qualityNote: sanitizeQualityNote(
+      typeof meta.quality_note === "string" ? meta.quality_note : null
+    ),
     confidenceScore:
       typeof meta.confidence_score === "number"
         ? meta.confidence_score
@@ -451,10 +453,19 @@ function mapCourseRowToCard(
   userNameById: Map<string, string>
 ): CourseCardItem {
   const lecturerMember = members.find((m) => m.role === "lecturer");
+  const assistantMember = members.find((m) => m.role === "assistant");
+  const volunteerMember = members.find((m) => m.role === "volunteer");
+  const creatorName = row.created_by ? userNameById.get(row.created_by) : undefined;
   const coordinator =
-    (row.created_by && userNameById.get(row.created_by)) ||
-    lecturerMember?.fullName ||
-    "Course Coordinator";
+    row.workspace_mode === "private_accommodation"
+      ? volunteerMember?.fullName ||
+        creatorName ||
+        lecturerMember?.fullName ||
+        "Private Study Host"
+      : lecturerMember?.fullName ||
+        assistantMember?.fullName ||
+        creatorName ||
+        "Course Coordinator";
   const assistantCount = Math.max(
     1,
     members.filter(
@@ -1066,13 +1077,14 @@ export async function saveInspectedDocumentToSupabase(params: {
     );
   }
 
-  // Count existing docs in this course for sequential Week label
+  // Count existing docs in this course when sequential Week label is omitted
   const { count: existingDocsCount } = await supabase
     .from("documents")
     .select("id", { count: "exact", head: true })
     .eq("course_id", courseId);
 
-  const weekLabel = `Week ${(existingDocsCount ?? 0) + 1}`;
+  const weekLabel =
+    params.document.weekLabel?.trim() || `Week ${(existingDocsCount ?? 0) + 1}`;
   const safeFileName = params.document.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_");
   const deckStoragePath = `${courseId}/${docId}/${safeFileName}`;
 
@@ -1184,7 +1196,7 @@ export async function saveInspectedDocumentToSupabase(params: {
         crop_storage_path: cropPath,
         suggested_decorative: item.suggestedDecorative ?? false,
         is_decorative: item.isDecorative ?? false,
-        quality_note: item.qualityNote ?? null,
+        quality_note: sanitizeQualityNote(item.qualityNote) ?? null,
         confidence_score: item.confidenceScore ?? null,
         needs_manual_edit: item.needsManualEdit ?? false,
         display_mode: item.displayMode ?? "block",

@@ -6,6 +6,29 @@ import type {
   RetryFormulaResponse,
 } from "@/types/worker";
 
+export class WorkerHttpError extends Error {
+  status: number;
+  body: string;
+  reasonCode: string;
+
+  constructor(status: number, body: string, message: string) {
+    super(message);
+    this.name = "WorkerHttpError";
+    this.status = status;
+    this.body = body;
+    const low = body.toLowerCase();
+    if (low.includes("quota_exceeded") || status === 429) {
+      this.reasonCode = "quota_exceeded";
+    } else if (low.includes("timeout") || status === 504) {
+      this.reasonCode = "timeout";
+    } else if (low.includes("http_503") || status === 503) {
+      this.reasonCode = "http_503";
+    } else {
+      this.reasonCode = `http_${status}`;
+    }
+  }
+}
+
 export function getWorkerBaseUrl(): string {
   return (
     process.env.FASTAPI_WORKER_URL ||
@@ -169,7 +192,9 @@ export async function extractChartWithWorker(params: {
 
     if (!response.ok) {
       const errorBody = await response.text().catch(() => "Unknown worker error");
-      throw new Error(
+      throw new WorkerHttpError(
+        response.status,
+        errorBody,
         `FastAPI worker /worker/extract-chart returned ${response.status}: ${errorBody}`
       );
     }

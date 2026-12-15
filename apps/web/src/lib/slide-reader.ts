@@ -306,11 +306,27 @@ export function buildUnifiedSlideReaderModel(params: {
     }
 
     if (imageOnlyItem && !imageOnlyItem.isDecorative) {
-      blocks.push({
-        kind: "image_only_item",
-        id: `item-${imageOnlyItem.id}`,
-        item: imageOnlyItem,
-      });
+      const hasOcrBlocks =
+        Array.isArray(imageOnlyItem.ocrTextBlocks) &&
+        imageOnlyItem.ocrTextBlocks.length > 0;
+      const normalizedImageOnlyText = normalizeText(imageOnlyItem.latexOrText);
+      const duplicatesVisualAlt =
+        !hasOcrBlocks &&
+        normalizedImageOnlyText.length > 0 &&
+        blocks.some(
+          (b) =>
+            (b.kind === "visual_item" &&
+              normalizeText(b.item.latexOrText) === normalizedImageOnlyText) ||
+            (b.kind === "clean_figure" &&
+              normalizeText(b.altText) === normalizedImageOnlyText)
+        );
+      if (!duplicatesVisualAlt) {
+        blocks.push({
+          kind: "image_only_item",
+          id: `item-${imageOnlyItem.id}`,
+          item: imageOnlyItem,
+        });
+      }
     }
 
     // Residual items belonging to this slide (e.g., figure regions not present in `slide.blocks`)
