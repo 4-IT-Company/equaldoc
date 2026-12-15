@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
+  AlertCircle,
   ArrowRight,
   BookOpen,
   Check,
@@ -21,6 +22,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
@@ -30,35 +32,33 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
-  canCreateOrUpload,
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
+import {
   type CourseCardItem,
   type CourseDocumentItem,
   type CourseFlagItem,
+  type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
   recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentsByCourseId,
   selectFlagsByCourseId,
+  selectMembersByCourseId,
   toggleCourseFlagStatusInStore,
   useWorkspaceStore,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
 import { compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
-import type { CourseRole, ReaderReportCategory } from "@/types/database";
+import type { ReaderReportCategory } from "@/types/database";
 
 type FlagStatusFilter = "all" | "open" | "resolved";
 
@@ -66,9 +66,11 @@ export interface CourseFlagsClientProps {
   course: CourseCardItem;
   documents: readonly CourseDocumentItem[];
   initialFlags: readonly CourseFlagItem[];
+  initialMembers?: readonly CourseMemberItem[];
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 function getCategoryLabel(category: ReaderReportCategory): string {
   switch (category) {
@@ -85,27 +87,14 @@ export function CourseFlagsClient({
   course: initialCourse,
   documents: initialDocuments,
   initialFlags,
+  initialMembers = [],
+  initialSession = null,
 }: CourseFlagsClientProps) {
   const router = useRouter();
-
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -120,6 +109,21 @@ export function CourseFlagsClient({
     () => selectFlagsByCourseId(workspaceState, course.id, initialFlags),
     [workspaceState, course.id, initialFlags]
   );
+  const courseMembers = useMemo(
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
+  );
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
+  );
 
   const [statusFilter, setStatusFilter] = useState<FlagStatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -133,8 +137,9 @@ export function CourseFlagsClient({
   const shouldReduceMotion = useWorkspaceReducedMotion();
   useWorkspaceEntrance(mainRef);
 
-  const allowEdit = canCreateOrUpload(session.role);
-  const isStudent = session.role === "student";
+  const allowEdit = caps.canResolveFlags;
+  const allowUpload = caps.canUpload;
+  const isStudent = !allowEdit;
 
   const openCount = useMemo(
     () => flags.filter((flag) => flag.status === "open").length,
@@ -183,6 +188,8 @@ export function CourseFlagsClient({
     });
   }, [flags, statusFilter, searchQuery]);
 
+  const [statusTone, setStatusTone] = useState<"success" | "error">("success");
+
   const handleCopyInvite = async () => {
     try {
       await navigator.clipboard.writeText(course.inviteCode);
@@ -193,31 +200,26 @@ export function CourseFlagsClient({
     window.setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    setStatusAnnouncement(null);
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
-        return;
-      } catch {
-        // Fallback below
-      }
-    }
-    saveDemoSession(buildSessionFromAccount(account));
-  };
-
-  const handleToggleFlagStatus = (target: CourseFlagItem) => {
+  const handleToggleFlagStatus = async (target: CourseFlagItem) => {
     if (!allowEdit) return;
-    const updated = toggleCourseFlagStatusInStore({
+    const res = await toggleCourseFlagStatusInStore({
       courseId: course.id,
       fallbackFlags: initialFlags,
       flagId: target.id,
       resolvedBy: session.user.full_name,
     });
+    if (!res.ok) {
+      setStatusTone("error");
+      setStatusAnnouncement(
+        res.error ?? "Could not update flag status in database. Please try again."
+      );
+      return;
+    }
     const nextStatus =
-      updated?.status ?? (target.status === "open" ? "resolved" : "open");
+      res.updatedTarget?.status ??
+      (target.status === "open" ? "resolved" : "open");
 
+    setStatusTone("success");
     setStatusAnnouncement(
       nextStatus === "resolved"
         ? `Marked Slide ${target.slideNumber} (${target.slideTitle}) as resolved.`
@@ -236,7 +238,7 @@ export function CourseFlagsClient({
       active: false,
       action: null as (() => void) | null,
     },
-    ...(allowEdit
+    ...(allowUpload
       ? [
           {
             label: "Upload Slides",
@@ -269,7 +271,8 @@ export function CourseFlagsClient({
     currentCourseId: course.id,
     currentDocId: featuredDocId,
     openFlagCount: openCount,
-    onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
+    allowStaffTools: allowEdit,
+    onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
   return (
@@ -339,34 +342,10 @@ export function CourseFlagsClient({
               )}
             </button>
 
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+            <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
 
-            {allowEdit && (
+            {allowUpload && (
               <button
                 type="button"
                 onClick={() => setIsUploadOpen(true)}
@@ -502,18 +481,30 @@ export function CourseFlagsClient({
           {/* Polite Live Triage Status Banner */}
           {statusAnnouncement && (
             <div
-              role="status"
-              aria-live="polite"
-              className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#0A7A5B]/30 bg-[#ECFDF5] px-4 py-3 text-[0.8125rem] font-semibold text-[#0A5C44]"
+              role={statusTone === "error" ? "alert" : "status"}
+              aria-live={statusTone === "error" ? "assertive" : "polite"}
+              className={cn(
+                "mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border px-4 py-3 text-[0.8125rem] font-semibold",
+                statusTone === "error"
+                  ? "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B]"
+                  : "border-[#0A7A5B]/30 bg-[#ECFDF5] text-[#0A5C44]"
+              )}
             >
               <span className="inline-flex items-center gap-2">
-                <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {statusTone === "error" ? (
+                  <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                )}
                 <span>{statusAnnouncement}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setStatusAnnouncement(null)}
-                className="cursor-pointer text-[0.75rem] font-bold text-[#0A5C44] underline underline-offset-4"
+                className={cn(
+                  "cursor-pointer text-[0.75rem] font-bold underline underline-offset-4",
+                  statusTone === "error" ? "text-[#991B1B]" : "text-[#0A5C44]"
+                )}
               >
                 Dismiss
               </button>

@@ -3,6 +3,8 @@ import { MathValidateRequestSchema } from "@/lib/schemas";
 import { compileLatexToMathML } from "@/lib/temml";
 import { retryFormulaWithWorker } from "@/lib/worker-client";
 
+export const maxDuration = 60;
+
 /**
  * POST /api/math/validate
  * Node.js deterministic Temml validation layer (SSOT ADR-002).

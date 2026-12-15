@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -33,6 +32,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
@@ -42,23 +42,19 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
-  canCreateOrUpload,
-  getFlagsByCourseId,
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
+import {
   getRolePermissionSummary,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
   type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
@@ -83,10 +79,12 @@ export interface CourseMembersClientProps {
   course: CourseCardItem;
   documents: readonly CourseDocumentItem[];
   initialMembers: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
   openFlagCount: number;
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 const ROLE_OPTIONS: readonly {
   value: CourseRole;
@@ -143,7 +141,9 @@ export function CourseMembersClient({
   course: initialCourse,
   documents: initialDocuments,
   initialMembers,
+  initialFlags = [],
   openFlagCount: initialOpenFlagCount,
+  initialSession = null,
 }: CourseMembersClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
@@ -153,24 +153,10 @@ export function CourseMembersClient({
 
   useWorkspaceEntrance(mainRef);
 
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -188,12 +174,10 @@ export function CourseMembersClient({
   const openFlagCount = useMemo(() => {
     const storedFlags = workspaceState.flagsByCourseId[course.id];
     if (!storedFlags) return initialOpenFlagCount;
-    return selectFlagsByCourseId(
-      workspaceState,
-      course.id,
-      getFlagsByCourseId(course.id)
-    ).filter((f) => f.status === "open").length;
-  }, [workspaceState, course.id, initialOpenFlagCount]);
+    return selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+      (f) => f.status === "open"
+    ).length;
+  }, [workspaceState, course.id, initialOpenFlagCount, initialFlags]);
 
   const inviteCode = course.inviteCode;
   const workspaceMode = course.workspaceMode;
@@ -205,16 +189,35 @@ export function CourseMembersClient({
   const [statusAnnouncement, setStatusAnnouncement] = useState<string | null>(
     null
   );
+  const [statusTone, setStatusTone] = useState<"success" | "error">("success");
 
   // Add Member Modal Form State
   const [newFullName, setNewFullName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newRole, setNewRole] = useState<CourseRole>("assistant");
+  const [newRole, setNewRole] = useState<CourseRole>("volunteer");
   const [inviteError, setInviteError] = useState<string | null>(null);
+  const [isInviting, setIsInviting] = useState(false);
 
-  const allowUpload = canCreateOrUpload(session.role);
-  const canManageAccess =
-    session.role === "lecturer" || session.role === "assistant";
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers: members,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
+  );
+  const allowUpload = caps.canUpload;
+  const canManageAccess = caps.canManageMembers;
+  const canSwitchWorkspaceMode = caps.canChangeWorkspaceMode;
+  const assignableRoleOptions =
+    effectiveRole === "lecturer"
+      ? ROLE_OPTIONS
+      : ROLE_OPTIONS.filter(
+          (opt) => opt.value === "volunteer" || opt.value === "student"
+        );
 
   // Native <dialog> lifecycle for Add Course Member modal
   useEffect(() => {
@@ -331,21 +334,37 @@ export function CourseMembersClient({
     window.setTimeout(() => setCopiedCode(false), 2000);
   };
 
-  const handleRotateCode = () => {
+  const handleRotateCode = async () => {
     if (!canManageAccess) return;
     const prefix = inviteCode.slice(0, 4).toUpperCase();
     const numeric = Number.parseInt(inviteCode.slice(4), 10);
     const nextNum = Number.isNaN(numeric) ? 27 : ((numeric - 21 + 1) % 79) + 21;
     const rotated = `${prefix}${nextNum}`;
-    updateCourseMetaInStore(course.id, { inviteCode: rotated });
+    const res = await updateCourseMetaInStore(course.id, { inviteCode: rotated });
+    if (!res.ok) {
+      setStatusTone("error");
+      setStatusAnnouncement(
+        res.error ?? "Could not rotate invite code in database."
+      );
+      return;
+    }
+    setStatusTone("success");
     setStatusAnnouncement(
       `Rotated classroom invite code to ${rotated}. Previous invite link has been revoked.`
     );
   };
 
-  const handleToggleWorkspaceMode = (mode: WorkspaceMode) => {
-    if (!canManageAccess || mode === workspaceMode) return;
-    updateCourseMetaInStore(course.id, { workspaceMode: mode });
+  const handleToggleWorkspaceMode = async (mode: WorkspaceMode) => {
+    if (!canSwitchWorkspaceMode || mode === workspaceMode) return;
+    const res = await updateCourseMetaInStore(course.id, { workspaceMode: mode });
+    if (!res.ok) {
+      setStatusTone("error");
+      setStatusAnnouncement(
+        res.error ?? "Could not switch workspace mode in database."
+      );
+      return;
+    }
+    setStatusTone("success");
     setStatusAnnouncement(
       mode === "classroom_official"
         ? "Workspace mode switched to Classroom Official (Author Authorized)."
@@ -353,27 +372,53 @@ export function CourseMembersClient({
     );
   };
 
-  const handleRoleChange = (memberId: string, updatedRole: CourseRole) => {
+  const handleRoleChange = async (memberId: string, updatedRole: CourseRole) => {
     if (!canManageAccess) return;
+    if (
+      effectiveRole !== "lecturer" &&
+      (updatedRole === "lecturer" || updatedRole === "assistant")
+    ) {
+      return;
+    }
     const target = members.find((m) => m.id === memberId);
     if (!target) return;
 
-    updateCourseMemberRoleInStore(course.id, memberId, updatedRole);
+    const res = await updateCourseMemberRoleInStore(
+      course.id,
+      memberId,
+      updatedRole
+    );
+    if (!res.ok) {
+      setStatusTone("error");
+      setStatusAnnouncement(
+        res.error ?? "Could not update member role in database."
+      );
+      return;
+    }
+    setStatusTone("success");
     setStatusAnnouncement(
       `Updated ${target.fullName} to ${getRoleLabel(updatedRole)}.`
     );
   };
 
-  const handleRemoveMember = (member: CourseMemberItem) => {
+  const handleRemoveMember = async (member: CourseMemberItem) => {
     if (!canManageAccess) return;
-    removeCourseMemberInStore(course.id, member.id);
+    const res = await removeCourseMemberInStore(course.id, member.id);
+    if (!res.ok) {
+      setStatusTone("error");
+      setStatusAnnouncement(
+        res.error ?? "Could not remove member from database."
+      );
+      return;
+    }
+    setStatusTone("success");
     setStatusAnnouncement(`Removed ${member.fullName} from ${course.courseCode}.`);
   };
 
   const handleOpenInvite = () => {
     setNewFullName("");
     setNewEmail("");
-    setNewRole("assistant");
+    setNewRole(effectiveRole === "lecturer" ? "assistant" : "volunteer");
     setInviteError(null);
     setIsInviteOpen(true);
   };
@@ -384,8 +429,9 @@ export function CourseMembersClient({
     setInviteError(null);
   };
 
-  const handleInviteSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleInviteSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isInviting) return;
     const trimmedName = newFullName.trim();
     const trimmedEmail = newEmail.trim().toLowerCase();
 
@@ -417,25 +463,25 @@ export function CourseMembersClient({
       joinedAt: "Just now",
     };
 
-    addCourseMemberInStore(course.id, added);
-    handleCloseInvite();
-    setStatusAnnouncement(
-      `Added ${added.fullName} (${getRoleLabel(added.role)}) to ${course.courseCode}.`
-    );
-  };
-
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    setStatusAnnouncement(null);
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
+    setIsInviting(true);
+    setInviteError(null);
+    try {
+      const res = await addCourseMemberInStore(course.id, added);
+      if (!res.ok) {
+        setInviteError(
+          res.error ??
+            "Could not enroll member in database. Ensure the user has signed up first."
+        );
         return;
-      } catch {
-        // Fallback below
       }
+      handleCloseInvite();
+      setStatusTone("success");
+      setStatusAnnouncement(
+        `Added ${added.fullName} (${getRoleLabel(added.role)}) to ${course.courseCode}.`
+      );
+    } finally {
+      setIsInviting(false);
     }
-    saveDemoSession(buildSessionFromAccount(account));
   };
 
   const featuredDocId = documents[0]?.id ?? course.featuredDocId;
@@ -481,6 +527,7 @@ export function CourseMembersClient({
     currentCourseId: course.id,
     currentDocId: featuredDocId,
     openFlagCount,
+    allowStaffTools: caps.canReview,
     onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
@@ -549,32 +596,8 @@ export function CourseMembersClient({
               )}
             </button>
 
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+            <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
 
             {canManageAccess && (
               <button
@@ -714,18 +737,30 @@ export function CourseMembersClient({
           {/* Polite Live Status Banner */}
           {statusAnnouncement && (
             <div
-              role="status"
-              aria-live="polite"
-              className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#0A7A5B]/30 bg-[#ECFDF5] px-4 py-3 text-[0.8125rem] font-semibold text-[#0A5C44]"
+              role={statusTone === "error" ? "alert" : "status"}
+              aria-live={statusTone === "error" ? "assertive" : "polite"}
+              className={cn(
+                "mt-5 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border px-4 py-3 text-[0.8125rem] font-semibold",
+                statusTone === "error"
+                  ? "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B]"
+                  : "border-[#0A7A5B]/30 bg-[#ECFDF5] text-[#0A5C44]"
+              )}
             >
               <span className="inline-flex items-center gap-2">
-                <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {statusTone === "error" ? (
+                  <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
+                )}
                 <span>{statusAnnouncement}</span>
               </span>
               <button
                 type="button"
                 onClick={() => setStatusAnnouncement(null)}
-                className="cursor-pointer text-[0.75rem] font-bold text-[#0A5C44] underline underline-offset-4"
+                className={cn(
+                  "cursor-pointer text-[0.75rem] font-bold underline underline-offset-4",
+                  statusTone === "error" ? "text-[#991B1B]" : "text-[#0A5C44]"
+                )}
               >
                 Dismiss
               </button>
@@ -791,14 +826,14 @@ export function CourseMembersClient({
                 >
                   <button
                     type="button"
-                    disabled={!canManageAccess}
+                    disabled={!canSwitchWorkspaceMode}
                     aria-pressed={workspaceMode === "classroom_official"}
                     onClick={() =>
                       handleToggleWorkspaceMode("classroom_official")
                     }
                     className={cn(
                       "rounded-[10px] border p-3 text-left transition-colors",
-                      canManageAccess ? "cursor-pointer" : "cursor-default",
+                      canSwitchWorkspaceMode ? "cursor-pointer" : "cursor-default",
                       workspaceMode === "classroom_official"
                         ? "border-[#0B5D6B] bg-[#E6F2F4]/55"
                         : "border-[#E4E2DC] bg-[#FAF9F5] hover:border-[#D4D1C9]"
@@ -814,14 +849,14 @@ export function CourseMembersClient({
 
                   <button
                     type="button"
-                    disabled={!canManageAccess}
+                    disabled={!canSwitchWorkspaceMode}
                     aria-pressed={workspaceMode === "private_accommodation"}
                     onClick={() =>
                       handleToggleWorkspaceMode("private_accommodation")
                     }
                     className={cn(
                       "rounded-[10px] border p-3 text-left transition-colors",
-                      canManageAccess ? "cursor-pointer" : "cursor-default",
+                      canSwitchWorkspaceMode ? "cursor-pointer" : "cursor-default",
                       workspaceMode === "private_accommodation"
                         ? "border-[#92400E] bg-[#FEF3C7]/45"
                         : "border-[#E4E2DC] bg-[#FAF9F5] hover:border-[#D4D1C9]"
@@ -1142,10 +1177,14 @@ export function CourseMembersClient({
                                   }
                                   className="min-h-[2.25rem] cursor-pointer rounded-[8px] border border-[#D4D1C9] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A] focus:border-[#0B5D6B]"
                                 >
-                                  <option value="lecturer">Lecturer</option>
-                                  <option value="assistant">
-                                    Teaching Assistant
-                                  </option>
+                                  {effectiveRole === "lecturer" && (
+                                    <>
+                                      <option value="lecturer">Lecturer</option>
+                                      <option value="assistant">
+                                        Teaching Assistant
+                                      </option>
+                                    </>
+                                  )}
                                   <option value="volunteer">
                                     Peer Volunteer
                                   </option>
@@ -1288,7 +1327,7 @@ export function CourseMembersClient({
               </legend>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {ROLE_OPTIONS.map((option) => {
+                {assignableRoleOptions.map((option) => {
                   const radioId = `invite-role-${option.value}`;
                   const checked = newRole === option.value;
                   return (
@@ -1344,10 +1383,11 @@ export function CourseMembersClient({
               </button>
               <button
                 type="submit"
-                className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-4 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853]"
+                disabled={isInviting}
+                className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-4 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] disabled:cursor-wait disabled:opacity-60"
               >
                 <UserPlus aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Add to Course</span>
+                <span>{isInviting ? "Adding..." : "Add to Course"}</span>
               </button>
             </div>
           </form>

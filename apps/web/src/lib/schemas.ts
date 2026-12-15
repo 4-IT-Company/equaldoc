@@ -25,21 +25,24 @@ export type DocumentInspectRequest = z.infer<
 
 export const PublishDocumentRequestSchema = z.object({
   documentId: z.string().min(1),
-  issues: z.array(
-    z.object({
-      id: z.string().min(1),
-      issue_type: z.enum([
-        "missing_alt",
-        "formula_omml",
-        "formula_bitmap",
-        "missing_title",
-        "image_only_slide",
-        "chart_image",
-      ]),
-      status: z.enum(["pending_review", "verified", "flagged_by_student"]),
-      temml_compile_passed: z.boolean().optional(),
-    })
-  ),
+  issues: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        issue_type: z.enum([
+          "missing_alt",
+          "formula_omml",
+          "formula_bitmap",
+          "missing_title",
+          "image_only_slide",
+          "chart_image",
+        ]),
+        status: z.enum(["pending_review", "verified", "flagged_by_student"]),
+        temml_compile_passed: z.boolean().optional(),
+      })
+    )
+    .optional()
+    .default([]),
 });
 
 export type PublishDocumentRequest = z.infer<

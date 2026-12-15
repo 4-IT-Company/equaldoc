@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { CourseDetailClient } from "@/components/courses/CourseDetailClient";
 import {
-  getServerCourseById,
+  findServerCourseOrNull,
   getServerDocumentsByCourseId,
+  getServerFlagsByCourseId,
+  getServerMembersByCourseId,
 } from "@/lib/server-db";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +19,10 @@ export async function generateMetadata({
   params,
 }: CourseUploadPageProps): Promise<Metadata> {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
+  const course = await findServerCourseOrNull(courseId);
+  if (!course) {
+    return { title: "Workspace Not Found | Equadoc" };
+  }
 
   return {
     title: `Upload Lecture Deck — ${course.courseCode} | Equadoc`,
@@ -27,13 +34,24 @@ export default async function CourseUploadPage({
   params,
 }: CourseUploadPageProps) {
   const { courseId } = await params;
-  const course = await getServerCourseById(courseId);
-  const documents = await getServerDocumentsByCourseId(course.id);
+  const [course, initialSession] = await Promise.all([
+    findServerCourseOrNull(courseId),
+    getServerInitialSession(),
+  ]);
+  if (!course) notFound();
+  const [documents, members, flags] = await Promise.all([
+    getServerDocumentsByCourseId(course.id),
+    getServerMembersByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
 
   return (
     <CourseDetailClient
       course={course}
       documents={documents}
+      initialMembers={members}
+      initialFlags={flags}
+      initialSession={initialSession}
       initialUploadOpen={true}
     />
   );

@@ -7,6 +7,9 @@ PyMuPDF visual inspection, and selective Gemini 2.5 Flash vision drafting.
 
 from __future__ import annotations
 
+import asyncio
+import base64
+import hashlib
 import logging
 import os
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -22,7 +25,7 @@ from schemas import (
     RetryFormulaRequest,
     RetryFormulaResponse,
 )
-from services.vision import VisionService
+from services.vision import VisionService, vision_error_code
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("equadoc-worker")
@@ -98,10 +101,10 @@ async def inspect_document(
     )
 
     try:
-        if normalized_type == "pptx":
-            result = inspect_pptx(file_bytes, document_id)
-        else:
-            result = inspect_pdf(file_bytes, document_id)
+        # Parsing is CPU-bound (up to ~20 s for a 30-page deck): run it off the event loop
+        # so /health and other requests keep answering meanwhile.
+        parser = inspect_pptx if normalized_type == "pptx" else inspect_pdf
+        result = await asyncio.to_thread(parser, file_bytes, document_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -138,17 +141,51 @@ async def extract_chart(
     document_id: str = Form(...),
     slide_index: int = Form(...),
     chart_image: UploadFile = File(...),
+    context_text: str = Form(""),
 ) -> ExtractChartResponse:
     """
-    [Final Day Build Feature P1-01]
-    Extracts data points from static charts into accessible HTML semantic tables.
+    P1-01: reads a static chart image (PNG/JPEG/WebP) into a validated semantic
+    table {caption, headers, rows} for <table class="equadoc-data-table">.
+    Results are cached by SHA-256; drafts that fail validation come back with
+    status "needs_manual_edit" so /review asks a human to check the numbers.
     """
-    _ = await chart_image.read()
+    data = await chart_image.read()
+    if not data:
+        raise HTTPException(status_code=400, detail="Uploaded chart image is empty.")
+    if len(data) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"File exceeds max limit of {settings.max_upload_mb} MB.")
+    mime = (chart_image.content_type or "").lower()
+    if mime not in ("image/png", "image/jpeg", "image/webp"):
+        sniff = data[:12]
+        if sniff.startswith(b"\x89PNG"):
+            mime = "image/png"
+        elif sniff.startswith(b"\xff\xd8"):
+            mime = "image/jpeg"
+        elif sniff[:4] == b"RIFF" and sniff[8:12] == b"WEBP":
+            mime = "image/webp"
+        else:
+            raise HTTPException(status_code=400, detail="chart_image must be PNG, JPEG or WebP.")
+
+    sha = hashlib.sha256(data).hexdigest()
+    data_uri = f"data:{mime};base64,{base64.b64encode(data).decode('ascii')}"
+    try:
+        table, hit = await vision_service.extract_chart_table(data_uri, sha, context_text)
+    except Exception as exc:
+        reason = vision_error_code(exc)
+        logger.warning(f"extract-chart failed doc={document_id} slide={slide_index}: {reason}")
+        raise HTTPException(status_code=502, detail=f"Chart extraction failed: {reason}") from exc
+
     return ExtractChartResponse(
         document_id=document_id,
         slide_index=slide_index,
-        caption="Extracted Chart Data (P1-01 Final Day Stub)",
-        headers=["Category", "Value"],
-        rows=[],
-        status="stub_p1_01",
+        caption=table["caption"],
+        headers=table["headers"],
+        rows=table["rows"],
+        status="needs_manual_edit" if table["needs_manual_edit"] else "ok",
+        chart_type=table["chart_type"],
+        confidence=table["confidence"],
+        provider=vision_service.provider,
+        note=table.get("note"),
+        image_sha256=sha,
+        cache_hit=hit,
     )

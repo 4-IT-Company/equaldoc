@@ -31,9 +31,16 @@ import {
   buildSessionFromAccount,
   getDemoSessionSnapshot,
   saveDemoSession,
+  signInWithSupabaseDemoPersona,
   subscribeDemoSession,
   type DemoSession,
 } from "@/lib/demo-auth";
+import {
+  clearClientWorkspaceCache,
+  syncWorkspaceFromServer,
+} from "@/lib/demo-store";
+import { canUseDemoSwitcher } from "@/lib/rbac";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   PAGE_GUIDE_META,
@@ -962,6 +969,7 @@ interface RoleGuidebookDialogProps {
   isOpen: boolean;
   pageId: WorkspacePageId;
   activeRole: CourseRole;
+  allowDemoSwitch: boolean;
   hasSeenTour: boolean;
   onClose: () => void;
   onReplayTour: () => void;
@@ -971,6 +979,7 @@ function RoleGuidebookDialog({
   isOpen,
   pageId,
   activeRole,
+  allowDemoSwitch,
   hasSeenTour,
   onClose,
   onReplayTour,
@@ -1046,11 +1055,23 @@ function RoleGuidebookDialog({
   const pageMeta = PAGE_GUIDE_META[pageId];
   const isViewingCurrentRole = selectedRole === activeRole;
 
-  const handleSwitchDemoRole = () => {
+  const handleSwitchDemoRole = async () => {
+    if (!allowDemoSwitch) return;
     const account = DEMO_ACCOUNTS.find((a) => a.role === selectedRole);
-    if (account) {
-      saveDemoSession(buildSessionFromAccount(account));
+    if (!account) return;
+    if (isSupabaseConfigured()) {
+      try {
+        clearClientWorkspaceCache();
+        await signInWithSupabaseDemoPersona(account.role);
+        await syncWorkspaceFromServer();
+        dialogRef.current?.close();
+        window.location.reload();
+        return;
+      } catch {
+        // Fallback below for offline demo mode
+      }
     }
+    saveDemoSession(buildSessionFromAccount(account));
   };
 
   return (
@@ -1217,16 +1238,16 @@ function RoleGuidebookDialog({
                   <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
                     Current Role
                   </span>
-                ) : (
+                ) : allowDemoSwitch ? (
                   <button
                     type="button"
-                    onClick={handleSwitchDemoRole}
+                    onClick={() => void handleSwitchDemoRole()}
                     className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[8px] border border-[#0B5D6B]/30 bg-[#E6F2F4] px-2.5 py-1 text-[0.6875rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white"
                   >
                     <span>Use {roleGuide.roleBadge} Role</span>
                     <ArrowRight aria-hidden="true" className="h-3 w-3" />
                   </button>
-                )}
+                ) : null}
               </div>
 
               <p className="mt-2.5 text-[0.8125rem] leading-[1.55] text-[#5C646D]">
@@ -1693,6 +1714,7 @@ export function WorkspaceGuideProvider({
         isOpen={isGuidebookOpen}
         pageId={guidebookPageId}
         activeRole={session.role}
+        allowDemoSwitch={canUseDemoSwitcher(session)}
         hasSeenTour={hasSeenPageTour(guidebookPageId)}
         onClose={closeGuidebook}
         onReplayTour={handleReplayFromGuidebook}

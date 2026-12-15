@@ -26,8 +26,11 @@ import { inspectDocumentWithWorker } from "@/lib/worker-client";
 import { isFormulaIssue } from "@/types/database";
 import type { InspectionResult, SlideDocument } from "@/types/worker";
 
+export const maxDuration = 60;
+
 function locateSamplePptxPath(): string | null {
   const candidates = [
+    path.resolve(process.cwd(), "samples", "synthetic_stem_demo.pptx"),
     path.resolve(
       process.cwd(),
       "..",
@@ -159,6 +162,17 @@ export async function POST() {
     const calcCourseId = existingCalc?.id ?? randomUUID();
     const crypCourseId = existingCryp?.id ?? randomUUID();
 
+    const slideSpecificAltText = (item: DocumentInspectionItem): string => {
+      if (
+        item.slideNumber === 9 ||
+        item.slideTitle.toLowerCase().includes("iot") ||
+        item.contextCaption.toLowerCase().includes("iot")
+      ) {
+        return "Embedded IoT telemetry architecture flowchart showing a DHT22 Sensor sending data to an MQTT Broker, which forwards readings to a FastAPI Ingest service.";
+      }
+      return `Verified STEM diagram on Slide ${item.slideNumber} illustrating labeled coordinate axes and key values.`;
+    };
+
     // Calibrate Week 1 In-Review items: keep ONLY 2 blocking equations + 1 pending figure
     // so live video recording can verify 2x and unlock Publish cleanly on camera!
     const calibrateWeek1Items = (
@@ -213,7 +227,7 @@ export async function POST() {
         return {
           ...item,
           latexOrText: item.latexOrText.includes("awaiting description")
-            ? `Verified STEM diagram on Slide ${item.slideNumber} with labeled coordinate axes and key values.`
+            ? slideSpecificAltText(item)
             : item.latexOrText,
           status: "verified" as const,
           verifiedBy: "Evan Christian Nainggolan (TA)",
@@ -241,7 +255,7 @@ export async function POST() {
         return {
           ...item,
           latexOrText: item.latexOrText.includes("awaiting description")
-            ? `Verified STEM figure on Slide ${item.slideNumber} illustrating labeled coordinate axes and function values.`
+            ? slideSpecificAltText(item)
             : item.latexOrText,
           status: "verified" as const,
           verifiedBy: reviewerName,

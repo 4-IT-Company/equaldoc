@@ -1,13 +1,20 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { canUploadDocument } from "@/lib/rbac";
 import {
   buildDocumentFromWorkerInspection,
   buildFallbackSamplePptxInspection,
+  getServerCourseById,
   mapWorkerIssueToItem,
+  resolveRequestFallbackRole,
   saveInspectedDocumentToServerDb,
 } from "@/lib/server-db";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { normalizeUuidOrNew } from "@/lib/supabase/workspace-repo";
+import {
+  normalizeUuidOrNew,
+  resolveSupabaseCourseActor,
+} from "@/lib/supabase/workspace-repo";
 import { compileLatexToMathML } from "@/lib/temml";
 import {
   inspectDocumentWithWorker,
@@ -16,6 +23,8 @@ import {
 import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { isFormulaIssue } from "@/types/database";
 import type { InspectionResult, SlideDocument } from "@/types/worker";
+
+export const maxDuration = 60;
 
 /**
  * POST /api/documents/inspect
@@ -28,11 +37,12 @@ import type { InspectionResult, SlideDocument } from "@/types/worker";
 export async function POST(request: Request) {
   try {
     let authenticatedUserId: string | null = null;
+    let userSupabase: SupabaseClient | undefined;
     if (isSupabaseServerConfigured()) {
-      const supabase = await createSupabaseServerClient();
+      userSupabase = await createSupabaseServerClient();
       const {
         data: { user },
-      } = await supabase.auth.getUser();
+      } = await userSupabase.auth.getUser();
       if (!user) {
         return NextResponse.json(
           { error: "Authentication required" },
@@ -71,9 +81,54 @@ export async function POST(request: Request) {
       String(formData.get("allowOfflineFallback") || "").toLowerCase() ===
       "true";
 
+    // Server-side RBAC check BEFORE invoking FastAPI worker / Vision LLM
+    if (isSupabaseServerConfigured() && authenticatedUserId) {
+      const actor = await resolveSupabaseCourseActor(
+        authenticatedUserId,
+        courseId,
+        userSupabase
+      );
+      if (!actor || !actor.isMember) {
+        return NextResponse.json(
+          { error: "You are not a member of the target course." },
+          { status: 403 }
+        );
+      }
+      if (!canUploadDocument(actor.role, actor.workspaceMode)) {
+        return NextResponse.json(
+          {
+            error:
+              "Upload denied: Volunteers and Readers can only upload lecture decks inside Private Study workspaces.",
+          },
+          { status: 403 }
+        );
+      }
+    } else {
+      const fallbackRole = resolveRequestFallbackRole(request);
+      const serverCourse = await getServerCourseById(courseId);
+      const effectiveMode =
+        serverCourse?.workspaceMode ?? workspaceMode;
+      if (!canUploadDocument(fallbackRole, effectiveMode)) {
+        return NextResponse.json(
+          {
+            error:
+              "Upload denied: Volunteers and Readers can only upload lecture decks inside Private Study workspaces.",
+          },
+          { status: 403 }
+        );
+      }
+    }
+
     if (!(fileEntry instanceof Blob)) {
       return NextResponse.json(
         { error: "Missing uploaded binary file in form field 'file'." },
+        { status: 400 }
+      );
+    }
+
+    if (fileEntry.size === 0) {
+      return NextResponse.json(
+        { error: "Uploaded file is empty (0 bytes)." },
         { status: 400 }
       );
     }
@@ -223,7 +278,12 @@ export async function POST(request: Request) {
       userId: authenticatedUserId,
       fileBuffer,
       contentType: fileEntry.type || undefined,
+      client: userSupabase,
     });
+
+    if (!persisted?.document?.id) {
+      throw new Error("Document persistence completed without a valid document ID.");
+    }
 
     return NextResponse.json(
       {

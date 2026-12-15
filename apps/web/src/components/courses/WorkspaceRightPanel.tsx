@@ -11,23 +11,26 @@ import {
   Sigma,
   Sparkles,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { AnimatedCounter } from "@/components/ui/workspace-motion";
-import {
-  DEMO_ACCOUNTS,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import type { CourseCardItem, WeeklyScheduleDay } from "@/lib/mock-data";
+import { type DemoSession } from "@/lib/demo-auth";
+import { canUseDemoSwitcher } from "@/lib/rbac";
+import type {
+  CourseCardItem,
+  CourseDocumentItem,
+  WeeklyScheduleDay,
+} from "@/lib/mock-data";
 import { cn } from "@/lib/utils";
-import type { CourseRole } from "@/types/database";
 
 export interface WorkspaceRightPanelProps {
   session: DemoSession;
+  isSessionResolved?: boolean;
   courses: readonly CourseCardItem[];
+  documents?: readonly CourseDocumentItem[];
   schedule: readonly WeeklyScheduleDay[];
+  scheduleMonth?: string;
   openFlagCount: number;
   isLoadingDemo?: boolean;
-  onSwitchDemoRole: (account: DemoAccount) => void;
   onClosePanel: () => void;
   onResetWorkspace?: () => void;
   onLoadFullDemo?: () => void;
@@ -48,21 +51,33 @@ function getInitials(name: string): string {
  */
 export function WorkspaceRightPanel({
   session,
+  isSessionResolved = true,
   courses,
+  documents,
   schedule,
+  scheduleMonth = "Dec 2026",
   openFlagCount,
   isLoadingDemo = false,
-  onSwitchDemoRole,
   onClosePanel,
   onResetWorkspace,
   onLoadFullDemo,
 }: WorkspaceRightPanelProps) {
-  const totalDecks = courses.reduce((acc, c) => acc + c.deckCount, 0);
-  const totalEquations = courses.reduce((acc, c) => acc + c.equationCount, 0);
-  const reviewingDecks = courses
-    .filter((c) => c.status === "reviewing")
-    .reduce((acc, c) => acc + c.deckCount, 0);
-  const publishedDecks = Math.max(0, totalDecks - reviewingDecks);
+  const showDemoSwitcher = isSessionResolved && canUseDemoSwitcher(session);
+  const hasExplicitDocs = Array.isArray(documents);
+  const totalDecks = hasExplicitDocs
+    ? documents.length
+    : courses.reduce((acc, c) => acc + c.deckCount, 0);
+  const totalEquations = hasExplicitDocs
+    ? documents.reduce((acc, d) => acc + d.equationsTotal, 0)
+    : courses.reduce((acc, c) => acc + c.equationCount, 0);
+  const reviewingDecks = hasExplicitDocs
+    ? documents.filter((d) => d.status !== "published").length
+    : courses
+        .filter((c) => c.status === "reviewing")
+        .reduce((acc, c) => acc + c.deckCount, 0);
+  const publishedDecks = hasExplicitDocs
+    ? documents.filter((d) => d.status === "published").length
+    : Math.max(0, totalDecks - reviewingDecks);
 
   const chartCourses = courses.slice(0, 4);
   const topScore = Math.max(...chartCourses.map((c) => c.readinessScore), 100);
@@ -147,11 +162,11 @@ export function WorkspaceRightPanel({
           </div>
         </div>
 
-        {/* Quick Demo Role Switcher (For Judges & Testing RBAC) */}
+        {/* Quick Demo Role Switcher (Visible strictly for authorized demo personas) */}
         <div className="mt-3.5 border-t border-[#F0EEE8] pt-3">
           <div className="flex items-center justify-between gap-2">
             <p className="whitespace-nowrap text-[0.6875rem] font-semibold text-[#5C646D]">
-              Preview role
+              {showDemoSwitcher ? "Preview role" : "Signed-in account"}
             </p>
             <div className="flex items-center gap-1.5">
               {courses.length === 0 && onLoadFullDemo && (
@@ -169,7 +184,7 @@ export function WorkspaceRightPanel({
                   <span>{isLoadingDemo ? "Loading..." : "Load Demo"}</span>
                 </button>
               )}
-              {onResetWorkspace && (
+              {showDemoSwitcher && onResetWorkspace && (
                 <button
                   type="button"
                   onClick={onResetWorkspace}
@@ -183,27 +198,13 @@ export function WorkspaceRightPanel({
               )}
             </div>
           </div>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1 sm:flex-nowrap">
-            {DEMO_ACCOUNTS.map((account) => {
-              const isCurrent = session.role === (account.role as CourseRole);
-              return (
-                <button
-                  key={account.role}
-                  type="button"
-                  aria-pressed={isCurrent}
-                  onClick={() => onSwitchDemoRole(account)}
-                  className={cn(
-                    "min-h-[1.875rem] flex-auto cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold whitespace-nowrap transition-colors",
-                    isCurrent
-                      ? "bg-[#0B5D6B] text-white"
-                      : "bg-[#F7F5F0] text-[#5C646D] hover:bg-[#E6F2F4] hover:text-[#0B5D6B]"
-                  )}
-                >
-                  {account.roleBadge}
-                </button>
-              );
-            })}
-          </div>
+          {showDemoSwitcher ? (
+            <DemoRoleSwitcher session={session} variant="panel" />
+          ) : (
+            <p className="mt-1 font-mono text-[0.6875rem] text-[#5C646D]">
+              {session.roleLabel}
+            </p>
+          )}
         </div>
       </section>
 
@@ -217,7 +218,7 @@ export function WorkspaceRightPanel({
             Weekly Schedule
           </h2>
           <span className="rounded-[7px] border border-[#E4E2DC] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-[#5C646D]">
-            Nov 2026
+            {scheduleMonth}
           </span>
         </div>
 

@@ -1,33 +1,14 @@
 {
   "synthetic_benchmark": {
     "total": 55,
+    "first_attempt_pass": 55,
+    "first_attempt_rate": 100.0,
+    "retried": 0,
+    "post_retry_pass": 55,
+    "post_retry_rate": 100.0,
+    "retry_provider": null,
+    "remaining_failures": [],
     "passed": 55,
-    "failed": 0,
-    "pass_rate": 100,
-    "failures": []
-  },
-  "local_stress_test_anonymized": {
-    "aggregate_stats": {
-      "total_decks": 20,
-      "crashes": 0,
-      "total_slides": 772,
-      "slides_with_issues": 339,
-      "missing_titles": 175,
-      "total_images": 352,
-      "missing_alt": 331,
-      "suggested_decorative_images": 22,
-      "unique_image_hashes_sum": 230,
-      "omml_formulas": 243,
-      "charts_detected": 2,
-      "elapsed_seconds": 38.65
-    },
-    "crashes": [],
-    "temml_validation": {
-      "total": 243,
-      "passed": 243,
-      "failed": 0,
-      "pass_rate": 100,
-      "failures": []
-    }
+    "pass_rate": 100.0
   }
 }

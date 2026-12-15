@@ -49,7 +49,7 @@
 13. [Manajemen Risiko Teknis dan Operasional](#13-manajemen-risiko-teknis-dan-operasional)
 14. [Protokol Validasi dan Indikator Dampak](#14-protokol-validasi-dan-indikator-dampak)
 15. [Timeline Eksekusi dan Pembagian Peran Tim](#15-timeline-eksekusi-dan-pembagian-peran-tim)
-16. [Rencana Final Day Build Session](#16-rencana-final-day-build-session)
+16. [Rencana Kesiapan Final Day (18–19 Des 2026)](#16-rencana-final-day-build-session)
 17. [Skenario Pitching dan Demonstrasi 10 Menit](#17-skenario-pitching-dan-demonstrasi-10-menit)
 18. [Strategi Pertahanan Tanya Jawab Juri](#18-strategi-pertahanan-tanya-jawab-juri)
 19. [Deklarasi Bantuan Kecerdasan Buatan (AI Disclosure)](#19-deklarasi-bantuan-kecerdasan-buatan-ai-disclosure)
@@ -97,8 +97,8 @@
 | **18 Nov 2026** | Pengumuman Semifinal | Pembayaran biaya registrasi semifinal per tim | Detail nominal dan batas pembayaran diumumkan bersama hasil kelolosan. |
 | **30 Nov 2026** | **Semifinal Submission** | 1. PDF Proposal (**maks. 10 halaman isi**, di luar cover, referensi, dan lampiran Declaration of Originality bertanda tangan)<br>2. 1 Video tim (**maks. 2 menit**, min. 1080p, audio jelas) | Format saran: A4, font 11–12 pt, spasi 1.15, margin 2.5 cm. Wajib menyatakan secara jujur bagian yang sudah selesai vs yang masih akan dibangun. Tidak perlu Lean Canvas terpisah. |
 | **7 Des 2026** | Pengumuman Top 10 | Konfirmasi kehadiran Final Day (rencana luring di Bandung) | Biaya transportasi dan akomodasi ditanggung mandiri oleh peserta. |
-| **7–16 Des 2026** | Product Improvement | Pengembangan prototipe fungsional awal + rencana 2–3 tugas Final Day | Dilarang memulai dari repositori kosong saat Final Day; wajib menyisakan pekerjaan pengembangan bermakna untuk sesi *build*. |
-| **16 Des 2026** | **Final Day** | 1. Check-in commit awal $\to$ Build Session $\to$ Catat commit akhir & ringkasan perubahan di `README.md`<br>2. Paket produk + PDF Presentation Deck (**maks. 15 slide** di luar cover & lampiran)<br>3. **Pitching & Live Demo 10 menit + Q&A 10 menit** | Wajib memiliki minimal 1 *core user flow* utuh yang berjalan andal, cadangan demo lokal (*local fallback*), pengungkapan batasan/simulasi, dan setiap anggota siap menjawab pertanyaan teknis juri. |
+| **7–18 Des 2026** | Product Improvement *(Final Prep)* | Peningkatan akurasi PDF, Supabase RLS + Server Publish Gate, `P1-01`, `P1-02`, Docker *offline fallback*, deployment gratis, serta bukti validasi mitra/WCAG | Seluruh kode pengembangan dikerjakan hingga batas pengumpulan **18 Des 2026 (23:59 WIB)** (tidak ada sesi live coding saat Final Day). |
+| **19 Des 2026** | **Final Day *(Pitching Only — Auditorium IPTEKS CC Timur ITB)*** | 1. Pastikan 3 tautan final (Repositori, Deployment/Demo, Deck `16:9` $\le 15$ slide) sudah terbuka sebelum 18 Des 23:59 WIB<br>2. **Pitching & Live Demo 10 menit + Q&A 10 menit** *(Full English, tanpa build session)* | Wajib memiliki minimal 1 *core user flow* utuh yang berjalan andal, cadangan demo lokal (*Docker offline fallback*), pengungkapan batasan/simulasi jujur, serta kesiapan Q&A seluruh anggota. |
 
 ---
 
@@ -293,8 +293,8 @@ Pembagian ruang lingkup dirancang disiplin untuk mengamankan bobot **Functionali
 | `P0-04` | **P0 (Core MVP)** | **Accessible HTML5 + MathML Viewer:** Penampil materi kelas patuh WCAG 2.2 AA (navigasi heading semantik, mode kontras tinggi/ukuran teks, dukungan MathCAT, dan tombol aksesibel `Copy LaTeX`). | Engineer 2 + Lead | 28 Nov 2026 (Pra-Semifinal) |
 | `P0-05` | **P0 (Core MVP)** | **Student Element Flagging Loop:** Tombol aksesibel per elemen pada halaman baca mahasiswa untuk melaporkan ketidakjelasan alt-text/rumus langsung ke antrean asisten kelas. | Engineer 2 | 12 Des 2026 (Pra-Final) |
 | `P0-06` | **P0 (Core MVP)** | **Course Auth & Role-Based Access Control (RBAC):** Autentikasi Supabase + RLS untuk peran `lecturer`, `assistant`, `volunteer`, dan `student` beserta pemisahan ruang kelas vs ruang akomodasi privat. | Engineer 2 | 12 Des 2026 (Pra-Final) |
-| `P1-01` | **P1 (Final Day Build)** | **Chart-to-Semantic HTML Table Extractor:** Ekstraksi grafik batang/garis statis pada slide menjadi tabel HTML aksesibel (`<table>`, `<thead>`, `<th scope="col">`) lengkap dengan kartu verifikasi nilai oleh asisten. | Engineer 3 + Engineer 2 | **16 Des 2026 (Build Session)** |
-| `P1-02` | **P1 (Final Day Build)** | **Formula Structural Summary & Keyboard Diff Aid:** Pembangkit ringkasan struktur rumus berbahasa Indonesia (misal *"pecahan dengan integral tentu di pembilang"*) serta penyorot token LaTeX berisiko tinggi pada panel review asisten. | Lead + Engineer 2 | **16 Des 2026 (Build Session)** |
+| `P1-01` | **P1 (Final Readiness)** | **Chart-to-Semantic HTML Table Extractor:** Ekstraksi grafik batang/garis statis pada slide menjadi tabel HTML aksesibel (`<table>`, `<thead>`, `<th scope="col">`) lengkap dengan kartu verifikasi nilai oleh asisten (plus *graceful manual starter template* saat ekstraktor offline). | Engineer 3 + Engineer 1 | **Pra-18 Des 2026** |
+| `P1-02` | **P1 (Final Readiness)** | **Formula Structural Summary & Keyboard Diff Aid:** Pembangkit ringkasan struktur rumus berbahasa Indonesia (misal *"pecahan dengan integral tentu pada penyebut"*) serta penyorot token LaTeX berisiko tinggi (`-`, `^`, `_`, `\le`, `\frac`) dengan klik-ke-seleksi editor pada panel review asisten. | Engineer 1 + Engineer 2 | **Pra-18 Des 2026** |
 | `P2-01` | **P2 (Roadmap)** | **Glossary-Guided Post-Lecture Audio Transcription:** Ekstraksi maksimal 25 istilah teknis teratas ($< 224$ token Whisper `F-15`) dari slide terverifikasi untuk memandu transkripsi rekaman kuliah ke WebVTT bagi mahasiswa Tuli. | Roadmap Pasca-Lomba | Pasca-STACK 2026 |
 | `P2-02` | **P2 (Roadmap)** | **Live Classroom Captioning & ULD Institutional Dashboard:** Streaming transkripsi langsung di kelas dan dasbor agregasi kepatuhan akreditasi inklusi tingkat universitas. | Roadmap Pasca-Lomba | Pasca-STACK 2026 |
 | `P2-03` | **P2 (Roadmap)** | **Ekspor Format Braille Digital (BRF / PEF) & Integrasi LTI LMS:** Konektor standar LTI 1.3 untuk Moodle/Canvas kampus dan konversi MathML ke notasi Braille Nemeth/UEB. | Roadmap Pasca-Lomba | Pasca-STACK 2026 |
@@ -568,9 +568,9 @@ Sesuai ketentuan Handbook (*"Research findings, user numbers, test results, and 
 | **19–26 Nov 2026** | Pembangunan Core MVP (P0) | Integrasi konverter OMML, klien Vision LLM, validator Node.js Temml (`P0-02`), panel *Side-by-Side Review* (`P0-03`), dan penampil HTML5 + MathML (`P0-04`). | Eng 2 + Eng 3 |
 | **27–29 Nov 2026** | Pengujian Awal & Video 2 Menit | Eksekusi benchmark $N \ge 50$ rumus, rekaman kontras suara NVDA (PDF rusak vs HTML5 MathCAT), penulisan Proposal $\le 10$ halaman + tanda tangan Declaration of Originality. | Lead + Seluruh Tim |
 | **30 Nov 2026** | **Submit Semifinal** | Pengumpulan PDF Proposal + Video 1080p ($\le 2$ menit) sebelum 23:59 WIB. | Lead |
-| **7–14 Des 2026** | Product Improvement (Top 10) | Penyelesaian `P0-05` (*Student Flagging Loop*) & `P0-06` (RBAC penuh), audit axe-core + NVDA, penyiapan Docker *local fallback*, serta penyusunan spesifikasi teknis `P1-01` & `P1-02`. | Seluruh Tim |
-| **15 Des 2026** | Pembekuan Pra-Final & Gladi | Uji coba penuh presentasi 10 menit + simulasi Q&A teknis per anggota; pengecekan adaptor, kabel audio demo NVDA, dan paket lokal di Bandung. | Seluruh Tim |
-| **16 Des 2026** | **FINAL DAY (Bandung)** | Check-in commit awal $\to$ Build Session (`P1-01` & `P1-02`) $\to$ Update `README.md` & freeze kode $\to$ Submit produk & deck ($\le 15$ slide) $\to$ Pitching 10 menit + Q&A 10 menit. | Seluruh Tim |
+| **7–17 Des 2026** | Product Improvement (Top 10) | Penyelesaian `P0-05` (*Student Flagging Loop*), `P0-06` (RBAC + Supabase RLS + Server Publish Gate), `P1-01` & `P1-02`, audit otomatis `axe-core`, ekspor HTML5 mandiri, serta paket Docker *offline fallback*. | Seluruh Tim |
+| **18 Des 2026** | Pembekuan Kode & Submit Final (`23:59 WIB`) | Finalisasi `README.md` (EN), Deck `16:9` ($\le 15$ slide + logo `s.id/AssetsSTACK2026`), gladi penuh 10+10 menit + simulasi Docker offline, dan submit 3 tautan final. | Seluruh Tim |
+| **19 Des 2026** | **FINAL DAY (Auditorium IPTEKS CC Timur ITB, Bandung — 07:30 WIB)** | **Pitching Only (Tanpa Build Session):** Presentasi & Live Demo 10 menit + Q&A 10 menit (*Full English*). | Seluruh Tim |
 
 ### 15.2 Pembagian Tanggung Jawab Anggota (3–4 Orang)
 - **Anggota 1 — Product, Accessibility & Research Lead (Ketua Tim):** Metodologi pengujian WCAG 2.2 AA & NVDA MathCAT, kepatuhan regulasi/Handbook, penyusunan dokumen bahasa Inggris (Abstrak, Proposal, Deck), serta orkestrasi alur demonstrasi.
@@ -582,7 +582,8 @@ Sesuai ketentuan Handbook (*"Research findings, user numbers, test results, and 
 
 ## 16. Rencana Final Day Build Session
 
-Mematuhi mekanisme resmi Handbook (*"arrive at Final Day with partially developed prototypes and complete them during the build session... Identify 2-3 substantive tasks for Final Day"*):
+> [!NOTE]
+> Berdasarkan **`STACK 2026 Final Day Pocket Book.docx`** terbaru, Final Day **19 Desember 2026** berformat **Pitching-only (tanpa sesi live coding)**. Seluruh pekerjaan `P1-01` & `P1-02` serta penguatan produksi diselesaikan sebelum batas submisi **18 Desember 2026 pukul 23:59 WIB** (checklist rinci ada di [FINAL_READINESS.md](./FINAL_READINESS.md)).
 
 ### Kondisi Prototipe Saat Check-In Pagi Final Day (Commit Awal Tercatat)
 - Seluruh alur inti P0 (`P0-01` s.d. `P0-06`) telah berfungsi utuh: unggah `.pptx`/`.pdf` $\to$ deteksi isu & konversi rumus $\to$ verifikasi *Side-by-Side* $\to$ publikasi HTML5 + MathML $\to$ pembacaan NVDA MathCAT + fitur *Flag Element*.
@@ -657,7 +658,7 @@ Mematuhi aturan Handbook (*"Material AI assistance must be disclosed in the prop
 | **Problem Clarity** (*Specific users, a real need, and relevant supporting evidence*) | **30%** | Bagian 2 (`F-01`..`F-10`), Bagian 3, Bagian 5 | Data PDDikti 3.128 mahasiswa (`F-01`), Permendikbudristek 48/2023 (`F-03`), audit reproduksibel 11 deck / 299 slide: 87,1% tanpa alt-text (`F-06`) & 67 korupsi integral `න` + 149 alt linear >100 karakter (`F-10`). |
 | **Fit to the Selected Case** (*Clear connection between problem, solution, and chosen case*) | **20%** | Bagian 1.1, Bagian 4.2, Bagian 5, Bagian 7.2 | Pemetaan langsung ke *Case 1: Smarter Campus and Learning* melalui kolaborasi asisten mahasiswa, relawan sebaya, mahasiswa pembaca layar, dan mekanisme `Flag Element`. |
 | **Value and Originality** (*Usefulness and distinction from existing alternatives*) | **25%** | Bagian 4.1, Bagian 6.1, Bagian 6.3, Bagian 11.2 | Dual-path pipeline (`.pptx` OMML deterministik + `.pdf` Vision + Temml Node validator), larangan *bulk approval* berdampingan, keluaran HTML5 + MathML untuk NVDA MathCAT Bahasa Indonesia. |
-| **Feasibility** (*Realistic scope, technology, and development plan*) | **15%** | Bagian 8, Bagian 9, Bagian 15, Bagian 16 | Pemangkasan tegas modul audio live ke P2; fokus 100% pada remediasi dokumen STEM dengan jadwal terukur menuju 30 Nov & 16 Des. |
+| **Feasibility** (*Realistic scope, technology, and development plan*) | **15%** | Bagian 8, Bagian 9, Bagian 15, Bagian 16 | Pemangkasan tegas modul audio live ke P2; fokus 100% pada remediasi dokumen STEM dengan jadwal terukur menuju 30 Nov & 18–19 Des. |
 | **Abstract Clarity** (*Coherent explanation and compliance with required format*) | **10%** | Bagian 1.3, Bagian 21, Bagian 22 | *Abstract Source Block* (Bagian 21) patuh batas 300–500 kata, bahasa Inggris penuh, tanpa cover terpisah, dan memisahkan *Source Acknowledgments*. |
 
 ### 20.2 Semifinal Phase (Total 100%) & Final Phase (Total 100%)

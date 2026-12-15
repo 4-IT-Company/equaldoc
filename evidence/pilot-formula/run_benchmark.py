@@ -43,7 +43,71 @@ def verify_with_temml(items: list[dict]) -> dict:
     return json.loads(proc.stdout)
 
 
-def run_synthetic_benchmark() -> dict:
+def _retry_service(provider: str):
+    """VisionService used for the 1x self-correction retry (mock = offline, deterministic)."""
+    from config import Settings, settings as env_settings
+    from services.vision import VisionService
+
+    if provider == "gemini":
+        return VisionService(env_settings)
+    return VisionService(Settings(vision_provider="mock", gemini_api_key="",
+                                  vision_cache_dir=str(BASE_DIR / ".bench_cache")))
+
+
+def with_retry(items: list[dict], provider: str) -> dict:
+    """
+    Mirror of /api/documents/inspect (ADR-002): Temml attempt 1, then for each
+    failure one /worker/retry-formula self-correction and Temml attempt 2.
+    """
+    import asyncio
+
+    first = verify_with_temml(items)
+    failed_ids = {f["id"]: f for f in first["failures"]}
+    retried: list[dict] = []
+    if failed_ids:
+        svc = _retry_service(provider)
+
+        async def fix_all():
+            out = []
+            for it in items:
+                if it["id"] in failed_ids:
+                    fixed, _manual, _note = await svc.retry_formula_latex(
+                        failed_latex=it["latex"], temml_error=failed_ids[it["id"]]["error"]
+                    )
+                    out.append({**it, "latex": fixed})
+            return out
+
+        retried = asyncio.run(fix_all())
+    second = verify_with_temml(retried) if retried else {"passed": 0, "failures": []}
+    total = first["total"]
+    post = first["passed"] + second["passed"]
+    return {
+        "total": total,
+        "first_attempt_pass": first["passed"],
+        "first_attempt_rate": round(100.0 * first["passed"] / total, 2) if total else 100.0,
+        "retried": len(retried),
+        "post_retry_pass": post,
+        "post_retry_rate": round(100.0 * post / total, 2) if total else 100.0,
+        "retry_provider": provider if retried else None,
+        "remaining_failures": [{"id": f["id"], "error": f["error"]} for f in second["failures"]],
+        # kept for older readers of this file
+        "passed": post, "pass_rate": round(100.0 * post / total, 2) if total else 100.0,
+    }
+
+
+# Typical mistakes in LLM/vision LaTeX drafts (see vision.py _sanitize_latex_str and retry prompt).
+def _inject_error(latex: str, k: int) -> str:
+    kind = k % 4
+    if kind == 0:
+        return latex + "{"                      # unbalanced brace
+    if kind == 1:
+        return latex.rstrip("}") if latex.endswith("}") else "}" + latex  # missing / stray brace
+    if kind == 2:
+        return latex + r" \right)"             # unmatched \right
+    return latex.replace("\\", "", 1) + r" \frac{1}"  # dropped backslash + incomplete \frac
+
+
+def run_synthetic_benchmark(retry_provider: str = "mock", inject_errors: bool = False) -> dict:
     bench_path = BASE_DIR / "benchmark_50_equations.json"
     eqs = json.loads(bench_path.read_text(encoding="utf-8"))
     temml_inputs = []
@@ -52,14 +116,25 @@ def run_synthetic_benchmark() -> dict:
         latex = omml_to_latex(node)
         temml_inputs.append({"id": eq["id"], "latex": latex, "displayMode": True})
 
-    report = verify_with_temml(temml_inputs)
+    report = with_retry(temml_inputs, retry_provider)
     print(
-        f"[Synthetic N={report['total']}] Temml Pass: {report['passed']}/{report['total']} "
-        f"({report['pass_rate']}%)"
+        f"[Synthetic N={report['total']}] Temml 1st attempt: {report['first_attempt_pass']}/{report['total']} "
+        f"({report['first_attempt_rate']}%), post-retry: {report['post_retry_pass']}/{report['total']} "
+        f"({report['post_retry_rate']}%)"
     )
-    if report["failures"]:
-        for fail in report["failures"]:
-            print(f"  FAIL {fail['id']}: {fail['latex']} -> {fail['error']}")
+    for fail in report["remaining_failures"]:
+        print(f"  FAIL {fail['id']}: {fail['error']}")
+
+    if inject_errors:
+        broken = [{**it, "id": f"{it['id']}-err{k % 4}", "latex": _inject_error(it["latex"], k)}
+                  for k, it in enumerate(temml_inputs)]
+        inj = with_retry(broken, retry_provider)
+        print(
+            f"[Injected LLM-style errors N={inj['total']}, retry={retry_provider}] 1st attempt: "
+            f"{inj['first_attempt_pass']}/{inj['total']} ({inj['first_attempt_rate']}%), post-retry: "
+            f"{inj['post_retry_pass']}/{inj['total']} ({inj['post_retry_rate']}%)"
+        )
+        report["injected_error_stress"] = inj
     return report
 
 
@@ -153,9 +228,20 @@ def main() -> None:
         default=None,
         help="Optional local PPTX directory for anonymized read-only stress testing",
     )
+    parser.add_argument(
+        "--retry-provider",
+        choices=["mock", "gemini"],
+        default="mock",
+        help="Self-correction used for Temml failures: mock (offline brace fixer) or gemini (uses apps/worker/.env)",
+    )
+    parser.add_argument(
+        "--inject-errors",
+        action="store_true",
+        help="Also stress the retry loop with typical LLM LaTeX mistakes injected into every equation",
+    )
     args = parser.parse_args()
 
-    synth_report = run_synthetic_benchmark()
+    synth_report = run_synthetic_benchmark(args.retry_provider, args.inject_errors)
     output = {"synthetic_benchmark": synth_report}
 
     if args.local_slides_dir:

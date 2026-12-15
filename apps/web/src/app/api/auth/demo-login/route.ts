@@ -3,6 +3,7 @@ import {
   getDemoAccountByRole,
   type DemoSession,
 } from "@/lib/demo-auth";
+import { isDemoAccountEmail } from "@/lib/rbac";
 import {
   createSupabaseAdminClient,
   isSupabaseServerConfigured,
@@ -25,6 +26,13 @@ const VALID_ROLES = new Set<CourseRole>([
  */
 export async function POST(request: Request) {
   try {
+    if (process.env.DEMO_LOGIN_ENABLED === "false") {
+      return NextResponse.json(
+        { error: "Demo login is disabled in this environment." },
+        { status: 403 }
+      );
+    }
+
     const body = (await request.json().catch(() => ({}))) as {
       role?: unknown;
     };
@@ -47,6 +55,7 @@ export async function POST(request: Request) {
         roleLabel: account.roleLabel,
         workspaceMode: account.workspaceMode,
         isSimulated: true,
+        isDemoAccount: true,
         signedInAt: now,
       };
       return NextResponse.json(
@@ -57,6 +66,20 @@ export async function POST(request: Request) {
 
     const admin = createSupabaseAdminClient();
     const supabase = await createSupabaseServerClient();
+
+    // Anti-escalation guard: forbid personal accounts from switching into demo roles
+    const {
+      data: { user: activeUser },
+    } = await supabase.auth.getUser();
+    if (activeUser && !isDemoAccountEmail(activeUser.email)) {
+      return NextResponse.json(
+        {
+          error:
+            "Demo role switching is disabled for personal accounts. Sign out first to switch to a demo persona.",
+        },
+        { status: 403 }
+      );
+    }
 
     // 1. Try signing in directly first
     let signInRes = await supabase.auth.signInWithPassword({
@@ -122,6 +145,20 @@ export async function POST(request: Request) {
       { onConflict: "id" }
     );
 
+    // Ensure seeded MA1201 demo membership stays aligned to this demo persona's canonical role
+    const { data: calcDemoCourses } = await admin
+      .from("courses")
+      .select("id")
+      .eq("course_code", "MA1201");
+    if (calcDemoCourses && calcDemoCourses.length > 0) {
+      const demoCourseIds = calcDemoCourses.map((c) => String(c.id));
+      await admin
+        .from("course_members")
+        .update({ role: account.role })
+        .eq("user_id", authUser.id)
+        .in("course_id", demoCourseIds);
+    }
+
     const session: DemoSession = {
       user: {
         id: authUser.id,
@@ -133,6 +170,7 @@ export async function POST(request: Request) {
       roleLabel: account.roleLabel,
       workspaceMode: account.workspaceMode,
       isSimulated: false,
+      isDemoAccount: true,
       signedInAt: new Date().toISOString(),
     };
 

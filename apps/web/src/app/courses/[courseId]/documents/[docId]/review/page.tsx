@@ -1,10 +1,14 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { DocumentReviewClient } from "@/components/courses/DocumentReviewClient";
 import {
-  getServerCourseById,
-  getServerDocumentById,
+  findServerCourseOrNull,
+  findServerDocumentOrNull,
+  getServerFlagsByCourseId,
   getServerInspectionItems,
+  getServerMembersByCourseId,
 } from "@/lib/server-db";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
 export const dynamic = "force-dynamic";
 
@@ -18,9 +22,12 @@ export async function generateMetadata({
 }: DocumentReviewPageProps): Promise<Metadata> {
   const { courseId, docId } = await params;
   const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
   ]);
+  if (!course || !document) {
+    return { title: "Review Workspace Not Found | Equadoc" };
+  }
 
   return {
     title: `Review: ${document.title} — ${course.courseCode} | Equadoc`,
@@ -34,11 +41,17 @@ export default async function DocumentReviewPage({
 }: DocumentReviewPageProps) {
   const { courseId, docId } = await params;
   const { item } = await searchParams;
-  const [course, document] = await Promise.all([
-    getServerCourseById(courseId),
-    getServerDocumentById(courseId, docId),
+  const [course, document, initialSession] = await Promise.all([
+    findServerCourseOrNull(courseId),
+    findServerDocumentOrNull(courseId, docId),
+    getServerInitialSession(),
   ]);
-  const items = await getServerInspectionItems(document.id);
+  if (!course || !document) notFound();
+  const [items, members, flags] = await Promise.all([
+    getServerInspectionItems(document.id),
+    getServerMembersByCourseId(course.id),
+    getServerFlagsByCourseId(course.id),
+  ]);
 
   return (
     <DocumentReviewClient
@@ -46,6 +59,9 @@ export default async function DocumentReviewPage({
       document={document}
       initialItems={items}
       initialItemId={item}
+      initialMembers={members}
+      initialFlags={flags}
+      initialSession={initialSession}
     />
   );
 }

@@ -1,16 +1,49 @@
 import type {
+  ExtractChartResponse,
   HealthResponse,
   InspectionResult,
   RetryFormulaRequest,
   RetryFormulaResponse,
 } from "@/types/worker";
 
+export class WorkerHttpError extends Error {
+  status: number;
+  body: string;
+  reasonCode: string;
+
+  constructor(status: number, body: string, message: string) {
+    super(message);
+    this.name = "WorkerHttpError";
+    this.status = status;
+    this.body = body;
+    const low = body.toLowerCase();
+    if (low.includes("quota_exceeded") || status === 429) {
+      this.reasonCode = "quota_exceeded";
+    } else if (low.includes("timeout") || status === 504) {
+      this.reasonCode = "timeout";
+    } else if (low.includes("http_503") || status === 503) {
+      this.reasonCode = "http_503";
+    } else {
+      this.reasonCode = `http_${status}`;
+    }
+  }
+}
+
 export function getWorkerBaseUrl(): string {
   return (
     process.env.FASTAPI_WORKER_URL ||
+    process.env.WORKER_URL ||
     process.env.NEXT_PUBLIC_FASTAPI_WORKER_URL ||
     "http://127.0.0.1:8000"
   ).replace(/\/+$/, "");
+}
+
+function getInspectTimeoutMs(): number {
+  const raw = Number(process.env.WORKER_INSPECT_TIMEOUT_MS);
+  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 120_000) {
+    return Math.round(raw);
+  }
+  return 55_000;
 }
 
 /**
@@ -51,20 +84,37 @@ export async function inspectDocumentWithWorker(params: {
   formData.append("file_type", params.fileType);
   formData.append("file", params.file, params.fileName);
 
-  const response = await fetch(`${baseUrl}/worker/inspect`, {
-    method: "POST",
-    body: formData,
-    cache: "no-store",
-  });
+  const timeoutMs = getInspectTimeoutMs();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${baseUrl}/worker/inspect`, {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => "Unknown worker error");
-    throw new Error(
-      `FastAPI worker /worker/inspect returned ${response.status}: ${errorBody}`
-    );
+    if (!response.ok) {
+      const errorBody = await response
+        .text()
+        .catch(() => "Unknown worker error");
+      throw new Error(
+        `FastAPI worker /worker/inspect returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as InspectionResult;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error(
+        `FastAPI worker /worker/inspect timed out after ${Math.round(timeoutMs / 1000)} seconds.`
+      );
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
   }
-
-  return (await response.json()) as InspectionResult;
 }
 
 /**
@@ -75,19 +125,82 @@ export async function retryFormulaWithWorker(
   payload: RetryFormulaRequest
 ): Promise<RetryFormulaResponse> {
   const baseUrl = getWorkerBaseUrl();
-  const response = await fetch(`${baseUrl}/worker/retry-formula`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-    cache: "no-store",
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20_000);
+  try {
+    const response = await fetch(`${baseUrl}/worker/retry-formula`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      cache: "no-store",
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errorBody = await response.text().catch(() => "Unknown worker error");
-    throw new Error(
-      `FastAPI worker /worker/retry-formula returned ${response.status}: ${errorBody}`
-    );
+    if (!response.ok) {
+      const errorBody = await response
+        .text()
+        .catch(() => "Unknown worker error");
+      throw new Error(
+        `FastAPI worker /worker/retry-formula returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as RetryFormulaResponse;
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new Error("FastAPI worker /worker/retry-formula timed out.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Calls FastAPI POST /worker/extract-chart (SSOT P1-01) to extract chart
+ * categories and series values into a structured table payload.
+ */
+export async function extractChartWithWorker(params: {
+  documentId: string;
+  slideIndex: number;
+  chartImageBlob: Blob;
+  fileName?: string;
+  contextText?: string;
+}): Promise<ExtractChartResponse> {
+  const baseUrl = getWorkerBaseUrl();
+  const formData = new FormData();
+  formData.append("document_id", params.documentId);
+  formData.append("slide_index", String(params.slideIndex));
+  formData.append(
+    "chart_image",
+    params.chartImageBlob,
+    params.fileName ?? "chart-crop.png"
+  );
+  if (params.contextText && params.contextText.trim().length > 0) {
+    formData.append("context_text", params.contextText.trim());
   }
 
-  return (await response.json()) as RetryFormulaResponse;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35_000);
+  try {
+    const response = await fetch(`${baseUrl}/worker/extract-chart`, {
+      method: "POST",
+      body: formData,
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "Unknown worker error");
+      throw new WorkerHttpError(
+        response.status,
+        errorBody,
+        `FastAPI worker /worker/extract-chart returned ${response.status}: ${errorBody}`
+      );
+    }
+
+    return (await response.json()) as ExtractChartResponse;
+  } finally {
+    clearTimeout(timer);
+  }
 }

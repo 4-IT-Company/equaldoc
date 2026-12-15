@@ -22,6 +22,9 @@ ExtractionOrigin = Literal[
 
 WcagRef = Literal["1.1.1", "1.3.1", "2.4.2", "2.4.6"]
 
+# FINAL_READINESS Section B: per-element diagnostic class.
+DiagnosticStatus = Literal["corrupted", "needs_fix", "clean"]
+
 BlockType = Literal[
     "heading",
     "paragraph",
@@ -82,6 +85,13 @@ class IssueDraft(BaseModel):
     draft_heading: Optional[str] = None
     confidence_score: float = 1.0
     needs_manual_edit: bool = False
+    diagnostic_status: Optional[DiagnosticStatus] = None
+
+
+class DiagnosticCounts(BaseModel):
+    corrupted: int = 0
+    needs_fix: int = 0
+    clean: int = 0
 
 
 class InspectionStats(BaseModel):
@@ -99,6 +109,7 @@ class InspectionStats(BaseModel):
     charts_detected: int = 0
     vision_api_calls: int = 0
     vision_cache_hits: int = 0
+    diagnostics: Optional[DiagnosticCounts] = None
 
 
 class InspectionResult(BaseModel):
@@ -134,4 +145,10 @@ class ExtractChartResponse(BaseModel):
     caption: str
     headers: List[str]
     rows: List[List[str]]
-    status: str = "stub_p1_01"
+    status: Literal["ok", "needs_manual_edit"] = "ok"
+    chart_type: str = "other"
+    confidence: float = 0.0
+    provider: str = "mock"
+    note: Optional[str] = None
+    image_sha256: Optional[str] = None
+    cache_hit: bool = False

@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { WorkspaceLayoutShell } from "@/components/courses/WorkspaceLayoutShell";
+import { getServerInitialSession } from "@/lib/supabase/server-session";
 
-export default function CoursesLayout({
+export default async function CoursesLayout({
   children,
 }: {
   children: ReactNode;
 }) {
-  return <WorkspaceLayoutShell>{children}</WorkspaceLayoutShell>;
+  const initialSession = await getServerInitialSession();
+  return (
+    <WorkspaceLayoutShell initialAuthenticated={Boolean(initialSession)}>
+      {children}
+    </WorkspaceLayoutShell>
+  );
 }

@@ -328,8 +328,8 @@ function SidebarInnerContent({
         </nav>
       </div>
 
-      {/* Bottom Quick-Action Card (Staff only; hidden for Student Readers) */}
-      {allowStaffTools && (
+      {/* Bottom Quick-Action Card (Hidden when viewing an Official course as Volunteer or Student Reader) */}
+      {allowStaffTools && (!hasActiveCourse || Boolean(onOpenUpload)) && (
         <div className="group/upload relative mt-6">
         <motion.div
           initial={false}
@@ -383,6 +383,7 @@ function SidebarInnerContent({
             {onOpenUpload ? (
               <button
                 type="button"
+                tabIndex={!isExpanded ? -1 : undefined}
                 onClick={handleCollapsedUploadClick}
                 className="mt-3.5 inline-flex min-h-[2.5rem] w-full cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 py-2 text-[0.8125rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#F7F5F0]"
               >
@@ -392,6 +393,7 @@ function SidebarInnerContent({
             ) : (
               <Link
                 href={uploadHref}
+                tabIndex={!isExpanded ? -1 : undefined}
                 onClick={onCloseMobile}
                 className="mt-3.5 inline-flex min-h-[2.5rem] w-full items-center justify-center gap-1.5 rounded-[10px] bg-white px-3 py-2 text-[0.8125rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#F7F5F0]"
               >
@@ -431,6 +433,7 @@ function SidebarInnerContent({
               {onOpenUpload ? (
                 <button
                   type="button"
+                  tabIndex={isExpanded ? -1 : undefined}
                   onClick={handleCollapsedUploadClick}
                   aria-label="Upload lecture slides"
                   className="peer flex h-12 w-12 cursor-pointer items-center justify-center text-white transition-colors hover:bg-[#084853]"
@@ -440,6 +443,7 @@ function SidebarInnerContent({
               ) : (
                 <Link
                   href={uploadHref}
+                  tabIndex={isExpanded ? -1 : undefined}
                   aria-label="Upload lecture slides"
                   className="peer flex h-12 w-12 items-center justify-center text-white transition-colors hover:bg-[#084853]"
                 >

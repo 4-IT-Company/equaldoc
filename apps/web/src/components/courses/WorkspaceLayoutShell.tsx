@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Lock, Sparkles, Upload, X } from "lucide-react";
 import {
@@ -44,6 +44,7 @@ export interface WorkspaceShellConfig {
 }
 
 interface WorkspaceShellSnapshot {
+  hasClientConfig: boolean;
   activeNav: WorkspaceNavId;
   currentCourseId: string;
   currentDocId: string;
@@ -57,6 +58,7 @@ interface WorkspaceShellSnapshot {
 }
 
 const DEFAULT_SNAPSHOT: WorkspaceShellSnapshot = {
+  hasClientConfig: false,
   activeNav: "courses",
   currentCourseId: "",
   currentDocId: "",
@@ -68,6 +70,85 @@ const DEFAULT_SNAPSHOT: WorkspaceShellSnapshot = {
   mobileOpen: false,
   notification: null,
 };
+
+function deriveNavFromPathname(pathname: string | null): {
+  activeNav: WorkspaceNavId;
+  courseId: string;
+  docId: string;
+  isPublicShowcasePath: boolean;
+} {
+  if (!pathname) {
+    return {
+      activeNav: "courses",
+      courseId: "",
+      docId: "",
+      isPublicShowcasePath: false,
+    };
+  }
+  const readMatch = pathname.match(/^\/courses\/([^/]+)\/read\/([^/]+)/);
+  if (readMatch) {
+    return {
+      activeNav: "reader",
+      courseId: readMatch[1],
+      docId: readMatch[2],
+      isPublicShowcasePath:
+        readMatch[1] === "calc-2" && readMatch[2] === "bab-4-integral",
+    };
+  }
+  const reviewMatch = pathname.match(
+    /^\/courses\/([^/]+)\/documents\/([^/]+)\/review/
+  );
+  if (reviewMatch) {
+    return {
+      activeNav: "review",
+      courseId: reviewMatch[1],
+      docId: reviewMatch[2],
+      isPublicShowcasePath: false,
+    };
+  }
+  const docMatch = pathname.match(/^\/courses\/([^/]+)\/documents\/([^/]+)/);
+  if (docMatch) {
+    return {
+      activeNav: "courses",
+      courseId: docMatch[1],
+      docId: docMatch[2],
+      isPublicShowcasePath: false,
+    };
+  }
+  const flagsMatch = pathname.match(/^\/courses\/([^/]+)\/flags/);
+  if (flagsMatch) {
+    return {
+      activeNav: "flags",
+      courseId: flagsMatch[1],
+      docId: "",
+      isPublicShowcasePath: false,
+    };
+  }
+  const membersMatch = pathname.match(/^\/courses\/([^/]+)\/members/);
+  if (membersMatch) {
+    return {
+      activeNav: "members",
+      courseId: membersMatch[1],
+      docId: "",
+      isPublicShowcasePath: false,
+    };
+  }
+  const courseMatch = pathname.match(/^\/courses\/([^/]+)/);
+  if (courseMatch) {
+    return {
+      activeNav: "courses",
+      courseId: courseMatch[1],
+      docId: "",
+      isPublicShowcasePath: false,
+    };
+  }
+  return {
+    activeNav: "courses",
+    courseId: "",
+    docId: "",
+    isPublicShowcasePath: false,
+  };
+}
 
 let currentSnapshot: WorkspaceShellSnapshot = DEFAULT_SNAPSHOT;
 let currentUploadHandler: (() => void) | undefined;
@@ -207,6 +288,7 @@ export function useWorkspaceShell(config: WorkspaceShellConfig) {
 
     currentSnapshot = {
       ...currentSnapshot,
+      hasClientConfig: true,
       activeNav,
       currentCourseId,
       currentDocId,
@@ -249,14 +331,31 @@ export function useWorkspaceShell(config: WorkspaceShellConfig) {
   };
 }
 
-export function WorkspaceLayoutShell({ children }: { children: ReactNode }) {
+export function WorkspaceLayoutShell({
+  children,
+  initialAuthenticated = true,
+}: {
+  children: ReactNode;
+  initialAuthenticated?: boolean;
+}) {
   const router = useRouter();
+  const pathname = usePathname();
   const shouldReduceMotion = useReducedMotion();
   const snapshot = useSyncExternalStore(
     subscribeShell,
     getShellSnapshot,
     getServerShellSnapshot
   );
+  const derivedRoute = deriveNavFromPathname(pathname);
+  const effectiveActiveNav = snapshot.hasClientConfig
+    ? snapshot.activeNav
+    : derivedRoute.activeNav;
+  const effectiveCourseId =
+    snapshot.currentCourseId || derivedRoute.courseId;
+  const effectiveDocId = snapshot.currentDocId || derivedRoute.docId;
+  const effectiveHideSidebar = snapshot.hasClientConfig
+    ? snapshot.hideSidebar
+    : derivedRoute.isPublicShowcasePath && !initialAuthenticated;
 
   const handleLockedSidebarClick = (navId: LockedSidebarNavId) => {
     const hasCourse = Boolean(snapshot.currentCourseId);
@@ -337,11 +436,11 @@ export function WorkspaceLayoutShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex min-h-dvh w-full bg-[#F7F5F0] text-[#16181A]">
-      {!snapshot.hideSidebar && (
+      {!effectiveHideSidebar && (
         <WorkspaceSidebar
-          activeNav={snapshot.activeNav}
-          currentCourseId={snapshot.currentCourseId}
-          currentDocId={snapshot.currentDocId}
+          activeNav={effectiveActiveNav}
+          currentCourseId={effectiveCourseId}
+          currentDocId={effectiveDocId}
           openFlagCount={snapshot.openFlagCount}
           allowStaffTools={snapshot.allowStaffTools}
           mobileOpen={snapshot.mobileOpen}

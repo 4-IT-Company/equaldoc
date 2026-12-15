@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -25,6 +25,7 @@ import {
   Upload,
   Users,
 } from "lucide-react";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
@@ -34,70 +35,58 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
 import {
-  canCreateOrUpload,
-  getFlagsByCourseId,
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
+import {
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
   recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentsByCourseId,
   selectFlagsByCourseId,
+  selectMembersByCourseId,
   useWorkspaceStore,
 } from "@/lib/demo-store";
 import { seedOneSamplePptxDeck } from "@/lib/sample-seed";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
-import type { CourseRole } from "@/types/database";
 
 type DeckStatusFilter = "all" | "reviewing" | "published";
 
 export interface CourseDetailClientProps {
   course: CourseCardItem;
   documents: readonly CourseDocumentItem[];
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
   initialUploadOpen?: boolean;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 export function CourseDetailClient({
   course: initialCourse,
   documents: initialDocuments,
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
   initialUploadOpen = false,
 }: CourseDetailClientProps) {
   const router = useRouter();
-
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -109,26 +98,39 @@ export function CourseDetailClient({
     [workspaceState, course.id, initialDocuments]
   );
   const courseFlags = useMemo(
-    () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ),
-    [workspaceState, course.id]
+    () => selectFlagsByCourseId(workspaceState, course.id, initialFlags),
+    [workspaceState, course.id, initialFlags]
   );
+  const courseMembers = useMemo(
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
+  );
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
+  );
+
+  const allowUpload = caps.canUpload;
+  const allowReview = caps.canReview;
+  const isStudent = !allowReview;
 
   const [statusFilter, setStatusFilter] = useState<DeckStatusFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [copiedCode, setCopiedCode] = useState(false);
-  const [isUploadOpen, setIsUploadOpen] = useState(initialUploadOpen);
+  const [isUploadOpen, setIsUploadOpen] = useState(
+    Boolean(initialUploadOpen && allowUpload)
+  );
   const [isSeedingSample, setIsSeedingSample] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   const [lastUploadedDoc, setLastUploadedDoc] =
     useState<CourseDocumentItem | null>(null);
-
-  const allowUpload = canCreateOrUpload(session.role);
-  const isStudent = session.role === "student";
 
   const totalSlides = documents.reduce((sum, d) => sum + d.slideCount, 0);
   const totalEquations = documents.reduce((sum, d) => sum + d.equationsTotal, 0);
@@ -157,6 +159,7 @@ export function CourseDetailClient({
         existingDeckCount: documents.length,
       });
       setLastUploadedDoc(result.document);
+      router.refresh();
     } catch (err) {
       setSampleError(
         err instanceof Error ? err.message : "Failed to add sample .pptx deck."
@@ -195,19 +198,6 @@ export function CourseDetailClient({
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 2000);
     }
-  };
-
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
-        return;
-      } catch {
-        // Fallback below
-      }
-    }
-    saveDemoSession(buildSessionFromAccount(account));
   };
 
   const subTabs = [
@@ -256,7 +246,7 @@ export function CourseDetailClient({
     currentCourseId: course.id,
     currentDocId: featuredDocId,
     openFlagCount: totalOpenFlags,
-    allowStaffTools: allowUpload,
+    allowStaffTools: allowReview,
     onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
@@ -317,32 +307,8 @@ export function CourseDetailClient({
               )}
             </button>
 
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+            <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
 
             {/* Primary Upload + Quick 1-Sample PPTX CTA (Role-gated) */}
             {allowUpload && (
@@ -976,6 +942,8 @@ export function CourseDetailClient({
         onUploaded={(newDoc, slides, items) => {
           recordUploadedDocumentInStore(course.id, newDoc, slides, items);
           setLastUploadedDoc(newDoc);
+          setIsUploadOpen(false);
+          router.push(ROUTES.documentOverview(course.id, newDoc.id));
         }}
       />
     </>

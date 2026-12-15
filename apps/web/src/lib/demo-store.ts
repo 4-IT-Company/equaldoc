@@ -151,24 +151,59 @@ function updateState(
   writeState(next);
 }
 
-function persistMutationToServer(
-  payload: Record<string, unknown>,
-  options?: { syncBack?: boolean }
-): Promise<{
+export interface WorkspaceMutationResult {
   ok: boolean;
   joinedCourseId?: string;
   error?: string;
   state?: Partial<DemoWorkspaceState>;
-}> {
+}
+
+const pendingMutationPromises = new Set<Promise<unknown>>();
+
+function trackPendingMutation<T>(promise: Promise<T>): Promise<T> {
+  pendingMutationPromises.add(promise);
+  return promise.finally(() => {
+    pendingMutationPromises.delete(promise);
+  });
+}
+
+/**
+ * Waits until all in-flight workspace mutations (e.g. final formula
+ * verification before clicking Publish) finish committing to the server.
+ */
+export async function flushPendingWorkspaceMutations(): Promise<void> {
+  while (pendingMutationPromises.size > 0) {
+    await Promise.allSettled(Array.from(pendingMutationPromises));
+  }
+}
+
+function captureStateSnapshot(): DemoWorkspaceState {
+  const cur = ensureMemoryHydrated();
+  return {
+    customCourses: [...cur.customCourses],
+    courseOverrides: { ...cur.courseOverrides },
+    customDocuments: [...cur.customDocuments],
+    documentOverrides: { ...cur.documentOverrides },
+    slidesByDocId: { ...cur.slidesByDocId },
+    itemsByDocId: { ...cur.itemsByDocId },
+    flagsByCourseId: { ...cur.flagsByCourseId },
+    membersByCourseId: { ...cur.membersByCourseId },
+  };
+}
+
+function persistMutationToServer(
+  payload: Record<string, unknown>,
+  options?: { syncBack?: boolean; rollbackState?: DemoWorkspaceState }
+): Promise<WorkspaceMutationResult> {
   if (typeof window === "undefined") {
     return Promise.resolve({ ok: true });
   }
-  return fetch("/api/workspace", {
+  const req = fetch("/api/workspace", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   })
-    .then(async (res) => {
+    .then(async (res): Promise<WorkspaceMutationResult> => {
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         joinedCourseId?: string;
@@ -177,6 +212,12 @@ function persistMutationToServer(
       };
       if (res.ok && options?.syncBack && data.state) {
         writeState(normalizeState(data.state));
+      } else if (!res.ok) {
+        if (data.state) {
+          writeState(normalizeState(data.state));
+        } else if (options?.rollbackState) {
+          writeState(options.rollbackState);
+        }
       }
       return {
         ok: res.ok,
@@ -185,7 +226,14 @@ function persistMutationToServer(
         state: data.state,
       };
     })
-    .catch(() => ({ ok: false, error: "Network error reaching workspace API." }));
+    .catch((): WorkspaceMutationResult => {
+      if (options?.rollbackState) {
+        writeState(options.rollbackState);
+      }
+      return { ok: false, error: "Network error reaching workspace API." };
+    });
+
+  return trackPendingMutation(req);
 }
 
 export function clearClientWorkspaceCache(): void {
@@ -202,29 +250,48 @@ export function clearClientWorkspaceCache(): void {
 }
 
 /**
- * Fetches authoritative server database state (.data/equadoc-db.json) into the
- * client store so refreshes and multi-tab sessions stay 100% synced.
+ * Hydrates client memory + localStorage cleanly from an authoritative SSR
+ * snapshot without triggering redundant fetches or stale flashes.
  */
-export async function syncWorkspaceFromServer(): Promise<void> {
-  if (typeof window === "undefined") return;
+export function hydrateWorkspaceFromServerState(
+  serverState: Partial<DemoWorkspaceState> | null | undefined
+): void {
+  if (typeof window === "undefined" || !serverState) return;
+  const normalized = normalizeState(serverState);
+  writeState(normalized);
+}
+
+/**
+ * Fetches authoritative server database state into the client store so
+ * refreshes, role switches, and multi-tab sessions stay 100% synced.
+ */
+export async function syncWorkspaceFromServer(): Promise<DemoWorkspaceState | null> {
+  if (typeof window === "undefined") return null;
   try {
     const res = await fetch("/api/workspace", { cache: "no-store" });
-    if (!res.ok) return;
+    if (!res.ok) return null;
     const data = (await res.json()) as {
       state?: Partial<DemoWorkspaceState>;
     };
     if (data.state) {
-      writeState(normalizeState(data.state));
+      const normalized = normalizeState(data.state);
+      writeState(normalized);
+      return normalized;
     }
+    return null;
   } catch {
-    // Ignore transient errors
+    return null;
   }
 }
 
 /**
  * SSR-safe React 19 hook returning the synchronized workspace state.
+ * Accepts an optional server-fetched snapshot so SSR and client initial render
+ * match without flashing empty states on reload.
  */
-export function useWorkspaceStore(): DemoWorkspaceState {
+export function useWorkspaceStore(
+  initialState?: Partial<DemoWorkspaceState>
+): DemoWorkspaceState {
   const version = useSyncExternalStore(
     subscribeWorkspaceStore,
     getWorkspaceStoreVersion,
@@ -232,9 +299,11 @@ export function useWorkspaceStore(): DemoWorkspaceState {
   );
 
   return useMemo<DemoWorkspaceState>(() => {
-    if (version < 0) return EMPTY_STATE;
+    if (version < 0 || (stateVersion === 0 && initialState)) {
+      return initialState ? normalizeState(initialState) : EMPTY_STATE;
+    }
     return ensureMemoryHydrated();
-  }, [version]);
+  }, [version, initialState]);
 }
 
 /* ─────────────────────────── Selectors ─────────────────────────── */
@@ -472,6 +541,7 @@ export function selectActiveRemediations(
 /* ─────────────────────────── Mutations ─────────────────────────── */
 
 export function addOrJoinCourseInStore(course: CourseCardItem): void {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => {
     if (prev.customCourses.some((c) => c.id === course.id)) {
       return prev;
@@ -481,12 +551,16 @@ export function addOrJoinCourseInStore(course: CourseCardItem): void {
       customCourses: [course, ...prev.customCourses],
     };
   });
-  void persistMutationToServer({ type: "add_or_join_course", course });
+  void persistMutationToServer(
+    { type: "add_or_join_course", course },
+    { syncBack: true, rollbackState }
+  );
 }
 
 export async function addOrJoinCourseAsync(
   course: CourseCardItem
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<WorkspaceMutationResult> {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => {
     if (prev.customCourses.some((c) => c.id === course.id)) {
       return prev;
@@ -496,7 +570,10 @@ export async function addOrJoinCourseAsync(
       customCourses: [course, ...prev.customCourses],
     };
   });
-  return persistMutationToServer({ type: "add_or_join_course", course });
+  return persistMutationToServer(
+    { type: "add_or_join_course", course },
+    { syncBack: true, rollbackState }
+  );
 }
 
 export async function joinByInviteCodeAsync(
@@ -519,7 +596,8 @@ export async function joinByInviteCodeAsync(
 export function updateCourseMetaInStore(
   courseId: string,
   patch: Partial<Pick<CourseCardItem, "inviteCode" | "workspaceMode">>
-): void {
+): Promise<WorkspaceMutationResult> {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => ({
     ...prev,
     courseOverrides: {
@@ -530,7 +608,10 @@ export function updateCourseMetaInStore(
       },
     },
   }));
-  persistMutationToServer({ type: "update_course_meta", courseId, patch });
+  return persistMutationToServer(
+    { type: "update_course_meta", courseId, patch },
+    { syncBack: true, rollbackState }
+  );
 }
 
 /**
@@ -543,21 +624,67 @@ export function recordInspectedDocumentInStore(params: {
   slides: SlideDocument[];
   items: DocumentInspectionItem[];
 }): void {
-  updateState((prev) => ({
-    ...prev,
-    customDocuments: [
-      { ...params.document, courseId: params.courseId },
-      ...prev.customDocuments.filter((d) => d.id !== params.document.id),
-    ],
-    slidesByDocId: {
-      ...prev.slidesByDocId,
-      [params.document.id]: params.slides,
-    },
-    itemsByDocId: {
-      ...prev.itemsByDocId,
-      [params.document.id]: params.items,
-    },
-  }));
+  updateState((prev) => {
+    const nextWithDoc: DemoWorkspaceState = {
+      ...prev,
+      customDocuments: [
+        { ...params.document, courseId: params.courseId },
+        ...prev.customDocuments.filter((d) => d.id !== params.document.id),
+      ],
+      slidesByDocId: {
+        ...prev.slidesByDocId,
+        [params.document.id]: params.slides,
+      },
+      itemsByDocId: {
+        ...prev.itemsByDocId,
+        [params.document.id]: params.items,
+      },
+    };
+
+    const courseDocs = selectDocumentsByCourseId(
+      nextWithDoc,
+      params.courseId,
+      []
+    );
+    if (courseDocs.length === 0) return nextWithDoc;
+
+    const totalSlides = courseDocs.reduce((s, d) => s + d.slideCount, 0);
+    const totalEquations = courseDocs.reduce((s, d) => s + d.equationsTotal, 0);
+    const avgReadiness = Math.round(
+      courseDocs.reduce((s, d) => s + d.readinessScore, 0) / courseDocs.length
+    );
+    const allPublished = courseDocs.every((d) => d.status === "published");
+    const firstDocId = courseDocs[0]?.id ?? params.document.id;
+
+    return {
+      ...nextWithDoc,
+      customCourses: nextWithDoc.customCourses.map((c) =>
+        c.id === params.courseId
+          ? {
+              ...c,
+              deckCount: courseDocs.length,
+              slideCount: totalSlides,
+              equationCount: totalEquations,
+              readinessScore: avgReadiness,
+              status: allPublished ? "verified" : "reviewing",
+              featuredDocId: c.featuredDocId || firstDocId,
+            }
+          : c
+      ),
+      courseOverrides: {
+        ...nextWithDoc.courseOverrides,
+        [params.courseId]: {
+          ...(nextWithDoc.courseOverrides[params.courseId] ?? {}),
+          deckCount: courseDocs.length,
+          slideCount: totalSlides,
+          equationCount: totalEquations,
+          readinessScore: avgReadiness,
+          status: allPublished ? "verified" : "reviewing",
+          featuredDocId: firstDocId,
+        },
+      },
+    };
+  });
 }
 
 export function recordUploadedDocumentInStore(
@@ -566,12 +693,12 @@ export function recordUploadedDocumentInStore(
   slides: SlideDocument[] = [],
   items?: DocumentInspectionItem[]
 ): void {
-  if (items && items.length > 0) {
+  if (slides.length > 0 || items !== undefined) {
     recordInspectedDocumentInStore({
       courseId,
       document: newDoc,
       slides,
-      items,
+      items: items ?? [],
     });
     return;
   }
@@ -592,8 +719,9 @@ export function updateInspectionItemInStore(params: {
   fallbackItems: readonly DocumentInspectionItem[];
   itemId: string;
   patch: Partial<DocumentInspectionItem>;
-}): void {
+}): Promise<WorkspaceMutationResult> {
   const { courseId, docId, fallbackDoc, fallbackItems, itemId, patch } = params;
+  const rollbackState = captureStateSnapshot();
 
   updateState((prev) => {
     const currentItems = selectInspectionItems(prev, docId, fallbackItems);
@@ -695,29 +823,46 @@ export function updateInspectionItemInStore(params: {
     };
   });
 
-  persistMutationToServer({
-    type: "update_inspection_item",
-    courseId,
-    docId,
-    itemId,
-    patch,
-  });
+  return persistMutationToServer(
+    {
+      type: "update_inspection_item",
+      courseId,
+      docId,
+      itemId,
+      patch,
+    },
+    { rollbackState }
+  );
 }
 
-export function publishDocumentInStore(
-  courseId: string,
-  docId: string,
-  fallbackDoc: CourseDocumentItem
-): Promise<{ ok: boolean }> {
+export function syncPublishedDocumentFromServer(params: {
+  courseId: string;
+  docId: string;
+  fallbackDoc: CourseDocumentItem;
+  versionNumber?: number;
+  serverState?: Partial<DemoWorkspaceState>;
+}): void {
+  if (params.serverState) {
+    writeState(normalizeState(params.serverState));
+    return;
+  }
   updateState((prev) => {
-    const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
+    const currentDoc = selectDocumentById(
+      prev,
+      params.courseId,
+      params.docId,
+      params.fallbackDoc
+    );
+    const nextVersion =
+      params.versionNumber ?? (currentDoc.publishedVersion ?? 0) + 1;
     return {
       ...prev,
       documentOverrides: {
         ...prev.documentOverrides,
-        [docId]: {
-          ...(prev.documentOverrides[docId] ?? {}),
+        [params.docId]: {
+          ...(prev.documentOverrides[params.docId] ?? {}),
           status: "published",
+          publishedVersion: nextVersion,
           readinessScore: 100,
           equationsVerified: currentDoc.equationsTotal,
           updatedAt: "Just published",
@@ -725,11 +870,28 @@ export function publishDocumentInStore(
       },
     };
   });
+}
 
-  return persistMutationToServer(
+export async function publishDocumentInStore(
+  courseId: string,
+  docId: string,
+  fallbackDoc: CourseDocumentItem
+): Promise<{ ok: boolean; error?: string }> {
+  const res = await persistMutationToServer(
     { type: "publish_document", courseId, docId },
     { syncBack: true }
   );
+  if (!res.ok) {
+    return res;
+  }
+  if (!res.state) {
+    syncPublishedDocumentFromServer({
+      courseId,
+      docId,
+      fallbackDoc,
+    });
+  }
+  return res;
 }
 
 export function submitStudentFlagInStore(params: {
@@ -741,7 +903,7 @@ export function submitStudentFlagInStore(params: {
   categoryLabel: string;
   note: string;
   reportedBy: string;
-}): void {
+}): Promise<WorkspaceMutationResult> {
   const {
     courseId,
     doc,
@@ -752,6 +914,7 @@ export function submitStudentFlagInStore(params: {
     note,
     reportedBy,
   } = params;
+  const rollbackState = captureStateSnapshot();
 
   updateState((prev) => {
     const currentItems = selectInspectionItems(prev, doc.id, fallbackItems);
@@ -824,7 +987,7 @@ export function submitStudentFlagInStore(params: {
     };
   });
 
-  void persistMutationToServer(
+  return persistMutationToServer(
     {
       type: "submit_student_flag",
       courseId,
@@ -835,17 +998,18 @@ export function submitStudentFlagInStore(params: {
       note,
       reportedBy,
     },
-    { syncBack: true }
+    { syncBack: true, rollbackState }
   );
 }
 
-export function toggleCourseFlagStatusInStore(params: {
+export async function toggleCourseFlagStatusInStore(params: {
   courseId: string;
   fallbackFlags: readonly CourseFlagItem[];
   flagId: string;
   resolvedBy: string;
-}): CourseFlagItem | null {
+}): Promise<WorkspaceMutationResult & { updatedTarget: CourseFlagItem | null }> {
   const { courseId, fallbackFlags, flagId, resolvedBy } = params;
+  const rollbackState = captureStateSnapshot();
   let updatedTarget: CourseFlagItem | null = null;
 
   updateState((prev) => {
@@ -917,23 +1081,27 @@ export function toggleCourseFlagStatusInStore(params: {
     };
   });
 
-  void persistMutationToServer(
+  const result = await persistMutationToServer(
     {
       type: "toggle_course_flag",
       courseId,
       flagId,
       resolvedBy,
     },
-    { syncBack: true }
+    { syncBack: true, rollbackState }
   );
 
-  return updatedTarget;
+  return {
+    ...result,
+    updatedTarget: result.ok ? updatedTarget : null,
+  };
 }
 
 export function addCourseMemberInStore(
   courseId: string,
   member: CourseMemberItem
-): void {
+): Promise<WorkspaceMutationResult> {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => {
     const existing = selectMembersByCourseId(
       prev,
@@ -949,9 +1117,9 @@ export function addCourseMemberInStore(
     };
   });
 
-  void persistMutationToServer(
+  return persistMutationToServer(
     { type: "add_member", courseId, member },
-    { syncBack: true }
+    { syncBack: true, rollbackState }
   );
 }
 
@@ -959,7 +1127,8 @@ export function updateCourseMemberRoleInStore(
   courseId: string,
   memberId: string,
   role: CourseRole
-): void {
+): Promise<WorkspaceMutationResult> {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => {
     const existing = selectMembersByCourseId(
       prev,
@@ -979,18 +1148,22 @@ export function updateCourseMemberRoleInStore(
     };
   });
 
-  persistMutationToServer({
-    type: "update_member_role",
-    courseId,
-    memberId,
-    role,
-  });
+  return persistMutationToServer(
+    {
+      type: "update_member_role",
+      courseId,
+      memberId,
+      role,
+    },
+    { syncBack: true, rollbackState }
+  );
 }
 
 export function removeCourseMemberInStore(
   courseId: string,
   memberId: string
-): void {
+): Promise<WorkspaceMutationResult> {
+  const rollbackState = captureStateSnapshot();
   updateState((prev) => {
     const existing = selectMembersByCourseId(
       prev,
@@ -1006,25 +1179,35 @@ export function removeCourseMemberInStore(
     };
   });
 
-  persistMutationToServer({ type: "remove_member", courseId, memberId });
+  return persistMutationToServer(
+    { type: "remove_member", courseId, memberId },
+    { syncBack: true, rollbackState }
+  );
 }
 
 export function resetDemoWorkspaceStore(options?: {
   resetTour?: boolean;
-}): void {
-  if (typeof window === "undefined") return;
+}): Promise<WorkspaceMutationResult> {
+  if (typeof window === "undefined") {
+    return Promise.resolve({ ok: true });
+  }
+  const rollbackState = captureStateSnapshot();
   memoryState = EMPTY_STATE;
   stateVersion += 1;
   try {
     window.localStorage.removeItem(DEMO_WORKSPACE_STORAGE_KEY);
     if (options?.resetTour) {
       window.localStorage.removeItem("equadoc_tour_progress_v1");
+      window.localStorage.removeItem("equadoc_tour_progress_v2");
     }
     window.dispatchEvent(new Event(WORKSPACE_STORE_EVENT));
   } catch {
     // Ignore
   }
-  persistMutationToServer({ type: "reset_all" });
+  return persistMutationToServer(
+    { type: "reset_all" },
+    { syncBack: true, rollbackState }
+  );
 }
 
 export async function loadFullDemoWorkspace(): Promise<{

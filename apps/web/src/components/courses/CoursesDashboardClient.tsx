@@ -36,37 +36,38 @@ import {
 import { WorkspaceRightPanel } from "@/components/courses/WorkspaceRightPanel";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
-  signOutCompletely,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
+import {
+  canReviewAndEdit,
+  canUploadDocument,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
 import {
   JOINABLE_DEMO_CODES,
   WEEKLY_SCHEDULE,
-  canCreateOrUpload,
   type CourseCardItem,
+  type WeeklyScheduleDay,
 } from "@/lib/mock-data";
 import {
   addOrJoinCourseAsync,
   clearClientWorkspaceCache,
+  hydrateWorkspaceFromServerState,
   joinByInviteCodeAsync,
   loadFullDemoWorkspace,
   resetDemoWorkspaceStore,
   selectActiveRemediations,
   selectAllCourses,
   selectDocumentsByCourseId,
+  selectMembersByCourseId,
   selectTotalOpenFlags,
   syncWorkspaceFromServer,
   useWorkspaceStore,
+  type DemoWorkspaceState,
 } from "@/lib/demo-store";
+import { signOutCompletely } from "@/lib/demo-auth";
 import {
   SAMPLE_STARTER_COURSE_TEMPLATE,
   seedOneSamplePptxDeck,
@@ -76,8 +77,22 @@ import type { HealthResponse } from "@/types/worker";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 const PANEL_EASE = [0.22, 1, 0.36, 1] as const;
+
+export interface CoursesDashboardClientProps {
+  initialSession?: DemoSession | null;
+  initialWorkspace?: DemoWorkspaceState;
+  initialSchedule?: readonly WeeklyScheduleDay[];
+  initialScheduleMonth?: string;
+}
+
+const ROLE_SWITCH_LABELS: Record<string, string> = {
+  assistant: "Teaching Assistant",
+  volunteer: "Peer Volunteer",
+  student: "Student Reader",
+  lecturer: "Course Lecturer",
+};
 
 function subscribeXlMedia(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
@@ -91,27 +106,29 @@ function getXlMediaSnapshot(): boolean {
   return window.matchMedia("(min-width: 1280px)").matches;
 }
 
-export function CoursesDashboardClient() {
+export function CoursesDashboardClient({
+  initialSession = null,
+  initialWorkspace,
+  initialSchedule,
+  initialScheduleMonth,
+}: CoursesDashboardClientProps) {
   const router = useRouter();
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
+  const { session, isSessionResolved } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
-
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useWorkspaceStore(initialWorkspace);
   const courses = useMemo(
     () => selectAllCourses(workspaceState),
     [workspaceState]
+  );
+  const allDocuments = useMemo(
+    () =>
+      courses.flatMap((course) =>
+        selectDocumentsByCourseId(workspaceState, course.id, [])
+      ),
+    [courses, workspaceState]
   );
   const activeRemediations = useMemo(
     () => selectActiveRemediations(workspaceState),
@@ -134,8 +151,23 @@ export function CoursesDashboardClient() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const loadingDemoRef = useRef(false);
 
-  const allowCreate = canCreateOrUpload(session.role);
-  const firstCourse = courses[0] ?? null;
+  const sidebarCourse = useMemo(() => {
+    const uploadable = courses.find((c) => {
+      const members = selectMembersByCourseId(workspaceState, c.id, []);
+      const role = resolveClientCourseRole({ session, courseMembers: members });
+      return canUploadDocument(role, c.workspaceMode);
+    });
+    return uploadable ?? courses[0] ?? null;
+  }, [courses, workspaceState, session]);
+  const sidebarCourseRole = useMemo(() => {
+    if (!sidebarCourse) return session.role;
+    const members = selectMembersByCourseId(workspaceState, sidebarCourse.id, []);
+    return resolveClientCourseRole({ session, courseMembers: members });
+  }, [sidebarCourse, workspaceState, session]);
+  const allowReviewTools = sidebarCourse
+    ? canReviewAndEdit(sidebarCourseRole)
+    : canReviewAndEdit(session.role);
+  const firstCourse = sidebarCourse;
   const firstCourseDocs = useMemo(
     () =>
       firstCourse
@@ -191,15 +223,15 @@ export function CoursesDashboardClient() {
   }, [router, showToast]);
 
   const handleEmptySidebarUpload = useCallback(() => {
-    setActiveModal(allowCreate ? "create" : "join");
-  }, [allowCreate]);
+    setActiveModal("create");
+  }, []);
 
   const { openMobileMenu } = useWorkspaceShell({
     activeNav: "courses",
     currentCourseId: firstCourse?.id ?? "",
     currentDocId: firstDocId,
     openFlagCount: totalOpenFlags,
-    allowStaffTools: allowCreate,
+    allowStaffTools: allowReviewTools,
     onOpenUpload: courses.length === 0 ? handleEmptySidebarUpload : undefined,
     onLoadFullDemo: courses.length === 0 ? () => void handleLoadFullDemo() : undefined,
   });
@@ -227,11 +259,30 @@ export function CoursesDashboardClient() {
     }
   }, [showRightPanel]);
 
-  // Sync live Supabase auth session, workspace DB, and worker/DB health indicators
+  // Sync initial SSR snapshot + worker/DB health indicators + optional role-switch notice
   useEffect(() => {
     let active = true;
-    void syncAuthSessionFromServer();
-    void syncWorkspaceFromServer();
+    if (initialWorkspace) {
+      hydrateWorkspaceFromServerState(initialWorkspace);
+    } else {
+      void syncWorkspaceFromServer();
+    }
+    const params = new URLSearchParams(window.location.search);
+    const switchedRole = params.get("roleSwitched");
+    if (switchedRole) {
+      const label = ROLE_SWITCH_LABELS[switchedRole] ?? switchedRole;
+      params.delete("roleSwitched");
+      const nextUrl = params.toString()
+        ? `${window.location.pathname}?${params.toString()}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", nextUrl);
+      window.setTimeout(() => {
+        if (!active) return;
+        showToast(
+          `Switched to ${label} view. Returning to Courses because that role is not enrolled in the previous workspace.`
+        );
+      }, 0);
+    }
     void fetch("/api/workspace", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
       .then(
@@ -250,7 +301,7 @@ export function CoursesDashboardClient() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [initialWorkspace, showToast]);
 
   // Keyboard shortcut: Cmd/Ctrl + K focuses course search
   useEffect(() => {
@@ -286,27 +337,6 @@ export function CoursesDashboardClient() {
     window.setTimeout(() => {
       clearClientWorkspaceCache();
     }, 150);
-  };
-
-  const handleSwitchDemoRole = async (account: DemoAccount) => {
-    if (isSupabaseConfigured()) {
-      try {
-        clearClientWorkspaceCache();
-        await signInWithSupabaseDemoPersona(account.role);
-        await syncWorkspaceFromServer();
-        showToast(`Switched Supabase session to ${account.roleLabel}.`);
-        router.refresh();
-        return;
-      } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Could not switch demo persona."
-        );
-        return;
-      }
-    }
-    const nextSession = buildSessionFromAccount(account);
-    saveDemoSession(nextSession);
-    showToast(`Switched active demo role to ${account.roleLabel}.`);
   };
 
   const handleAddSamplePptx = async (
@@ -360,8 +390,12 @@ export function CoursesDashboardClient() {
     }
   };
 
-  const handleResetWorkspace = () => {
-    resetDemoWorkspaceStore({ resetTour: true });
+  const handleResetWorkspace = async () => {
+    const res = await resetDemoWorkspaceStore({ resetTour: true });
+    if (!res.ok) {
+      showToast(res.error || "Could not reset workspace in database.");
+      return;
+    }
     setSearchQuery("");
     setFilterMode("all");
     showToast("Workspace reset to clean empty state (0 courses, 0 decks).");
@@ -380,6 +414,7 @@ export function CoursesDashboardClient() {
       courseName: payload.courseName,
       department: "STEM",
       coordinator: session.user.full_name,
+      createdBy: session.user.id,
       assistantCount: 1,
       workspaceMode: payload.workspaceMode,
       inviteCode: `${payload.courseCode.slice(0, 4)}26`,
@@ -395,11 +430,11 @@ export function CoursesDashboardClient() {
     const res = await addOrJoinCourseAsync(newCourse);
     if (!res.ok) {
       showToast(res.error || "Could not create course in database.");
-      return;
+      return res;
     }
-    showToast(
-      `Created blank course ${newCourse.courseCode}. Open it to upload slides or add 1 sample .pptx.`
-    );
+    showToast(`Created ${newCourse.courseCode}. Opening workspace...`);
+    router.push(ROUTES.courseDetail(newCourse.id));
+    return res;
   };
 
   const handleJoinCourse = async (
@@ -568,17 +603,15 @@ export function CoursesDashboardClient() {
                   <span>Join Code</span>
                 </button>
 
-                {/* Create Course Primary Action */}
-                {allowCreate && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveModal("create")}
-                    className="inline-flex min-h-[2.5rem] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] sm:flex-none"
-                  >
-                    <Plus aria-hidden="true" className="h-4 w-4" />
-                    <span>Create Course</span>
-                  </button>
-                )}
+                {/* Create Course Primary Action (All roles: Classroom Official for staff, Private Study for Volunteer/Reader) */}
+                <button
+                  type="button"
+                  onClick={() => setActiveModal("create")}
+                  className="inline-flex min-h-[2.5rem] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853] sm:flex-none"
+                >
+                  <Plus aria-hidden="true" className="h-4 w-4" />
+                  <span>Create Course</span>
+                </button>
               </div>
 
               {/* Re-open Right Panel Button when collapsed */}
@@ -637,8 +670,8 @@ export function CoursesDashboardClient() {
               </div>
             )}
 
-            {/* Section 1: Continue Remediation (Staff only, when >= 1 active deck is in review) */}
-            {allowCreate && activeRemediations.length > 0 && (
+            {/* Section 1: Continue Remediation (Staff & Volunteers only, when >= 1 active deck is in review) */}
+            {allowReviewTools && activeRemediations.length > 0 && (
               <ContinueRemediationRow items={activeRemediations} />
             )}
 
@@ -646,7 +679,7 @@ export function CoursesDashboardClient() {
             <CourseCardGrid
               courses={filteredCourses}
               totalCourseCount={courses.length}
-              allowCreate={allowCreate}
+              allowCreate={true}
               isSeedingSample={isSeedingSample}
               isLoadingDemo={isLoadingDemo}
               demoProgressLabel={demoProgressLabel}
@@ -712,11 +745,13 @@ export function CoursesDashboardClient() {
             >
               <WorkspaceRightPanel
                 session={session}
+                isSessionResolved={isSessionResolved}
                 courses={courses}
-                schedule={WEEKLY_SCHEDULE}
+                documents={allDocuments}
+                schedule={initialSchedule ?? WEEKLY_SCHEDULE}
+                scheduleMonth={initialScheduleMonth ?? "Dec 2026"}
                 openFlagCount={totalOpenFlags}
                 isLoadingDemo={isLoadingDemo}
-                onSwitchDemoRole={handleSwitchDemoRole}
                 onLoadFullDemo={() => void handleLoadFullDemo()}
                 onResetWorkspace={
                   courses.length > 0 ? handleResetWorkspace : undefined
@@ -740,6 +775,7 @@ export function CoursesDashboardClient() {
       {/* Native <dialog> Modals for Create Course & Join Code */}
       <CourseActionModals
         activeModal={activeModal}
+        userRole={session.role}
         onClose={() => setActiveModal(null)}
         onCreateCourse={handleCreateCourse}
         onJoinCourse={handleJoinCourse}

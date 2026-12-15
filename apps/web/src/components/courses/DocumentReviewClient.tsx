@@ -2,11 +2,9 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type FormEvent,
 } from "react";
 import Link from "next/link";
@@ -14,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -29,8 +28,11 @@ import {
   Send,
   ShieldCheck,
   Sigma,
+  Table2,
   Volume2,
 } from "lucide-react";
+import { ChartTableEditorCard } from "@/components/courses/ChartTableEditorCard";
+import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
@@ -39,42 +41,47 @@ import {
 } from "@/components/ui/workspace-motion";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
-  DEMO_ACCOUNTS,
-  buildSessionFromAccount,
-  getDemoSessionSnapshot,
-  saveDemoSession,
-  signInWithSupabaseDemoPersona,
-  subscribeDemoSession,
-  syncAuthSessionFromServer,
-  type DemoAccount,
-  type DemoSession,
-} from "@/lib/demo-auth";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+  getDefaultDemoSession,
+  useWorkspaceSession,
+} from "@/components/courses/use-workspace-session";
+import { type DemoSession } from "@/lib/demo-auth";
+import {
+  getCourseRoleCapabilities,
+  resolveClientCourseRole,
+} from "@/lib/rbac";
 import { useReviewHotkeys } from "@/lib/hotkeys";
 import {
-  canCreateOrUpload,
-  getFlagsByCourseId,
   type CourseCardItem,
   type CourseDocumentItem,
+  type CourseFlagItem,
+  type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
-  publishDocumentInStore,
   recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentById,
   selectFlagsByCourseId,
   selectInspectionItems,
+  selectMembersByCourseId,
+  syncPublishedDocumentFromServer,
   updateInspectionItemInStore,
+  flushPendingWorkspaceMutations,
   useWorkspaceStore,
+  type DemoWorkspaceState,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
+import { classifyIssueDiagnostic } from "@/lib/diagnostics";
+import {
+  analyzeFormulaRisk,
+  buildHighlightedLatexSegments,
+} from "@/lib/formula-risk";
 import { formatHumanQualityNote } from "@/lib/quality-notes";
 import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import {
   isFormulaIssue,
-  type CourseRole,
+  type ChartTableData,
   type IssueType,
 } from "@/types/database";
 
@@ -85,9 +92,12 @@ export interface DocumentReviewClientProps {
   document: CourseDocumentItem;
   initialItems: readonly DocumentInspectionItem[];
   initialItemId?: string;
+  initialMembers?: readonly CourseMemberItem[];
+  initialFlags?: readonly CourseFlagItem[];
+  initialSession?: DemoSession | null;
 }
 
-const DEFAULT_SESSION: DemoSession = buildSessionFromAccount(DEMO_ACCOUNTS[0]);
+const DEFAULT_SESSION: DemoSession = getDefaultDemoSession(0);
 
 const LATEX_SNIPPETS: readonly { label: string; snippet: string }[] = [
   { label: "Integral", snippet: String.raw`\int_{a}^{b} ` },
@@ -96,6 +106,23 @@ const LATEX_SNIPPETS: readonly { label: string; snippet: string }[] = [
   { label: "Sum", snippet: String.raw`\sum_{i=1}^{n} ` },
   { label: "XOR", snippet: String.raw`\oplus ` },
 ] as const;
+
+function findNextPendingAfter(
+  items: readonly DocumentInspectionItem[],
+  currentId: string
+): DocumentInspectionItem | null {
+  const idx = items.findIndex((item) => item.id === currentId);
+  if (idx === -1) {
+    return items.find((item) => item.status !== "verified") ?? null;
+  }
+  for (let offset = 1; offset < items.length; offset += 1) {
+    const candidate = items[(idx + offset) % items.length];
+    if (candidate.status !== "verified") {
+      return candidate;
+    }
+  }
+  return null;
+}
 
 function getIssueTypeLabel(issueType: IssueType): string {
   switch (issueType) {
@@ -240,6 +267,9 @@ export function DocumentReviewClient({
   document: initialDoc,
   initialItems,
   initialItemId,
+  initialMembers = [],
+  initialFlags = [],
+  initialSession = null,
 }: DocumentReviewClientProps) {
   const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
@@ -248,24 +278,10 @@ export function DocumentReviewClient({
 
   useWorkspaceEntrance(mainRef);
 
-  const rawSession = useSyncExternalStore(
-    subscribeDemoSession,
-    getDemoSessionSnapshot,
-    () => null
-  );
-
-  useEffect(() => {
-    void syncAuthSessionFromServer();
-  }, []);
-
-  const session = useMemo<DemoSession>(() => {
-    if (!rawSession) return DEFAULT_SESSION;
-    try {
-      return JSON.parse(rawSession) as DemoSession;
-    } catch {
-      return DEFAULT_SESSION;
-    }
-  }, [rawSession]);
+  const { session } = useWorkspaceSession({
+    initialSession,
+    defaultSession: DEFAULT_SESSION,
+  });
 
   const workspaceState = useWorkspaceStore();
   const course = useMemo(
@@ -283,12 +299,25 @@ export function DocumentReviewClient({
   );
   const courseOpenFlagCount = useMemo(
     () =>
-      selectFlagsByCourseId(
-        workspaceState,
-        course.id,
-        getFlagsByCourseId(course.id)
-      ).filter((f) => f.status === "open").length,
-    [workspaceState, course.id]
+      selectFlagsByCourseId(workspaceState, course.id, initialFlags).filter(
+        (f) => f.status === "open"
+      ).length,
+    [workspaceState, course.id, initialFlags]
+  );
+  const courseMembers = useMemo(
+    () => selectMembersByCourseId(workspaceState, course.id, initialMembers),
+    [workspaceState, course.id, initialMembers]
+  );
+  const effectiveRole = resolveClientCourseRole({
+    session,
+    courseMembers,
+  });
+  const isCourseCreator =
+    Boolean(course.createdBy) && course.createdBy === session.user.id;
+  const caps = getCourseRoleCapabilities(
+    effectiveRole,
+    course.workspaceMode,
+    isCourseCreator
   );
 
   const [draftById, setDraftById] = useState<Record<string, string>>(() => {
@@ -309,6 +338,16 @@ export function DocumentReviewClient({
   });
 
   const [hotkeysEnabled, setHotkeysEnabled] = useState(true);
+  const [chartTableById, setChartTableById] = useState<
+    Record<string, ChartTableData | null>
+  >(() => {
+    const initial: Record<string, ChartTableData | null> = {};
+    for (const item of initialItems) {
+      if (item.chartTable) initial[item.id] = item.chartTable;
+    }
+    return initial;
+  });
+  const [tableToggleById, setTableToggleById] = useState<Record<string, boolean>>({});
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
@@ -318,8 +357,10 @@ export function DocumentReviewClient({
     text: string;
   } | null>(null);
 
-  const allowEdit = canCreateOrUpload(session.role);
-  const isStudent = session.role === "student";
+  const allowEdit = caps.canReview;
+  const allowPublish = caps.canPublish;
+  const allowUpload = caps.canUpload;
+  const isStudent = !allowEdit;
 
   const filteredItems = useMemo(() => {
     if (queueTab === "action") {
@@ -332,10 +373,15 @@ export function DocumentReviewClient({
   }, [items, queueTab]);
 
   const activeItem = useMemo(() => {
+    if (queueTab !== "all" && filteredItems.length > 0) {
+      return (
+        filteredItems.find((item) => item.id === selectedId) ?? filteredItems[0]
+      );
+    }
     const exact = items.find((item) => item.id === selectedId);
     if (exact) return exact;
     return filteredItems[0] ?? items[0] ?? null;
-  }, [items, filteredItems, selectedId]);
+  }, [items, filteredItems, selectedId, queueTab]);
 
   const currentFilteredIndex = useMemo(() => {
     if (!activeItem) return -1;
@@ -373,7 +419,37 @@ export function DocumentReviewClient({
     ? (draftById[activeItem.id] ?? activeItem.latexOrText)
     : "";
 
+  const activeChartTable: ChartTableData | null = activeItem
+    ? chartTableById[activeItem.id] !== undefined
+      ? chartTableById[activeItem.id]
+      : (activeItem.chartTable ?? null)
+    : null;
+
+  const showChartTableCard = activeItem
+    ? activeItem.issueType === "chart_image" ||
+      Boolean(activeChartTable) ||
+      Boolean(tableToggleById[activeItem.id])
+    : false;
+
   const isFormula = activeItem ? isFormulaIssue(activeItem.issueType) : false;
+
+  const formulaRisk = useMemo(
+    () => (isFormula ? analyzeFormulaRisk(activeDraft) : null),
+    [isFormula, activeDraft]
+  );
+
+  const riskSegments = useMemo(
+    () =>
+      formulaRisk
+        ? buildHighlightedLatexSegments(activeDraft, formulaRisk.tokens)
+        : [],
+    [formulaRisk, activeDraft]
+  );
+
+  const activeDiagnostic = useMemo(
+    () => (activeItem ? classifyIssueDiagnostic(activeItem) : null),
+    [activeItem]
+  );
 
   const sourceCompile = useMemo(() => {
     if (!activeItem || !isFormulaIssue(activeItem.issueType)) return null;
@@ -429,6 +505,13 @@ export function DocumentReviewClient({
     editorRef.current?.focus();
   }, []);
 
+  const handleSelectRiskRange = useCallback((start: number, end: number) => {
+    const textarea = editorRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.setSelectionRange(start, end);
+  }, []);
+
   const handleVerifyActive = useCallback(async () => {
     if (!activeItem || isStudent || isSubmitting) return;
 
@@ -482,15 +565,27 @@ export function DocumentReviewClient({
       return;
     }
 
+    if (activeChartTable) {
+      if (activeChartTable.headers.some((h) => h.trim().length === 0)) {
+        setEditorError(
+          "Every column header in the Semantic Chart Data Table must be filled before verifying."
+        );
+        return;
+      }
+    }
+
     const verifiedPatch = {
       latexOrText: trimmed,
       temmlCompilePassed: true,
       status: "verified" as const,
       verifiedBy: session.user.full_name,
       flagNote: undefined,
+      ...(chartTableById[activeItem.id] !== undefined || activeChartTable
+        ? { chartTable: activeChartTable }
+        : {}),
     };
 
-    updateInspectionItemInStore({
+    const saveRes = await updateInspectionItemInStore({
       courseId: course.id,
       docId: doc.id,
       fallbackDoc: initialDoc,
@@ -498,6 +593,15 @@ export function DocumentReviewClient({
       itemId: activeItem.id,
       patch: verifiedPatch,
     });
+    if (!saveRes.ok) {
+      setStatusMessage({
+        tone: "locked",
+        text:
+          saveRes.error ??
+          "Could not save verification to database. Please try again.",
+      });
+      return;
+    }
 
     const updatedItems = items.map((item) =>
       item.id === activeItem.id ? { ...item, ...verifiedPatch } : item
@@ -509,9 +613,7 @@ export function DocumentReviewClient({
         (item.status !== "verified" || !item.temmlCompilePassed)
     ).length;
 
-    const nextPending = updatedItems.find(
-      (item) => item.id !== activeItem.id && item.status !== "verified"
-    );
+    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
 
     if (remainingBlocking === 0) {
       setStatusMessage({
@@ -527,10 +629,14 @@ export function DocumentReviewClient({
 
     if (nextPending) {
       setSelectedId(nextPending.id);
+    } else if (queueTab === "action") {
+      setQueueTab("all");
     }
   }, [
     activeItem,
     activeDraft,
+    activeChartTable,
+    chartTableById,
     course.id,
     doc.id,
     initialDoc,
@@ -538,6 +644,7 @@ export function DocumentReviewClient({
     isStudent,
     isSubmitting,
     items,
+    queueTab,
     session.user.full_name,
   ]);
 
@@ -564,12 +671,16 @@ export function DocumentReviewClient({
       ...prev,
       [activeItem.id]: activeItem.latexOrText,
     }));
+    setChartTableById((prev) => ({
+      ...prev,
+      [activeItem.id]: activeItem.chartTable ?? null,
+    }));
     setEditorError(null);
   };
 
-  const handleMarkPending = () => {
+  const handleMarkPending = async () => {
     if (!activeItem || isStudent) return;
-    updateInspectionItemInStore({
+    const saveRes = await updateInspectionItemInStore({
       courseId: course.id,
       docId: doc.id,
       fallbackDoc: initialDoc,
@@ -577,15 +688,24 @@ export function DocumentReviewClient({
       itemId: activeItem.id,
       patch: { status: "pending_review", isDecorative: false, verifiedBy: undefined },
     });
+    if (!saveRes.ok) {
+      setStatusMessage({
+        tone: "locked",
+        text:
+          saveRes.error ??
+          "Could not update verification status in database. Please try again.",
+      });
+      return;
+    }
     setStatusMessage({
       tone: "info",
       text: `Slide ${activeItem.slideNumber} returned to Pending Review.`,
     });
   };
 
-  const handleMarkDecorative = () => {
+  const handleMarkDecorative = async () => {
     if (!activeItem || isStudent) return;
-    updateInspectionItemInStore({
+    const saveRes = await updateInspectionItemInStore({
       courseId: course.id,
       docId: doc.id,
       fallbackDoc: initialDoc,
@@ -598,15 +718,29 @@ export function DocumentReviewClient({
         flagNote: undefined,
       },
     });
-    const nextPending = items.find(
-      (item) => item.id !== activeItem.id && item.status !== "verified"
+    if (!saveRes.ok) {
+      setStatusMessage({
+        tone: "locked",
+        text:
+          saveRes.error ??
+          "Could not save decorative mark to database. Please try again.",
+      });
+      return;
+    }
+    const updatedItems = items.map((item) =>
+      item.id === activeItem.id
+        ? { ...item, status: "verified" as const, isDecorative: true }
+        : item
     );
+    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
     setStatusMessage({
       tone: "info",
       text: `Marked Slide ${activeItem.slideNumber} graphic as decorative (omitted from screen-reader output).`,
     });
     if (nextPending) {
       setSelectedId(nextPending.id);
+    } else if (queueTab === "action") {
+      setQueueTab("all");
     }
   };
 
@@ -689,10 +823,19 @@ export function DocumentReviewClient({
   };
 
   const handlePublish = async () => {
+    if (!allowPublish) {
+      setStatusMessage({
+        tone: "locked",
+        text: "Only Course Lecturers and Teaching Assistants can publish in Classroom Official workspaces.",
+      });
+      return;
+    }
     setIsPublishing(true);
     setStatusMessage(null);
 
     try {
+      await flushPendingWorkspaceMutations();
+
       const response = await fetch("/api/documents/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -710,6 +853,8 @@ export function DocumentReviewClient({
       const data = (await response.json()) as {
         published?: boolean;
         error?: string;
+        versionNumber?: number;
+        state?: Partial<DemoWorkspaceState>;
       };
 
       if (!response.ok || !data.published) {
@@ -722,10 +867,18 @@ export function DocumentReviewClient({
         return;
       }
 
-      publishDocumentInStore(course.id, doc.id, initialDoc);
+      syncPublishedDocumentFromServer({
+        courseId: course.id,
+        docId: doc.id,
+        fallbackDoc: initialDoc,
+        versionNumber: data.versionNumber,
+        serverState: data.state,
+      });
+      router.refresh();
+      const publishedVer = data.versionNumber ?? doc.publishedVersion ?? 1;
       setStatusMessage({
         tone: "success",
-        text: "Published to Accessible HTML5 + MathML Reader. Every verified equation is now live for screen-reader navigation.",
+        text: `Published Accessible HTML5 + MathML Edition (v${publishedVer}). Every verified equation is now live for screen-reader navigation.`,
       });
     } catch {
       setStatusMessage({
@@ -737,28 +890,14 @@ export function DocumentReviewClient({
     }
   };
 
-  const handleRoleSwitch = async (account: DemoAccount) => {
-    setStatusMessage(null);
-    setEditorError(null);
-    if (isSupabaseConfigured()) {
-      try {
-        await signInWithSupabaseDemoPersona(account.role);
-        router.refresh();
-        return;
-      } catch {
-        // Fallback below
-      }
-    }
-    saveDemoSession(buildSessionFromAccount(account));
-  };
-
   const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), []);
   const { openMobileMenu } = useWorkspaceShell({
     activeNav: "review",
     currentCourseId: course.id,
     currentDocId: doc.id,
     openFlagCount: courseOpenFlagCount,
-    onOpenUpload: allowEdit ? handleOpenUploadModal : undefined,
+    allowStaffTools: allowEdit,
+    onOpenUpload: allowUpload ? handleOpenUploadModal : undefined,
   });
 
   return (
@@ -815,32 +954,8 @@ export function DocumentReviewClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Compact Demo Role Switcher */}
-            <div
-              role="group"
-              aria-label="Switch active demo role"
-              className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-            >
-              {DEMO_ACCOUNTS.map((account) => {
-                const isCurrent = session.role === (account.role as CourseRole);
-                return (
-                  <button
-                    key={account.role}
-                    type="button"
-                    aria-pressed={isCurrent}
-                    onClick={() => handleRoleSwitch(account)}
-                    className={cn(
-                      "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors",
-                      isCurrent
-                        ? "bg-[#0B5D6B] text-white"
-                        : "text-[#5C646D] hover:text-[#16181A]"
-                    )}
-                  >
-                    {account.roleBadge}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Compact Demo Role Switcher (Auto-restricted to demo personas) */}
+            <DemoRoleSwitcher session={session} activeRole={effectiveRole} />
 
             {/* WCAG 2.1.4 Hotkeys Enable/Disable Toggle */}
             {!isStudent && (
@@ -871,13 +986,58 @@ export function DocumentReviewClient({
                 <span>Open HTML5 Reader</span>
               </Link>
             ) : doc.status === "published" ? (
-              <Link
-                href={ROUTES.documentRead(course.id, doc.id)}
-                className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] bg-[#0A7A5B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#08634A]"
+              <>
+                <Link
+                  href={ROUTES.documentRead(course.id, doc.id)}
+                  className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] bg-[#0A7A5B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#08634A]"
+                >
+                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                  <span>
+                    View Reader (v{doc.publishedVersion ?? 1})
+                  </span>
+                </Link>
+                {allowPublish && (
+                  <button
+                    type="button"
+                    onClick={handlePublish}
+                    disabled={isPublishing}
+                    className={cn(
+                      "inline-flex min-h-[2.375rem] cursor-pointer items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors",
+                      isPublishLocked
+                        ? "border-[#D4D1C9] bg-[#FAF9F5] text-[#5C646D] hover:border-[#991B1B]/40 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
+                        : "border-[#0B5D6B]/30 bg-white text-[#0B5D6B] hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/50"
+                    )}
+                  >
+                    {isPublishLocked ? (
+                      <>
+                        <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>
+                          {isPublishing
+                            ? "Checking..."
+                            : `Re-Publish Locked (${counts.blockingFormulas} Eq.)`}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Send aria-hidden="true" className="h-3.5 w-3.5" />
+                        <span>
+                          {isPublishing
+                            ? "Publishing..."
+                            : `Re-Publish (v${(doc.publishedVersion ?? 1) + 1})`}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </>
+            ) : !allowPublish ? (
+              <span
+                title="Only Course Lecturers and TAs can publish in Classroom Official workspaces"
+                className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.75rem] font-semibold text-[#5C646D]"
               >
-                <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>View Published Reader</span>
-              </Link>
+                <Lock aria-hidden="true" className="h-3.5 w-3.5" />
+                <span>Publish Restricted (Staff Only)</span>
+              </span>
             ) : (
               <button
                 type="button"
@@ -1039,7 +1199,7 @@ export function DocumentReviewClient({
               <p className="mt-1 font-mono text-[0.75rem] text-[#5C646D]">
                 Side-by-Side Verification &bull; {doc.fileName} &bull;{" "}
                 {hotkeysEnabled && !isStudent
-                  ? "Shortcuts: Alt+Shift+A (Verify), E (Edit), N/P (Next/Prev)"
+                  ? "Shortcuts: Alt+Shift+A (Verify), Alt+Shift+E (Edit), Alt+Shift+N/P (Next/Prev)"
                   : "Keyboard shortcuts paused"}
               </p>
             </div>
@@ -1052,6 +1212,23 @@ export function DocumentReviewClient({
               <span>Back to Document Overview</span>
             </Link>
           </div>
+
+          {isStudent && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-[12px] border border-[#D97706]/30 bg-[#FEF3C7]/60 px-4 py-2.5 text-[0.8125rem] text-[#92400E]"
+            >
+              <span className="font-semibold">
+                Read-Only Review View: Student Readers cannot verify equations or modify slide descriptions.
+              </span>
+              <Link
+                href={ROUTES.documentRead(course.id, doc.id)}
+                className="font-bold text-[#0B5D6B] underline underline-offset-4"
+              >
+                Open Accessible Reader &rarr;
+              </Link>
+            </div>
+          )}
 
           {/* Polite Live Status Banner */}
           {statusMessage && (
@@ -1088,25 +1265,6 @@ export function DocumentReviewClient({
             </div>
           )}
 
-          {/* Read-only Student Role Notice */}
-          {isStudent && (
-            <div
-              role="status"
-              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[#0B5D6B]/25 bg-[#E6F2F4] px-4 py-3 text-[0.8125rem] text-[#0B5D6B]"
-            >
-              <span className="font-semibold">
-                You are viewing in Student (Reader) role — editing is restricted to teaching assistants, volunteers, and lecturers.
-              </span>
-              <Link
-                href={ROUTES.documentRead(course.id, doc.id)}
-                className="inline-flex items-center gap-1 font-bold underline underline-offset-4"
-              >
-                <span>Switch to Accessible HTML5 Reader</span>
-                <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          )}
-
           {!activeItem ? (
             <div className="rounded-[16px] border border-[#E4E2DC] bg-white p-10 text-center">
               <p className="text-[0.9375rem] font-semibold text-[#16181A]">
@@ -1131,10 +1289,10 @@ export function DocumentReviewClient({
                 <section className="rounded-[16px] border border-[#E4E2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)]">
                   <motion.div
                     key={activeItem.id}
-                    initial={shouldReduceMotion ? false : { opacity: 0.72, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
+                    initial={shouldReduceMotion ? false : { y: 4 }}
+                    animate={{ y: 0 }}
                     transition={{
-                      duration: shouldReduceMotion ? 0.01 : 0.18,
+                      duration: shouldReduceMotion ? 0.01 : 0.16,
                       ease: [0.22, 1, 0.36, 1],
                     }}
                   >
@@ -1144,15 +1302,30 @@ export function DocumentReviewClient({
                         Slide {activeItem.slideNumber} / {doc.slideCount}
                       </span>
                       <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]">
-                        {isFormula ? (
-                          <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
-                        ) : activeItem.issueType === "missing_title" ? (
+                        {activeItem.issueType === "missing_title" ? (
                           <Heading2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                        ) : activeItem.issueType === "chart_image" ? (
+                          <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
+                        ) : isFormula ? (
+                          <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                         ) : (
                           <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                         )}
                         <span>{getIssueTypeLabel(activeItem.issueType)}</span>
                       </span>
+
+                      {activeDiagnostic && activeDiagnostic.tier === "corrupted" && (
+                        <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.6875rem] font-bold text-[#991B1B]">
+                          <AlertTriangle aria-hidden="true" className="h-3 w-3" />
+                          <span>Corrupted</span>
+                        </span>
+                      )}
+
+                      {activeItem.figureKind && (
+                        <span className="inline-flex items-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D] capitalize">
+                          {activeItem.figureKind.replace("_", " ")}
+                        </span>
+                      )}
                     </div>
 
                     {activeItem.status === "verified" ? (
@@ -1257,6 +1430,52 @@ export function DocumentReviewClient({
                     <p className="mt-3 text-[0.8125rem] leading-[1.45] text-[#5C646D]">
                       {activeItem.contextCaption}
                     </p>
+
+                    {activeItem.occurrences && activeItem.occurrences > 1 && (
+                      <p className="mt-2 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                        Appears {activeItem.occurrences}× across deck
+                        {activeItem.otherSlides && activeItem.otherSlides.length > 0
+                          ? ` (also Slide ${activeItem.otherSlides.join(", ")})`
+                          : ""}{" "}
+                        — marking decorative once clears all occurrences.
+                      </p>
+                    )}
+
+                    {activeItem.longDescription &&
+                      activeItem.longDescription.length > 0 && (
+                        <details className="mt-3 rounded-[10px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.75rem]">
+                          <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                            AI Structured Description ({activeItem.longDescription.length}{" "}
+                            {activeItem.longDescription.length === 1 ? "point" : "points"})
+                          </summary>
+                          <ul className="mt-2 list-disc space-y-1 pl-4 text-[#16181A]">
+                            {activeItem.longDescription.map((point, idx) => (
+                              <li key={`ld-${idx}`}>{point}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+
+                    {activeItem.issueType === "image_only_slide" &&
+                      activeItem.ocrTextBlocks &&
+                      activeItem.ocrTextBlocks.length > 0 && (
+                        <details className="mt-3 rounded-[10px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.75rem]">
+                          <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
+                            Vision OCR Draft ({activeItem.ocrTextBlocks.length}{" "}
+                            {activeItem.ocrTextBlocks.length === 1 ? "block" : "blocks"})
+                          </summary>
+                          <ul className="mt-2 space-y-1.5 text-[#16181A]">
+                            {activeItem.ocrTextBlocks.map((blk, idx) => (
+                              <li key={`ocr-${idx}`}>
+                                <span className="mr-1.5 rounded bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-[#5C646D] uppercase">
+                                  {blk.type}
+                                </span>
+                                <span>{blk.text}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
                   </div>
 
                   {/* Student Flag Callout */}
@@ -1420,17 +1639,127 @@ export function DocumentReviewClient({
                           &ldquo;{speechPreview}&rdquo;
                         </p>
                       </div>
+
+                      {/* P1-02 Indonesian Formula Structure Summary & Risk Token Highlighter */}
+                      {formulaRisk && (
+                        <div className="rounded-[10px] border border-[#0B5D6B]/20 bg-[#FAF9F5] px-3.5 py-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                              <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Ringkasan Struktur &amp; Token Rawan (P1-02)</span>
+                            </span>
+                            <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              {formulaRisk.riskCount} token rawan
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[0.8125rem] font-semibold leading-[1.45] text-[#16181A]">
+                            {formulaRisk.summaryId}
+                          </p>
+
+                          {formulaRisk.tokens.length > 0 && (
+                            <div className="mt-2.5 space-y-2">
+                              <div className="overflow-x-auto rounded-[8px] border border-[#E4E2DC] bg-white px-3 py-2 font-mono text-[0.75rem] leading-[1.6] text-[#16181A]">
+                                {riskSegments.map((seg, idx) =>
+                                  seg.riskToken ? (
+                                    <mark
+                                      key={seg.riskToken.id}
+                                      onClick={() =>
+                                        handleSelectRiskRange(
+                                          seg.riskToken!.start,
+                                          seg.riskToken!.end
+                                        )
+                                      }
+                                      title={seg.riskToken.guidanceId}
+                                      className={cn(
+                                        "mx-0.5 inline-block cursor-pointer rounded px-1 py-0.5 font-bold underline decoration-dotted underline-offset-2",
+                                        seg.riskToken.category === "corrupted_glyph"
+                                          ? "bg-[#FEF2F2] text-[#991B1B]"
+                                          : seg.riskToken.category === "superscript" ||
+                                              seg.riskToken.category === "subscript"
+                                            ? "bg-[#E6F2F4] text-[#0B5D6B]"
+                                            : "bg-[#FEF3C7] text-[#92400E]"
+                                      )}
+                                    >
+                                      {seg.text}
+                                    </mark>
+                                  ) : (
+                                    <span key={`seg-${idx}`}>{seg.text}</span>
+                                  )
+                                )}
+                              </div>
+
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {formulaRisk.tokens.slice(0, 8).map((tok) => (
+                                  <button
+                                    key={`chip-${tok.id}`}
+                                    type="button"
+                                    disabled={isStudent}
+                                    onClick={() =>
+                                      handleSelectRiskRange(tok.start, tok.end)
+                                    }
+                                    title={tok.guidanceId}
+                                    className={cn(
+                                      "inline-flex min-h-[1.75rem] cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[0.6875rem] font-semibold transition-colors disabled:cursor-default",
+                                      tok.category === "corrupted_glyph"
+                                        ? "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B] hover:border-[#DC2626]"
+                                        : tok.category === "superscript" ||
+                                            tok.category === "subscript"
+                                          ? "border-[#0B5D6B]/25 bg-[#E6F2F4] text-[#0B5D6B] hover:border-[#0B5D6B]"
+                                          : "border-[#D97706]/35 bg-[#FEF3C7] text-[#92400E] hover:border-[#D97706]"
+                                    )}
+                                  >
+                                    <span>{tok.shortLabel}:</span>
+                                    <code>{tok.token}</code>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ) : (
-                    <div className="mt-3 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
-                      <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                        {activeItem.issueType === "missing_title"
-                          ? "SLIDE HEADING PREVIEW"
-                          : "SCREEN-READER DESCRIPTION PREVIEW"}
+                    <div className="mt-3 space-y-3 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
+                      <div>
+                        <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                          {activeItem.issueType === "missing_title"
+                            ? "SLIDE HEADING PREVIEW"
+                            : "SCREEN-READER DESCRIPTION PREVIEW"}
+                        </div>
+                        <p className="mt-1.5 text-[0.9375rem] font-medium leading-[1.55] text-[#16181A]">
+                          {activeDraft.trim() || "Enter accessible text below..."}
+                        </p>
                       </div>
-                      <p className="mt-1.5 text-[0.9375rem] font-medium leading-[1.55] text-[#16181A]">
-                        {activeDraft.trim() || "Enter accessible text below..."}
-                      </p>
+
+                      {activeChartTable && activeChartTable.headers.length > 0 && (
+                        <div className="overflow-x-auto rounded-[10px] border border-[#E4E2DC] bg-white">
+                          <table className="equadoc-data-table w-full border-collapse text-left text-[0.8125rem]">
+                            <caption className="border-b border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-left text-[0.75rem] font-bold text-[#16181A]">
+                              {activeChartTable.caption}
+                            </caption>
+                            <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.75rem] font-semibold text-[#16181A]">
+                              <tr>
+                                {activeChartTable.headers.map((hdr, idx) => (
+                                  <th key={`prev-h-${idx}`} scope="col" className="px-3 py-2">
+                                    {hdr}
+                                  </th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#ECEAE4]">
+                              {activeChartTable.rows.map((row, rIdx) => (
+                                <tr key={`prev-r-${rIdx}`}>
+                                  {activeChartTable.headers.map((_, cIdx) => (
+                                    <td key={`prev-c-${rIdx}-${cIdx}`} className="px-3 py-2 text-[#16181A]">
+                                      {row[cIdx] ?? ""}
+                                    </td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
                     </div>
                   )}
 
@@ -1524,6 +1853,50 @@ export function DocumentReviewClient({
                         <span>{editorError}</span>
                       </p>
                     )}
+
+                    {/* P1-01 Chart-to-Semantic-Table Card */}
+                    {!isFormula &&
+                      activeItem.issueType !== "missing_title" &&
+                      (showChartTableCard ? (
+                        <ChartTableEditorCard
+                          documentId={doc.id}
+                          courseId={course.id}
+                          slideNumber={activeItem.slideNumber}
+                          slideTitle={activeItem.slideTitle}
+                          contextText={activeItem.contextCaption}
+                          initialNote={activeItem.chartTableNote ?? null}
+                          cropImageBase64={activeItem.cropImageBase64}
+                          value={activeChartTable}
+                          readOnly={isStudent}
+                          onChange={(nextTable) =>
+                            setChartTableById((prev) => ({
+                              ...prev,
+                              [activeItem.id]: nextTable,
+                            }))
+                          }
+                          onStatusAnnouncement={(msg) =>
+                            setStatusMessage({ tone: "info", text: msg })
+                          }
+                        />
+                      ) : (
+                        !isStudent && (
+                          <div className="mt-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTableToggleById((prev) => ({
+                                  ...prev,
+                                  [activeItem.id]: true,
+                                }))
+                              }
+                              className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/50"
+                            >
+                              <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
+                              <span>Attach Semantic Data Table (P1-01)</span>
+                            </button>
+                          </div>
+                        )
+                      ))}
                   </div>
 
                   {/* 3. Academic Integrity Verification Footer (ADR-004) */}
@@ -1547,11 +1920,19 @@ export function DocumentReviewClient({
                           </button>
                         )}
 
-                        {!isFormula && activeItem.suggestedDecorative && !activeItem.isDecorative && (
+                        {!isFormula &&
+                          (activeItem.suggestedDecorative ||
+                            activeItem.figureKind === "decorative") &&
+                          !activeItem.isDecorative && (
                           <button
                             type="button"
-                            onClick={handleMarkDecorative}
-                            className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            onClick={() => void handleMarkDecorative()}
+                            className={cn(
+                              "inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border px-3 py-1.5 text-[0.8125rem] font-semibold transition-colors",
+                              activeItem.figureKind === "decorative"
+                                ? "border-[#0B5D6B] bg-[#E6F2F4] text-[#0B5D6B] hover:bg-[#0B5D6B] hover:text-white"
+                                : "border-[#D4D1C9] bg-[#FAF9F5] text-[#16181A] hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            )}
                           >
                             <span>Mark Decorative</span>
                           </button>
@@ -1569,7 +1950,7 @@ export function DocumentReviewClient({
                         {activeItem.status === "verified" && (
                           <button
                             type="button"
-                            onClick={handleMarkPending}
+                            onClick={() => void handleMarkPending()}
                             className="inline-flex min-h-[2.5rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.8125rem] font-semibold text-[#5C646D] transition-colors hover:border-[#92400E] hover:text-[#92400E]"
                           >
                             <Clock aria-hidden="true" className="h-3.5 w-3.5" />

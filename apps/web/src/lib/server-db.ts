@@ -1,8 +1,19 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { DEMO_ROLE_COOKIE_NAME } from "@/lib/demo-auth";
+import {
+  canChangeWorkspaceMode,
+  canCreateWorkspace,
+  canManageCourseMembers,
+  canPublishDocument,
+  canResolveFlags,
+  canReviewAndEdit,
+} from "@/lib/rbac";
 import {
   COURSE_DOCUMENTS,
+  findKnownCourseOrNull,
+  findKnownDocumentOrNull,
   getCourseById,
   getDocumentById,
   getDocumentInspectionItems,
@@ -16,14 +27,20 @@ import {
   type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
+import { normalizeChartTable } from "@/lib/semantic-html";
+import { sanitizeQualityNote } from "@/lib/quality-notes";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   applySupabaseWorkspaceMutation,
   getSupabaseCourseBundle,
   getSupabaseDocumentBundle,
+  isValidUuid,
   loadSupabaseWorkspaceState,
   saveInspectedDocumentToSupabase,
+  verifyAndPublishSupabaseDocument,
 } from "@/lib/supabase/workspace-repo";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { IssueDraft, InspectionResult, SlideDocument } from "@/types/worker";
 import {
   isFormulaIssue,
@@ -104,6 +121,24 @@ export function writeServerDb(next: ServerWorkspaceDb): void {
 
 /* ─────────────────────────── Server Read Helpers ─────────────────────────── */
 
+export async function findServerCourseOrNull(
+  courseId: string
+): Promise<CourseCardItem | null> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseCourseBundle(courseId);
+    if (bundle) return bundle.course;
+    if (isValidUuid(courseId)) return null;
+    // Allow static public showcase slugs (e.g. calc-2) while rejecting unknown paths.
+    return findKnownCourseOrNull(courseId);
+  }
+  const db = readServerDb();
+  const custom = db.customCourses.find((c) => c.id === courseId);
+  const base = custom ?? findKnownCourseOrNull(courseId);
+  if (!base) return null;
+  const override = db.courseOverrides[courseId];
+  return override ? { ...base, ...override } : base;
+}
+
 export async function getServerCourseById(
   courseId: string
 ): Promise<CourseCardItem> {
@@ -140,6 +175,25 @@ export async function getServerDocumentsByCourseId(
     result.push(override ? { ...doc, ...override } : doc);
   }
   return result;
+}
+
+export async function findServerDocumentOrNull(
+  courseId: string,
+  docId: string
+): Promise<CourseDocumentItem | null> {
+  if (isSupabaseServerConfigured()) {
+    const bundle = await getSupabaseDocumentBundle(courseId, docId);
+    if (bundle) return bundle.document;
+    if (isValidUuid(docId) || isValidUuid(courseId)) return null;
+    return findKnownDocumentOrNull(courseId, docId);
+  }
+  const db = readServerDb();
+  const custom = db.customDocuments.find((d) => d.id === docId);
+  const base = custom ?? findKnownDocumentOrNull(courseId, docId);
+  if (!base) return null;
+  const override = db.documentOverrides[docId];
+  const merged = override ? { ...base, ...override } : base;
+  return merged.courseId === courseId ? merged : { ...merged, courseId };
 }
 
 export async function getServerDocumentById(
@@ -238,10 +292,11 @@ export async function getServerMembersByCourseId(
 }
 
 export async function getServerWorkspaceSnapshot(
-  userId?: string | null
+  userId?: string | null,
+  client?: SupabaseClient
 ): Promise<ServerWorkspaceDb> {
   if (isSupabaseServerConfigured() && userId) {
-    return loadSupabaseWorkspaceState(userId);
+    return loadSupabaseWorkspaceState(userId, client);
   }
   return readServerDb();
 }
@@ -274,28 +329,103 @@ export function mapWorkerIssueToItem(params: {
     issue.context_text?.slice(0, 72) ||
     `Slide ${issue.page_number}`;
 
+  const rawChartTable = issue.region_meta.chart_table;
+  const chartTableNote =
+    rawChartTable &&
+    typeof rawChartTable === "object" &&
+    "note" in rawChartTable &&
+    typeof rawChartTable.note === "string" &&
+    rawChartTable.note.trim().length > 0
+      ? rawChartTable.note.trim()
+      : null;
+  const rawOcrText =
+    typeof issue.region_meta.ocr_text === "string" &&
+    issue.region_meta.ocr_text.trim().length > 0
+      ? issue.region_meta.ocr_text.trim()
+      : null;
+  const ocrTextBlocks = Array.isArray(issue.region_meta.ocr_text_blocks)
+    ? issue.region_meta.ocr_text_blocks.filter(
+        (
+          b
+        ): b is {
+          type: "heading" | "paragraph" | "list_item" | "formula";
+          text: string;
+        } =>
+          Boolean(b) &&
+          typeof b === "object" &&
+          typeof b.text === "string" &&
+          b.text.trim().length > 0 &&
+          (b.type === "heading" ||
+            b.type === "paragraph" ||
+            b.type === "list_item" ||
+            b.type === "formula")
+      )
+    : undefined;
+  const longDescription = Array.isArray(issue.region_meta.long_description)
+    ? issue.region_meta.long_description
+        .map((line) => String(line ?? "").trim())
+        .filter((line) => line.length > 0)
+    : undefined;
+  const validFigureKinds = new Set([
+    "diagram",
+    "chart",
+    "photo",
+    "qr_code",
+    "formula",
+    "table",
+    "decorative",
+    "other",
+  ]);
+  const figureKind =
+    typeof issue.region_meta.figure_kind === "string" &&
+    validFigureKinds.has(issue.region_meta.figure_kind)
+      ? (issue.region_meta.figure_kind as NonNullable<
+          DocumentInspectionItem["figureKind"]
+        >)
+      : null;
+  const diagnosticTier: "corrupted" | "needs_fix" | null =
+    issue.diagnostic_status === "corrupted" ||
+    issue.region_meta.diagnostic_tier === "corrupted"
+      ? "corrupted"
+      : issue.diagnostic_status === "needs_fix" ||
+          issue.region_meta.diagnostic_tier === "needs_fix"
+        ? "needs_fix"
+        : null;
+  const suggestedDecorative =
+    Boolean(issue.suggested_decorative) || figureKind === "decorative";
+
   let latexOrText = "";
   if (isFormulaIssue(issue.issue_type)) {
     latexOrText = validatedLatex ?? issue.draft_latex ?? "";
   } else if (issue.issue_type === "missing_title") {
     latexOrText =
       issue.draft_heading || slide?.title_candidate || `Slide ${issue.page_number} Title`;
+  } else if (issue.issue_type === "image_only_slide") {
+    latexOrText =
+      rawOcrText ||
+      issue.draft_alt_text ||
+      `Scanned page on Slide ${issue.page_number} awaiting review.`;
   } else {
     latexOrText =
       issue.draft_alt_text ||
-      (issue.suggested_decorative
+      (suggestedDecorative
         ? "Repeated decorative graphic or slide template element."
         : `Technical visual on Slide ${issue.page_number} awaiting description.`);
   }
 
   const contextCaption =
     issue.context_text ||
+    (issue.issue_type === "image_only_slide" && issue.draft_alt_text
+      ? issue.draft_alt_text
+      : null) ||
     (issue.quality_note
       ? `Worker diagnostic: ${issue.quality_note}`
       : `Extracted from Slide ${issue.page_number} (${issue.extraction_origin}).`);
 
   return {
     id: `${documentId}-${issue.element_id}`,
+    workerElementId: issue.element_id,
+    originalElementId: `${documentId}-${issue.element_id}`,
     documentId,
     slideNumber: issue.page_number,
     slideTitle,
@@ -307,9 +437,10 @@ export function mapWorkerIssueToItem(params: {
     temmlCompilePassed,
     status: "pending_review",
     cropImageBase64: issue.crop_image_base64 ?? null,
-    suggestedDecorative: issue.suggested_decorative,
+    imageSha256: issue.image_sha256 ?? null,
+    suggestedDecorative,
     isDecorative: false,
-    qualityNote: issue.quality_note ?? null,
+    qualityNote: sanitizeQualityNote(issue.quality_note),
     confidenceScore: issue.confidence_score,
     needsManualEdit,
     displayMode: issue.region_meta.display_mode,
@@ -317,6 +448,35 @@ export function mapWorkerIssueToItem(params: {
     complexity: issue.region_meta.complexity,
     paragraphId: issue.region_meta.paragraph_id,
     retriedViaWorker,
+    corruptedGlyphs: Array.isArray(issue.region_meta.corrupted_glyphs)
+      ? issue.region_meta.corrupted_glyphs.map((g) => String(g))
+      : undefined,
+    rawTextPreview:
+      typeof issue.region_meta.raw_text_preview === "string"
+        ? issue.region_meta.raw_text_preview
+        : null,
+    diagnosticTier,
+    chartTable: normalizeChartTable(issue.region_meta.chart_table),
+    chartTableNote,
+    figureKind,
+    longDescription:
+      longDescription && longDescription.length > 0 ? longDescription : undefined,
+    ocrText: rawOcrText,
+    ocrTextBlocks:
+      ocrTextBlocks && ocrTextBlocks.length > 0 ? ocrTextBlocks : undefined,
+    occurrences:
+      typeof issue.region_meta.occurrences === "number"
+        ? issue.region_meta.occurrences
+        : undefined,
+    otherSlides: Array.isArray(issue.region_meta.other_slides)
+      ? issue.region_meta.other_slides
+          .map((n) => Number(n))
+          .filter((n) => Number.isFinite(n))
+      : undefined,
+    mergedBlocks:
+      typeof issue.region_meta.merged_blocks === "number"
+        ? issue.region_meta.merged_blocks
+        : undefined,
   };
 }
 
@@ -397,11 +557,17 @@ export async function saveInspectedDocumentToServerDb(params: {
   userId?: string | null;
   fileBuffer?: Buffer;
   contentType?: string;
+  client?: SupabaseClient;
 }): Promise<{
   document: CourseDocumentItem;
   items: DocumentInspectionItem[];
 }> {
-  if (isSupabaseServerConfigured() && params.userId) {
+  if (isSupabaseServerConfigured()) {
+    if (!params.userId) {
+      throw new Error(
+        "Authenticated user ID is required to save documents in Supabase mode."
+      );
+    }
     return saveInspectedDocumentToSupabase({
       userId: params.userId,
       courseId: params.courseId,
@@ -410,6 +576,7 @@ export async function saveInspectedDocumentToServerDb(params: {
       items: params.items,
       fileBuffer: params.fileBuffer,
       contentType: params.contentType,
+      client: params.client,
     });
   }
 
@@ -477,16 +644,155 @@ export type ServerWorkspaceMutation =
   | { type: "remove_member"; courseId: string; memberId: string }
   | { type: "reset_all" };
 
+const VALID_COOKIE_ROLES = new Set<CourseRole>([
+  "lecturer",
+  "assistant",
+  "volunteer",
+  "student",
+]);
+
+/**
+ * Reads the demo role cookie strictly for offline JSON fallback mode (when
+ * Supabase Auth is unconfigured). Ignored when live Supabase Auth is active.
+ */
+export function resolveRequestFallbackRole(request: Request): CourseRole {
+  const cookieHeader = request.headers.get("cookie") || "";
+  const match = cookieHeader.match(
+    new RegExp(`(?:^|;\\s*)${DEMO_ROLE_COOKIE_NAME}=([^;]+)`)
+  );
+  if (!match) return "assistant";
+  try {
+    const decoded = decodeURIComponent(match[1].trim());
+    return VALID_COOKIE_ROLES.has(decoded as CourseRole)
+      ? (decoded as CourseRole)
+      : "assistant";
+  } catch {
+    return "assistant";
+  }
+}
+
+export async function getServerCourseContextForDocument(
+  documentId: string
+): Promise<{ courseId: string; workspaceMode: "classroom_official" | "private_accommodation" } | null> {
+  const db = readServerDb();
+  const doc =
+    db.customDocuments.find((d) => d.id === documentId) ??
+    COURSE_DOCUMENTS.find((d) => d.id === documentId);
+  if (!doc) return null;
+  const course = await getServerCourseById(doc.courseId);
+  return { courseId: course.id, workspaceMode: course.workspaceMode };
+}
+
+export async function verifyAndPublishServerDocument(params: {
+  documentId: string;
+  userId?: string | null;
+  fallbackRole?: CourseRole;
+  client?: SupabaseClient;
+  includeWorkspaceState?: boolean;
+}): Promise<{
+  ok: boolean;
+  status: 200 | 403 | 404 | 422;
+  documentId: string;
+  versionNumber?: number;
+  publishedAt?: string;
+  blockingIssueIds?: string[];
+  error?: string;
+  state?: ServerWorkspaceDb;
+}> {
+  if (isSupabaseServerConfigured() && params.userId) {
+    const supabase = params.client ?? (await createSupabaseServerClient());
+    return verifyAndPublishSupabaseDocument({
+      userId: params.userId,
+      documentId: params.documentId,
+      client: supabase,
+      includeWorkspaceState: params.includeWorkspaceState,
+    });
+  }
+
+  const fallbackRole = params.fallbackRole ?? "assistant";
+  const ctx = await getServerCourseContextForDocument(params.documentId);
+  if (!ctx) {
+    return {
+      ok: false,
+      status: 404,
+      documentId: params.documentId,
+      error: "Document not found.",
+    };
+  }
+  if (!canPublishDocument(fallbackRole, ctx.workspaceMode)) {
+    return {
+      ok: false,
+      status: 403,
+      documentId: params.documentId,
+      error:
+        "Publish denied: Only Lecturers and TAs can publish in Official Classrooms (Volunteers may publish in Private Study).",
+    };
+  }
+
+  const db = readServerDb();
+  const serverItems =
+    db.itemsByDocId[params.documentId] ??
+    [...getDocumentInspectionItems(params.documentId)];
+
+  const blocking = serverItems.filter(
+    (item) =>
+      isFormulaIssue(item.issueType) &&
+      (item.status !== "verified" || item.temmlCompilePassed === false)
+  );
+  if (blocking.length > 0) {
+    return {
+      ok: false,
+      status: 422,
+      documentId: params.documentId,
+      blockingIssueIds: blocking.map((i) => i.id),
+      error:
+        "Publish locked: Every mathematical equation must pass validation and be individually verified first.",
+    };
+  }
+
+  const currentDoc = await getServerDocumentById(ctx.courseId, params.documentId);
+  const nextVersion = (currentDoc.publishedVersion ?? 0) + 1;
+  const publishedAt = new Date().toISOString();
+
+  const next: ServerWorkspaceDb = {
+    ...db,
+    documentOverrides: {
+      ...db.documentOverrides,
+      [params.documentId]: {
+        ...(db.documentOverrides[params.documentId] ?? {}),
+        status: "published",
+        publishedVersion: nextVersion,
+        readinessScore: 100,
+        equationsVerified: currentDoc.equationsTotal,
+        updatedAt: "Just published",
+      },
+    },
+  };
+  writeServerDb(next);
+
+  return {
+    ok: true,
+    status: 200,
+    documentId: params.documentId,
+    versionNumber: nextVersion,
+    publishedAt,
+    ...(params.includeWorkspaceState ? { state: next } : {}),
+  };
+}
+
 export async function applyServerWorkspaceMutation(
   mutation: ServerWorkspaceMutation,
-  userId?: string | null
+  userId?: string | null,
+  fallbackActorRole: CourseRole = "assistant",
+  client?: SupabaseClient
 ): Promise<{
   state: ServerWorkspaceDb;
   joinedCourseId?: string;
   error?: string;
+  status?: number;
 }> {
   if (isSupabaseServerConfigured() && userId) {
-    return applySupabaseWorkspaceMutation(userId, mutation);
+    return applySupabaseWorkspaceMutation(userId, mutation, client);
   }
 
   if (mutation.type === "reset_all") {
@@ -499,6 +805,14 @@ export async function applyServerWorkspaceMutation(
 
   switch (mutation.type) {
     case "add_or_join_course": {
+      if (!canCreateWorkspace(fallbackActorRole, mutation.course.workspaceMode)) {
+        return {
+          state: db,
+          error:
+            "Only Lecturers and TAs can create Classroom Official workspaces. Create a Private Study room instead.",
+          status: 403,
+        };
+      }
       const exists = db.customCourses.some((c) => c.id === mutation.course.id);
       if (!exists) {
         next = {
@@ -518,6 +832,7 @@ export async function applyServerWorkspaceMutation(
         return {
           state: db,
           error: `No course matches invite code ${cleanCode}.`,
+          status: 404,
         };
       }
       writeServerDb(db);
@@ -525,6 +840,36 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "update_course_meta": {
+      const targetCourse = await getServerCourseById(mutation.courseId);
+      const isCreator =
+        !userId ||
+        !targetCourse.createdBy ||
+        targetCourse.createdBy === userId;
+      if (
+        mutation.patch.workspaceMode !== undefined &&
+        !canChangeWorkspaceMode(fallbackActorRole)
+      ) {
+        return {
+          state: db,
+          error: "Only Course Lecturers can change workspace access mode.",
+          status: 403,
+        };
+      }
+      if (
+        mutation.patch.inviteCode !== undefined &&
+        !canManageCourseMembers(
+          fallbackActorRole,
+          targetCourse.workspaceMode,
+          isCreator
+        )
+      ) {
+        return {
+          state: db,
+          error:
+            "Only Lecturers (or Private Study creators) can rotate course invite codes.",
+          status: 403,
+        };
+      }
       next = {
         ...db,
         courseOverrides: {
@@ -539,6 +884,14 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "update_inspection_item": {
+      if (!canReviewAndEdit(fallbackActorRole)) {
+        return {
+          state: db,
+          error:
+            "Only Lecturers, Teaching Assistants, and Volunteers can edit or verify slides.",
+          status: 403,
+        };
+      }
       const currentItems = await getServerInspectionItems(mutation.docId);
       const prevItem = currentItems.find((i) => i.id === mutation.itemId);
       const nextItems = currentItems.map((item) =>
@@ -643,43 +996,20 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "publish_document": {
-      const currentDoc = await getServerDocumentById(
-        mutation.courseId,
-        mutation.docId
-      );
-      const currentItems = db.itemsByDocId[mutation.docId];
-      const nextItemsByDocId = currentItems
-        ? {
-            ...db.itemsByDocId,
-            [mutation.docId]: currentItems.map((item) =>
-              item.status === "verified"
-                ? item
-                : {
-                    ...item,
-                    status: "verified" as const,
-                    verifiedBy: item.verifiedBy ?? "Course Staff",
-                  }
-            ),
-          }
-        : db.itemsByDocId;
-
-      next = {
-        ...db,
-        itemsByDocId: nextItemsByDocId,
-        documentOverrides: {
-          ...db.documentOverrides,
-          [mutation.docId]: {
-            ...(db.documentOverrides[mutation.docId] ?? {}),
-            status: "published",
-            readinessScore: 100,
-            equationsVerified: currentDoc.equationsTotal,
-            imagesWithAltVerified: currentDoc.imagesTotal,
-            headingsVerified: currentDoc.headingsTotal,
-            updatedAt: "Just published",
-          },
-        },
-      };
-      break;
+      const pubRes = await verifyAndPublishServerDocument({
+        documentId: mutation.docId,
+        userId,
+        fallbackRole: fallbackActorRole,
+        includeWorkspaceState: true,
+      });
+      if (!pubRes.ok) {
+        return {
+          state: db,
+          error: pubRes.error || "Publish verification failed.",
+          status: pubRes.status,
+        };
+      }
+      return { state: pubRes.state ?? readServerDb() };
     }
 
     case "submit_student_flag": {
@@ -756,6 +1086,14 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "toggle_course_flag": {
+      if (!canResolveFlags(fallbackActorRole)) {
+        return {
+          state: db,
+          error:
+            "Only Lecturers, Teaching Assistants, and Volunteers can resolve student flags.",
+          status: 403,
+        };
+      }
       const existingFlags = await getServerFlagsByCourseId(mutation.courseId);
       const target = existingFlags.find((f) => f.id === mutation.flagId);
       if (!target) break;
@@ -822,6 +1160,37 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "add_member": {
+      const targetCourse = await getServerCourseById(mutation.courseId);
+      const isCreator =
+        !userId ||
+        !targetCourse.createdBy ||
+        targetCourse.createdBy === userId;
+      if (
+        !canManageCourseMembers(
+          fallbackActorRole,
+          targetCourse.workspaceMode,
+          isCreator
+        )
+      ) {
+        return {
+          state: db,
+          error:
+            "Only Course Lecturers (or Private Study creators) can add members.",
+          status: 403,
+        };
+      }
+      if (
+        fallbackActorRole !== "lecturer" &&
+        (mutation.member.role === "lecturer" ||
+          mutation.member.role === "assistant")
+      ) {
+        return {
+          state: db,
+          error:
+            "Private Study creators can only invite Peer Volunteers or Student Readers.",
+          status: 403,
+        };
+      }
       const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,
@@ -834,6 +1203,35 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "update_member_role": {
+      const targetCourse = await getServerCourseById(mutation.courseId);
+      const isCreator =
+        !userId ||
+        !targetCourse.createdBy ||
+        targetCourse.createdBy === userId;
+      if (
+        !canManageCourseMembers(
+          fallbackActorRole,
+          targetCourse.workspaceMode,
+          isCreator
+        )
+      ) {
+        return {
+          state: db,
+          error:
+            "Only Course Lecturers (or Private Study creators) can change member roles.",
+          status: 403,
+        };
+      }
+      if (
+        fallbackActorRole !== "lecturer" &&
+        (mutation.role === "lecturer" || mutation.role === "assistant")
+      ) {
+        return {
+          state: db,
+          error: "Private Study creators cannot assign Lecturer or TA roles.",
+          status: 403,
+        };
+      }
       const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,
@@ -854,6 +1252,25 @@ export async function applyServerWorkspaceMutation(
     }
 
     case "remove_member": {
+      const targetCourse = await getServerCourseById(mutation.courseId);
+      const isCreator =
+        !userId ||
+        !targetCourse.createdBy ||
+        targetCourse.createdBy === userId;
+      if (
+        !canManageCourseMembers(
+          fallbackActorRole,
+          targetCourse.workspaceMode,
+          isCreator
+        )
+      ) {
+        return {
+          state: db,
+          error:
+            "Only Course Lecturers (or Private Study creators) can remove members.",
+          status: 403,
+        };
+      }
       const existing = await getServerMembersByCourseId(mutation.courseId);
       next = {
         ...db,

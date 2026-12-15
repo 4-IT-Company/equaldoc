@@ -19,6 +19,7 @@ export interface DemoSession {
   roleLabel: string;
   workspaceMode: WorkspaceMode;
   isSimulated: boolean;
+  isDemoAccount?: boolean;
   signedInAt: string;
 }
 
@@ -120,6 +121,7 @@ export function buildSessionFromAccount(account: DemoAccount): DemoSession {
     roleLabel: account.roleLabel,
     workspaceMode: account.workspaceMode,
     isSimulated: true,
+    isDemoAccount: true,
     signedInAt: now,
   };
 }
@@ -222,6 +224,7 @@ export function registerDemoAccount(input: {
         ? "private_accommodation"
         : "classroom_official",
     isSimulated: true,
+    isDemoAccount: false,
     signedInAt: now,
   };
 

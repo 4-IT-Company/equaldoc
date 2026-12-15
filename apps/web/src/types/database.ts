@@ -87,11 +87,21 @@ export interface DocumentRecord {
   status: DocumentStatus;
 }
 
+export interface ChartTableData {
+  caption: string;
+  headers: string[];
+  rows: string[][];
+}
+
 export interface RegionMeta {
   shape_id?: string;
   bbox?: [number, number, number, number];
   crop_url?: string;
   image_sha256?: string;
+  corrupted_glyphs?: string[];
+  raw_text_preview?: string | null;
+  diagnostic_tier?: "corrupted" | "needs_fix" | null;
+  chart_table?: ChartTableData | null;
 }
 
 export interface IssueRecord {

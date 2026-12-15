@@ -1,4 +1,5 @@
 import type {
+  ChartTableData,
   CourseRole,
   ExtractionOrigin,
   IssueStatus,
@@ -20,6 +21,7 @@ export interface CourseCardItem {
   courseName: string;
   department: string;
   coordinator: string;
+  createdBy?: string;
   assistantCount: number;
   workspaceMode: WorkspaceMode;
   inviteCode: string;
@@ -72,6 +74,7 @@ export interface CourseDocumentItem {
   openFlags: number;
   readinessScore: number;
   status: "reviewing" | "published";
+  publishedVersion?: number;
   rightsLabel: "Author Authorized" | "Private Study";
   uploadedBy: string;
   updatedAt: string;
@@ -187,15 +190,78 @@ export const ACTIVE_REMEDIATIONS: readonly ActiveRemediationItem[] = [
   },
 ] as const;
 
-export const WEEKLY_SCHEDULE: readonly WeeklyScheduleDay[] = [
-  { dayShort: "Mon", dateNum: "23", isActive: true, label: "Monday 23 Nov — Active" },
-  { dayShort: "Tue", dateNum: "24", isActive: true, label: "Tuesday 24 Nov — Active" },
-  { dayShort: "Wed", dateNum: "25", isActive: true, label: "Wednesday 25 Nov — Active" },
-  { dayShort: "Thu", dateNum: "26", isActive: false, label: "Thursday 26 Nov" },
-  { dayShort: "Fri", dateNum: "27", isActive: false, label: "Friday 27 Nov" },
-  { dayShort: "Sat", dateNum: "28", isActive: false, label: "Saturday 28 Nov" },
-  { dayShort: "Sun", dateNum: "29", isActive: false, label: "Sunday 29 Nov" },
+const WEEKDAY_NAMES_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const WEEKDAY_NAMES_FULL = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
 ] as const;
+const MONTH_NAMES_SHORT = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/**
+ * Builds the 7-day Monday..Sunday remediation strip anchored to Asia/Jakarta
+ * (WIB, UTC+7) so the server component supplies exact current calendar dates.
+ */
+export function buildWeeklySchedule(referenceDate?: Date): {
+  monthLabel: string;
+  days: WeeklyScheduleDay[];
+} {
+  const base = referenceDate ?? new Date("2026-12-15T05:00:00Z");
+  const wibMs = base.getTime() + 7 * 60 * 60 * 1000;
+  const wibDate = new Date(wibMs);
+  const dowSun0 = wibDate.getUTCDay();
+  const mondayOffset = dowSun0 === 0 ? -6 : 1 - dowSun0;
+  const todayMon0 = dowSun0 === 0 ? 6 : dowSun0 - 1;
+
+  const days: WeeklyScheduleDay[] = [];
+  for (let i = 0; i < 7; i += 1) {
+    const d = new Date(
+      Date.UTC(
+        wibDate.getUTCFullYear(),
+        wibDate.getUTCMonth(),
+        wibDate.getUTCDate() + mondayOffset + i
+      )
+    );
+    const dayShort = WEEKDAY_NAMES_SHORT[i];
+    const dayFull = WEEKDAY_NAMES_FULL[i];
+    const dateNum = String(d.getUTCDate());
+    const mon = MONTH_NAMES_SHORT[d.getUTCMonth()];
+    const isActive = i <= todayMon0;
+    days.push({
+      dayShort,
+      dateNum,
+      isActive,
+      label: isActive
+        ? `${dayFull} ${dateNum} ${mon} — Active`
+        : `${dayFull} ${dateNum} ${mon}`,
+    });
+  }
+
+  return {
+    monthLabel: `${MONTH_NAMES_SHORT[wibDate.getUTCMonth()]} ${wibDate.getUTCFullYear()}`,
+    days,
+  };
+}
+
+export const WEEKLY_SCHEDULE: readonly WeeklyScheduleDay[] =
+  buildWeeklySchedule().days;
 
 export const JOINABLE_DEMO_CODES: Record<string, CourseCardItem> = {
   LIN26: {
@@ -525,14 +591,20 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
   },
 ] as const;
 
-export function getCourseById(courseId: string): CourseCardItem {
+/** Resolve a static/showcase course without fabricating a dynamic fallback placeholder. */
+export function findKnownCourseOrNull(courseId: string): CourseCardItem | null {
   const fromInitial = INITIAL_COURSES.find((c) => c.id === courseId);
   if (fromInitial) return fromInitial;
 
   const fromJoinable = Object.values(JOINABLE_DEMO_CODES).find(
     (c) => c.id === courseId
   );
-  if (fromJoinable) return fromJoinable;
+  return fromJoinable ?? null;
+}
+
+export function getCourseById(courseId: string): CourseCardItem {
+  const known = findKnownCourseOrNull(courseId);
+  if (known) return known;
 
   // Safe fallback for newly created dynamic course slugs in demo mode
   return {
@@ -591,12 +663,43 @@ export interface DocumentInspectionItem {
   paragraphId?: string;
   /** True if 1x Temml self-correction retry was applied via /worker/retry-formula */
   retriedViaWorker?: boolean;
+  /** P1-01 semantic data table attached to chart_image or visual diagram */
+  chartTable?: ChartTableData | null;
+  /** PDF glyph anomalies reported by PyMuPDF inspector */
+  corruptedGlyphs?: string[];
+  rawTextPreview?: string | null;
+  diagnosticTier?: "corrupted" | "needs_fix" | null;
+  /** Worker fields (feat/pdf-accuracy) for 1:1 full-slide reader & Vision metadata */
+  workerElementId?: string;
+  originalElementId?: string;
+  imageSha256?: string | null;
+  figureKind?:
+    | "diagram"
+    | "chart"
+    | "photo"
+    | "qr_code"
+    | "formula"
+    | "table"
+    | "decorative"
+    | "other"
+    | null;
+  longDescription?: string[];
+  ocrText?: string | null;
+  ocrTextBlocks?: {
+    type: "heading" | "paragraph" | "list_item" | "formula";
+    text: string;
+  }[];
+  occurrences?: number;
+  otherSlides?: number[];
+  mergedBlocks?: number;
+  chartTableNote?: string | null;
 }
 
-export function getDocumentById(
+/** Resolve a static/showcase document without fabricating a placeholder deck. */
+export function findKnownDocumentOrNull(
   courseId: string,
   docId: string
-): CourseDocumentItem {
+): CourseDocumentItem | null {
   const exact = COURSE_DOCUMENTS.find(
     (doc) => doc.id === docId && doc.courseId === courseId
   );
@@ -609,6 +712,16 @@ export function getDocumentById(
   if (courseDocs.length > 0 && docId === "latest") {
     return courseDocs[0];
   }
+
+  return null;
+}
+
+export function getDocumentById(
+  courseId: string,
+  docId: string
+): CourseDocumentItem {
+  const known = findKnownDocumentOrNull(courseId, docId);
+  if (known) return known;
 
   return {
     id: docId,
