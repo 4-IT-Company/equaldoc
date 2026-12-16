@@ -1,0 +1,215 @@
+"""
+Projects Gemini cost per real deck without sending any real document to Gemini.
+
+1. Parses a private folder of real PDFs/PPTX with the worker's parsers (offline) and counts,
+   per deck, the Vision calls the worker would make: one per unique image (SHA-256) per task,
+   the same grouping as VisionService.enrich_issues.
+2. Multiplies those counts by the mean measured cost per call of each task, taken from
+   token_results.json (measure_tokens.py, live calls on synthetic inputs).
+
+Chart extraction is a second call made only when Vision classifies a figure as a data chart,
+which cannot be known offline. The projection reports a low bound (no figure is a chart) and a
+high bound (every figure is a chart).
+
+Stores aggregates only: no file names, text or images. Safe to commit.
+
+    python project_real_cost.py --src "path/to/materials"
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import date
+from pathlib import Path
+from statistics import mean, median
+from typing import Any, Dict, List
+
+HERE = Path(__file__).resolve().parent
+WORKER = HERE.parents[1] / "apps" / "worker"
+sys.path.insert(0, str(WORKER))
+
+from parsers.pdf_parser import inspect_pdf  # noqa: E402
+from parsers.pptx_parser import inspect_pptx  # noqa: E402
+
+TASK_OF = {"image_only_slide": "page_ocr", "missing_alt": "alt_text", "formula_bitmap": "formula_bitmap"}
+
+
+def pctl(xs: List[float], q: float) -> float:
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, max(0, round(q * (len(xs) - 1))))] if xs else 0.0
+
+
+def count_deck(path: Path, seen_global: set) -> Dict[str, Any]:
+    data = path.read_bytes()
+    is_pptx = path.suffix.lower() == ".pptx"
+    res = (inspect_pptx if is_pptx else inspect_pdf)(data, "doc" + path.suffix.lower())
+    groups: Dict[tuple, int] = {}
+    for i in res.issues:
+        task = TASK_OF.get(i.issue_type)
+        if not task or i.suggested_decorative or not i.crop_image_base64:
+            continue
+        groups[(task, i.image_sha256 or i.element_id)] = 1
+    calls = {t: 0 for t in TASK_OF.values()}
+    new_global = 0
+    for task, key in groups:
+        calls[task] += 1
+        if (task, key) not in seen_global:
+            seen_global.add((task, key))
+            new_global += 1
+    s = res.stats
+    return {
+        "kind": "pptx" if is_pptx else "pdf",
+        "slides": res.total_slides,
+        "images": s.total_images,
+        "missing_alt": s.missing_alt,
+        "suggested_decorative": s.suggested_decorative_images,
+        "unique_image_hashes": s.unique_image_hashes,
+        "calls": calls,
+        "calls_total": sum(calls.values()),
+        "calls_not_seen_in_earlier_decks": new_global,
+    }
+
+
+def project(rows: List[Dict[str, Any]], token_results: Dict[str, Any]) -> List[Dict[str, Any]]:
+    out = []
+    for res in token_results["results"]:
+        per_call = {task: s["usd_per_call"] for task, s in res["by_task"].items()}
+        periods = list(next(iter(per_call.values())).keys())
+        for period in periods:
+            low, high = [], []
+            for r in rows:
+                base = sum(r["calls"][t] * per_call.get(t, {}).get(period, 0.0) for t in r["calls"])
+                low.append(base)
+                high.append(base + r["calls"]["alt_text"] * per_call.get("chart_table", {}).get(period, 0.0))
+            out.append({
+                "model": res["model"],
+                "thinking_level": res["thinking_level"],
+                "price_period": period,
+                "usd_per_deck_low": {"mean": round(mean(low), 4), "median": round(median(low), 4),
+                                     "p90": round(pctl(low, 0.9), 4), "max": round(max(low), 4)},
+                "usd_per_deck_high": {"mean": round(mean(high), 4), "median": round(median(high), 4),
+                                      "p90": round(pctl(high, 0.9), 4), "max": round(max(high), 4)},
+                "decks_under_1_cent_low": f"{sum(1 for x in low if x < 0.01)}/{len(low)}",
+                "decks_under_1_cent_high": f"{sum(1 for x in high if x < 0.01)}/{len(high)}",
+            })
+    return out
+
+
+def summarize(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def stats(key: str) -> Dict[str, float]:
+        xs = [r[key] for r in rows]
+        return {"mean": round(mean(xs), 1), "median": median(xs), "p90": pctl(xs, 0.9), "max": max(xs), "sum": sum(xs)}
+
+    return {
+        "decks": len(rows),
+        "slides": stats("slides"),
+        "images": stats("images"),
+        "missing_alt": stats("missing_alt"),
+        "vision_calls": stats("calls_total"),
+        "vision_calls_by_task_sum": {t: sum(r["calls"][t] for r in rows) for t in TASK_OF.values()},
+        "calls_with_cross_deck_cache": sum(r["calls_not_seen_in_earlier_decks"] for r in rows),
+    }
+
+
+def to_markdown(p: Dict[str, Any]) -> str:
+    def usd(x: float) -> str:
+        return f"{x:.4f}"
+
+    lines = [
+        "# Gemini cost per real deck: projection",
+        "",
+        f"Generated by `project_real_cost.py` on {p['generated']}. No real document was sent to Gemini.",
+        f"The worker's parsers ran offline on a private folder of real lecture materials ({p['files']} files, "
+        f"{p['crashes']} crashes; not committed, aggregates only) to count the Vision calls each deck would trigger. "
+        "Each count is multiplied by the mean measured cost per call of that task from `RESULTS.md` "
+        "(live calls on synthetic inputs).",
+        "",
+        "## Vision calls per deck",
+        "",
+        "| Set | Decks | Images, mean / median / p90 / max | Vision calls, mean / median / p90 / max | Calls, sum (page OCR / alt text / formula) | Calls left with a cache shared across decks |",
+        "| :--- | ---: | :--- | :--- | :--- | ---: |",
+    ]
+    for key, label in (("all", "All"), ("pptx", "PPTX"), ("pdf", "PDF")):
+        a = p[key]
+        im, vc, t = a["images"], a["vision_calls"], a["vision_calls_by_task_sum"]
+        lines.append(
+            f"| {label} | {a['decks']} | {im['mean']} / {im['median']} / {im['p90']} / {im['max']} | "
+            f"{vc['mean']} / {vc['median']} / {vc['p90']} / {vc['max']} | "
+            f"{vc['sum']} ({t['page_ocr']} / {t['alt_text']} / {t['formula_bitmap']}) | {a['calls_with_cross_deck_cache']} |"
+        )
+    lines += [
+        "",
+        "One call per unique (task, image SHA-256) per deck; images marked decorative get no call. "
+        "Chart extraction is an extra call only for figures Vision classifies as data charts, unknown offline: "
+        "\"low\" assumes none, \"high\" assumes every alt-text figure is a chart.",
+        "",
+        "## USD per deck, all 48 decks",
+        "",
+        "| Model | Thinking | Price period | Low: mean / median / p90 / max | High: mean / median / p90 / max | Decks under 1 cent (low / high) |",
+        "| :--- | :--- | :--- | :--- | :--- | :--- |",
+    ]
+    for r in p["projection"]["all"]:
+        lo, hi = r["usd_per_deck_low"], r["usd_per_deck_high"]
+        lines.append(
+            f"| {r['model']} | {r['thinking_level']} | {r['price_period']} | "
+            f"{usd(lo['mean'])} / {usd(lo['median'])} / {usd(lo['p90'])} / {usd(lo['max'])} | "
+            f"{usd(hi['mean'])} / {usd(hi['median'])} / {usd(hi['p90'])} / {usd(hi['max'])} | "
+            f"{r['decks_under_1_cent_low']} / {r['decks_under_1_cent_high']} |"
+        )
+    lines += [
+        "",
+        "Limits: per-call costs come from synthetic crops; real crops and prompts are similar in size "
+        "(input is dominated by the image), but thinking tokens vary with content. Formula retries "
+        "(`retry_formula`) happen only when Temml rejects a draft and are not counted. Cached results "
+        "(same image SHA-256 again) cost nothing.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--src", required=True, help="Folder of real PDFs/PPTX (never committed)")
+    ap.add_argument("--tokens", default=str(HERE / "token_results.json"))
+    ap.add_argument("--out", default=str(HERE / "real_cost_projection.json"))
+    ap.add_argument("--md", default=str(HERE / "REAL_COST.md"))
+    args = ap.parse_args()
+
+    files = sorted(p for p in Path(args.src).rglob("*") if p.suffix.lower() in (".pdf", ".pptx"))
+    seen: set = set()
+    rows, crashes = [], 0
+    for f in files:
+        try:
+            rows.append(count_deck(f, seen))
+        except Exception:  # noqa: BLE001 - a crash is a result here
+            crashes += 1
+    tokens = json.loads(Path(args.tokens).read_text(encoding="utf-8"))
+    payload = {
+        "generated": date.today().isoformat(),
+        "corpus": "private folder of real lecture materials (not committed); aggregates only",
+        "files": len(files),
+        "crashes": crashes,
+        "all": summarize(rows),
+        "pptx": summarize([r for r in rows if r["kind"] == "pptx"]),
+        "pdf": summarize([r for r in rows if r["kind"] == "pdf"]),
+        "projection": {
+            "all": project(rows, tokens),
+            "pptx": project([r for r in rows if r["kind"] == "pptx"], tokens),
+            "pdf": project([r for r in rows if r["kind"] == "pdf"], tokens),
+        },
+        "method": "calls = unique (task, image SHA-256) per deck, as VisionService.enrich_issues groups them; "
+                  "cost = calls x mean measured USD per call of that task (token_results.json). "
+                  "low = no chart extraction; high = every alt_text figure also gets a chart_table call.",
+    }
+    Path(args.out).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    Path(args.md).write_text(to_markdown(payload), encoding="utf-8")
+    print(json.dumps({k: payload[k] for k in ("files", "crashes", "all", "pptx", "pdf")}, indent=2))
+    for p in payload["projection"]["all"]:
+        print(p["model"], p["thinking_level"], p["price_period"], "low", p["usd_per_deck_low"], "high", p["usd_per_deck_high"],
+              p["decks_under_1_cent_low"], p["decks_under_1_cent_high"])
+
+
+if __name__ == "__main__":
+    main()

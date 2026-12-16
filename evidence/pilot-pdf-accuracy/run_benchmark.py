@@ -213,7 +213,7 @@ def render_md(results: Dict[str, Any]) -> str:
         "",
         "- Matching: a ground-truth element counts as found when a predicted region covers at least 20% of it (figures: 50% both ways, so a whole-page crop does not count).",
         "- The synthetic corpus is small and was written together with the new parser to exercise the failure modes it targets, so perfect scores there are regression evidence, not a general accuracy claim. The real-document section is the independent check.",
-        "- Readiness is each parser's own score, so Before and After are not the same formula. After = clean checks / all checks, where checks are page titles, images, formulas, tables and corrupted text; paragraphs are not counted. The web app computes its own readiness from `stats` (images with alt, titled pages, verified equations), so its number differs; issue counts are the comparable figure.",
+        "- Readiness is each parser's own score, so Before and After are not the same formula. After uses the web app's definition: checks are every formula, every image and every page title; images with alt text and titled pages pass, and formulas pass only after a reviewer verifies them, so a fresh upload never counts a formula as passed. Issue counts are the comparable Before/After figure.",
         "- Untagged PDFs have no semantic headings. A page counts as titled when its top block is clearly larger than the body text (>= 1.25x the median size); pages without such a block still raise one `missing_title` for confirmation.",
     ]
     return "\n".join(out) + "\n"
