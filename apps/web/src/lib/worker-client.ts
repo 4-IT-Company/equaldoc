@@ -38,6 +38,15 @@ export function getWorkerBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+/**
+ * Server-only shared secret for the worker's /worker/* routes. Never expose it
+ * through a NEXT_PUBLIC_ variable: whoever holds it can spend Gemini quota.
+ */
+function workerAuthHeaders(): Record<string, string> {
+  const token = (process.env.WORKER_API_TOKEN || "").trim();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 function getInspectTimeoutMs(): number {
   const raw = Number(process.env.WORKER_INSPECT_TIMEOUT_MS);
   if (Number.isFinite(raw) && raw >= 15_000 && raw <= 120_000) {
@@ -69,6 +78,29 @@ export async function checkWorkerHealth(): Promise<HealthResponse | null> {
 }
 
 /**
+ * Confirms the worker accepts this app's WORKER_API_TOKEN (GET /worker/auth-check).
+ * Returns null when the worker is unreachable.
+ */
+export async function checkWorkerAuthorized(): Promise<boolean | null> {
+  const baseUrl = getWorkerBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const response = await fetch(`${baseUrl}/worker/auth-check`, {
+      method: "GET",
+      headers: workerAuthHeaders(),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (response.status === 401) return false;
+    return response.ok ? true : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Uploads a real binary .pptx or .pdf file to Python FastAPI POST /worker/inspect
  * (multipart/form-data: document_id, file_type, file).
  */
@@ -90,6 +122,7 @@ export async function inspectDocumentWithWorker(params: {
   try {
     const response = await fetch(`${baseUrl}/worker/inspect`, {
       method: "POST",
+      headers: workerAuthHeaders(),
       body: formData,
       cache: "no-store",
       signal: controller.signal,
@@ -130,7 +163,7 @@ export async function retryFormulaWithWorker(
   try {
     const response = await fetch(`${baseUrl}/worker/retry-formula`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...workerAuthHeaders() },
       body: JSON.stringify(payload),
       cache: "no-store",
       signal: controller.signal,
@@ -185,6 +218,7 @@ export async function extractChartWithWorker(params: {
   try {
     const response = await fetch(`${baseUrl}/worker/extract-chart`, {
       method: "POST",
+      headers: workerAuthHeaders(),
       body: formData,
       cache: "no-store",
       signal: controller.signal,

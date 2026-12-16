@@ -162,8 +162,8 @@ def test_diagnostic_counts_and_readiness():
     statuses = {i.issue_type: i.diagnostic_status for i in res.issues}
     assert statuses["formula_bitmap"] == "corrupted"
     assert statuses["image_only_slide"] == "corrupted"
-    total = d.corrupted + d.needs_fix + d.clean
-    assert res.readiness_score_initial == round(d.clean / total * 100, 1)
+    # Web definition: 1 formula + 1 image + 2 page titles = 4 checks; only page 1's title passes.
+    assert res.readiness_score_initial == 25.0
 
 
 def test_word_style_equations_and_code():

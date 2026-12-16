@@ -35,6 +35,8 @@ import pymupdf as fitz  # PyMuPDF
 from PIL import Image
 
 from schemas import (
+    assign_checks,
+    readiness_from_stats,
     DiagnosticCounts,
     InspectionResult,
     InspectionStats,
@@ -805,7 +807,6 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
         repeated_hashes: Set[str] = set()
         decorative_issue_by_hash: Dict[str, IssueDraft] = {}  # one issue per repeated ornament
-        clean_text_blocks = 0
         running_text: Set[Tuple[str, int, int]] = set()
         if total_pages >= 4:
             for h, pages_set in hash_page_occ.items():
@@ -1048,12 +1049,12 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         element_id=f"p{page_num}-p-{para_counter}", block_type="paragraph", text=tb.text,
                     )))
                 diag.clean += 1
-                clean_text_blocks += 1
 
             # --- Images
             page_alts = list(struct.alts_by_page.get(page_num, []))
             max_img_coverage = 0.0
             non_dec_images = 0
+            image_only_alt = 0  # pictures on a scanned page, settled by its image_only_slide issue
             pic_counter = 0
             for bbox, xref in page_images[p_idx]:
                 bw, bh = bbox[2] - bbox[0], bbox[3] - bbox[1]
@@ -1074,6 +1075,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     # Described by the page-level OCR draft, not one alt issue per picture,
                     # but still an image without alt text in the stats.
                     stats.missing_alt += 1
+                    image_only_alt += 1
                     blocks.append((order_at(bbox[1]), bbox[0], SlideBlock(
                         element_id=eid, block_type="image", is_decorative=False, image_sha256=img_hash,
                     )))
@@ -1193,7 +1195,12 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                         issue_type="image_only_slide",
                         wcag_ref="1.1.1",
                         extraction_origin="vision_llm_draft",
-                        region_meta={"text_chars": total_text_chars, "coverage": round(max_img_coverage, 2)},
+                        region_meta={
+                            "text_chars": total_text_chars,
+                            "coverage": round(max_img_coverage, 2),
+                            # The page's pictures and its title (counted untitled above).
+                            "checks": {"equations": 0, "images": image_only_alt, "titles": 1},
+                        },
                         image_sha256=hashlib.sha256(full_pix).hexdigest(),
                         quality_note="scanned_page_without_text_layer",
                         context_text=page_context,
@@ -1219,11 +1226,10 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
         stats.unique_image_hashes = len(unique_hashes_seen)
         stats.diagnostics = diag
-        # Readiness covers the checks a reviewer acts on (titles, images, formulas, tables, corrupted
-        # text). Clean paragraphs stay in stats.diagnostics but do not dilute the score.
-        checked_clean = diag.clean - clean_text_blocks
-        audited = checked_clean + diag.needs_fix + diag.corrupted
-        readiness = round(checked_clean / audited * 100.0, 1) if audited else 100.0
+        # Same definition as the web app (schemas.readiness_from_stats). Tables and corrupted
+        # text stay visible as issues and in stats.diagnostics.
+        readiness = readiness_from_stats(stats, total_pages)
+        assign_checks(issues)
 
         return InspectionResult(
             document_id=document_id,

@@ -6,7 +6,7 @@
 Stateless FastAPI microservice handling document parsing and selective Vision LLM drafting:
 1. **OpenXML Parsing (`.pptx`):** Canonical slide order, `<mc:Choice>`-only traversal, `<p:grpSp>` recursion, missing title candidate detection (`WCAG 2.4.6`), missing/low-quality alt-text detection (`WCAG 1.1.1`), SHA-256 deduplication + decorative heuristics, `<a:tbl>` extraction, `<c:chart>` flagging, and deterministic `<m:oMath>` → Temml-compatible LaTeX conversion.
 2. **PDF Parsing (`.pdf`):** `PyMuPDF` text/font analysis, PowerPoint PDF corruption detection (`U+0DB1` `න` & PUA glyphs), high-DPI (`216 DPI`) formula region cropping, image extraction, and scanned page flagging.
-3. **Selective Vision LLM (`gemini-2.5-flash`):** Pay-only-for-gaps enrichment with persistent SHA-256 disk caching (`.cache/vision_cache.json`) and automatic offline `mock` fallback when `GEMINI_API_KEY` is unset.
+3. **Selective Vision LLM (`gemini-3.5-flash-lite` by default, set with `VISION_MODEL`; see `evidence/pilot-vision-cost` for the measured cost and quality of each model):** Pay-only-for-gaps enrichment with persistent SHA-256 disk caching (`.cache/vision_cache.json`) and automatic offline `mock` fallback when `GEMINI_API_KEY` is unset.
 4. **1x Temml Self-Correction (`/worker/retry-formula`):** Accepts Temml parser errors from Dev A's Node.js validation layer.
 
 ## Quick Start (Local Setup)
@@ -40,7 +40,8 @@ Returns active service health and effective vision provider (`gemini` or `mock`)
   "service": "equadoc-worker",
   "version": "1.0.0",
   "vision_provider": "mock",
-  "vision_model": "gemini-2.5-flash"
+  "vision_model": "gemini-3.5-flash-lite",
+  "auth_required": true
 }
 ```
 
