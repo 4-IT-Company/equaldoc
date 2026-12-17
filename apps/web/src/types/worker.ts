@@ -45,6 +45,7 @@ export interface HealthResponse {
   version: string;
   vision_provider: string;
   vision_model: string;
+  auth_required?: boolean;
 }
 
 export interface SlideBlock {

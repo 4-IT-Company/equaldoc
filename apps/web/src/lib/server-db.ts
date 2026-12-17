@@ -28,6 +28,11 @@ import {
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import { normalizeChartTable } from "@/lib/semantic-html";
+import {
+  checkTotalsFromStats,
+  computeReadiness,
+  parseChecks,
+} from "@/lib/readiness";
 import { sanitizeQualityNote } from "@/lib/quality-notes";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -477,6 +482,7 @@ export function mapWorkerIssueToItem(params: {
       typeof issue.region_meta.merged_blocks === "number"
         ? issue.region_meta.merged_blocks
         : undefined,
+    checks: parseChecks(issue.region_meta.checks),
   };
 }
 
@@ -503,24 +509,17 @@ export async function buildDocumentFromWorkerInspection(params: {
     items,
   } = params;
 
-  const stats = inspection.stats;
-  const equationsTotal = stats.omml_formulas + stats.bitmap_formulas;
-  const imagesTotal = stats.total_images;
-  const imagesWithAltVerified = Math.max(0, imagesTotal - stats.missing_alt);
-  const headingsTotal = inspection.total_slides;
-  const headingsVerified = Math.max(0, headingsTotal - stats.missing_titles);
+  const totals = checkTotalsFromStats(inspection.stats, inspection.total_slides);
+  const equationsTotal = totals.equations;
+  const imagesTotal = totals.images;
+  const headingsTotal = totals.titles;
   const existingCount = (await getServerDocumentsByCourseId(courseId)).length;
-
-  const equationsVerifiedCount = items.filter(
-    (i) => isFormulaIssue(i.issueType) && i.status === "verified"
-  ).length;
-  const totalChecks = equationsTotal + imagesTotal + headingsTotal;
-  const passedChecks =
-    equationsVerifiedCount + imagesWithAltVerified + headingsVerified;
-  const computedReadiness =
-    totalChecks > 0
-      ? Math.round((passedChecks / totalChecks) * 100)
-      : Math.round(inspection.readiness_score_initial);
+  const {
+    readinessScore: computedReadiness,
+    equationsVerified: equationsVerifiedCount,
+    imagesWithAltVerified,
+    headingsVerified,
+  } = computeReadiness(totals, items);
 
   return {
     id: documentId,
@@ -536,7 +535,7 @@ export async function buildDocumentFromWorkerInspection(params: {
     imagesWithAltVerified,
     headingsTotal,
     headingsVerified,
-    imageOnlySlides: stats.image_only_slides,
+    imageOnlySlides: inspection.stats.image_only_slides,
     openFlags: 0,
     readinessScore: Math.max(0, Math.min(100, computedReadiness)),
     status: "reviewing",
@@ -556,6 +555,7 @@ export async function saveInspectedDocumentToServerDb(params: {
   items: DocumentInspectionItem[];
   userId?: string | null;
   fileBuffer?: Buffer;
+  existingStoragePath?: string;
   contentType?: string;
   client?: SupabaseClient;
 }): Promise<{
@@ -575,6 +575,7 @@ export async function saveInspectedDocumentToServerDb(params: {
       slides: params.slides,
       items: params.items,
       fileBuffer: params.fileBuffer,
+      existingStoragePath: params.existingStoragePath,
       contentType: params.contentType,
       client: params.client,
     });
@@ -893,7 +894,6 @@ export async function applyServerWorkspaceMutation(
         };
       }
       const currentItems = await getServerInspectionItems(mutation.docId);
-      const prevItem = currentItems.find((i) => i.id === mutation.itemId);
       const nextItems = currentItems.map((item) =>
         item.id === mutation.itemId ? { ...item, ...mutation.patch } : item
       );
@@ -902,45 +902,21 @@ export async function applyServerWorkspaceMutation(
         mutation.courseId,
         mutation.docId
       );
-      let equationsVerified = currentDoc.equationsVerified;
-      let imagesWithAltVerified = currentDoc.imagesWithAltVerified;
-      let headingsVerified = currentDoc.headingsVerified;
-
-      if (
-        prevItem &&
-        mutation.patch.status &&
-        mutation.patch.status !== prevItem.status
-      ) {
-        const becameVerified = mutation.patch.status === "verified";
-        const wasVerified = prevItem.status === "verified";
-        const delta = becameVerified ? 1 : wasVerified ? -1 : 0;
-
-        if (isFormulaIssue(prevItem.issueType)) {
-          equationsVerified = Math.max(
-            0,
-            Math.min(currentDoc.equationsTotal, equationsVerified + delta)
-          );
-        } else if (prevItem.issueType === "missing_title") {
-          headingsVerified = Math.max(
-            0,
-            Math.min(currentDoc.headingsTotal, headingsVerified + delta)
-          );
-        } else {
-          imagesWithAltVerified = Math.max(
-            0,
-            Math.min(currentDoc.imagesTotal, imagesWithAltVerified + delta)
-          );
-        }
-      }
-
-      const totalChecks =
-        currentDoc.equationsTotal +
-        currentDoc.imagesTotal +
-        currentDoc.headingsTotal;
-      const passedChecks =
-        equationsVerified + imagesWithAltVerified + headingsVerified;
-      const readinessScore =
-        totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 100;
+      // Recomputed from the totals and the items still unverified (lib/readiness.ts),
+      // so an item that settles several checks (a repeated logo, a scanned page) counts fully.
+      const {
+        readinessScore,
+        equationsVerified,
+        imagesWithAltVerified,
+        headingsVerified,
+      } = computeReadiness(
+        {
+          equations: currentDoc.equationsTotal,
+          images: currentDoc.imagesTotal,
+          titles: currentDoc.headingsTotal,
+        },
+        nextItems
+      );
 
       let nextFlagsByCourse = db.flagsByCourseId;
       let openFlags = currentDoc.openFlags;

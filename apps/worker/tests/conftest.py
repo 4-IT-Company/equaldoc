@@ -22,4 +22,6 @@ def isolated_vision_cache(tmp_path, monkeypatch):
         vision_cache_dir=str(tmp_path / "vision_cache"),
     )
     monkeypatch.setattr(main, "vision_service", VisionService(test_cfg))
+    # Auth is off unless a test turns it on, whatever the local .env says.
+    monkeypatch.setattr(main.settings, "worker_api_token", "")
     yield

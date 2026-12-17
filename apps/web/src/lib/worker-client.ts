@@ -38,12 +38,21 @@ export function getWorkerBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+/**
+ * Server-only shared secret for the worker's /worker/* routes. Never expose it
+ * through a NEXT_PUBLIC_ variable: whoever holds it can spend Gemini quota.
+ */
+function workerAuthHeaders(): Record<string, string> {
+  const token = (process.env.WORKER_API_TOKEN || "").trim();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 function getInspectTimeoutMs(): number {
   const raw = Number(process.env.WORKER_INSPECT_TIMEOUT_MS);
-  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 120_000) {
+  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 240_000) {
     return Math.round(raw);
   }
-  return 55_000;
+  return process.env.VERCEL === "1" ? 120_000 : 55_000;
 }
 
 /**
@@ -63,6 +72,29 @@ export async function checkWorkerHealth(): Promise<HealthResponse | null> {
     clearTimeout(timer);
     if (!response.ok) return null;
     return (await response.json()) as HealthResponse;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Confirms the worker accepts this app's WORKER_API_TOKEN (GET /worker/auth-check).
+ * Returns null when the worker is unreachable.
+ */
+export async function checkWorkerAuthorized(): Promise<boolean | null> {
+  const baseUrl = getWorkerBaseUrl();
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const response = await fetch(`${baseUrl}/worker/auth-check`, {
+      method: "GET",
+      headers: workerAuthHeaders(),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (response.status === 401) return false;
+    return response.ok ? true : null;
   } catch {
     return null;
   }
@@ -90,12 +122,18 @@ export async function inspectDocumentWithWorker(params: {
   try {
     const response = await fetch(`${baseUrl}/worker/inspect`, {
       method: "POST",
+      headers: workerAuthHeaders(),
       body: formData,
       cache: "no-store",
       signal: controller.signal,
     });
 
     if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error(
+          "Worker authentication failed (HTTP 401): check WORKER_API_TOKEN matches the FastAPI worker."
+        );
+      }
       const errorBody = await response
         .text()
         .catch(() => "Unknown worker error");
@@ -130,7 +168,7 @@ export async function retryFormulaWithWorker(
   try {
     const response = await fetch(`${baseUrl}/worker/retry-formula`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...workerAuthHeaders() },
       body: JSON.stringify(payload),
       cache: "no-store",
       signal: controller.signal,
@@ -185,6 +223,7 @@ export async function extractChartWithWorker(params: {
   try {
     const response = await fetch(`${baseUrl}/worker/extract-chart`, {
       method: "POST",
+      headers: workerAuthHeaders(),
       body: formData,
       cache: "no-store",
       signal: controller.signal,

@@ -5,7 +5,7 @@ Implements:
 - Pay-Only-for-Gaps (Equadoc.md Section 6.2): called ONLY for non-decorative
   missing_alt and formula_bitmap gaps (never for PPTX native <m:oMath>).
 - SHA-256 Deduplication & Disk Cache (Risk R-05 & Offline Fallback R-03).
-- Gemini 2.5 Flash REST client (Google AI Studio Pay-As-You-Go) with structured JSON.
+- Gemini REST client (Google AI Studio Pay-As-You-Go) with structured JSON.
 - Deterministic 'mock' mode when GEMINI_API_KEY is unset or VISION_PROVIDER=mock.
 - 1x Temml self-correction retry endpoint helper.
 """
@@ -194,12 +194,28 @@ class VisionCache:
 
 
 class VisionService:
-    """Async Vision LLM orchestrator supporting Gemini 2.5 Flash and offline mock mode."""
+    """Async Vision LLM orchestrator supporting Gemini (model from VISION_MODEL) and offline mock mode."""
 
     def __init__(self, cfg: Settings = default_settings) -> None:
         self.cfg = cfg
         self.cache = VisionCache(cfg.cache_dir_path)
         self._semaphore = asyncio.Semaphore(max(1, cfg.vision_max_concurrency))
+        # Running token totals for this service instance, per task (from Gemini usageMetadata).
+        self.usage: Dict[str, Dict[str, int]] = {}
+
+    def _record_usage(self, task: str, meta: Dict[str, Any], model: Optional[str] = None) -> None:
+        prompt_tokens = int(meta.get("promptTokenCount") or 0)
+        output_tokens = int(meta.get("candidatesTokenCount") or 0)
+        thought_tokens = int(meta.get("thoughtsTokenCount") or 0)
+        row = self.usage.setdefault(task, {"calls": 0, "input": 0, "output": 0, "thoughts": 0})
+        row["calls"] += 1
+        row["input"] += prompt_tokens
+        row["output"] += output_tokens
+        row["thoughts"] += thought_tokens
+        logger.info(
+            f"gemini_usage task={task} model={model or self.model} input={prompt_tokens} "
+            f"output={output_tokens} thoughts={thought_tokens}"
+        )
 
     @property
     def provider(self) -> str:
@@ -210,11 +226,33 @@ class VisionService:
         return self.cfg.vision_model
 
     async def _call_gemini_json(
-        self, prompt: str, crop_data_uri: Optional[str] = None
+        self, prompt: str, crop_data_uri: Optional[str] = None, task: str = "other"
+    ) -> Dict[str, Any]:
+        """Primary model first; if it stays overloaded or times out, the fallback model once.
+
+        A fallback draft is cached under the primary model's key like any other draft: it is
+        still a draft a person reviews, and caching it avoids paying for it again.
+        """
+        try:
+            return await self._call_model(self.model, self.cfg.vision_thinking_level, prompt, crop_data_uri, task)
+        except (httpx.HTTPStatusError, httpx.TimeoutException) as exc:
+            fallback = (self.cfg.vision_fallback_model or "").strip()
+            overloaded = isinstance(exc, httpx.TimeoutException) or exc.response.status_code in RETRY_STATUS
+            if not fallback or fallback == self.model or not overloaded:
+                raise
+            logger.warning(
+                f"gemini_fallback task={task} from={self.model} to={fallback} reason={vision_error_code(exc)}"
+            )
+            return await self._call_model(
+                fallback, self.cfg.vision_fallback_thinking_level, prompt, crop_data_uri, task
+            )
+
+    async def _call_model(
+        self, model: str, thinking_level: str, prompt: str, crop_data_uri: Optional[str], task: str
     ) -> Dict[str, Any]:
         url = (
             f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent"
+            f"{model}:generateContent"
         )
         parts: List[Dict[str, Any]] = [{"text": prompt}]
         if crop_data_uri:
@@ -228,6 +266,9 @@ class VisionService:
                 "temperature": 0.1,
             },
         }
+        level = (thinking_level or "").strip().lower()
+        if level:
+            payload["generationConfig"]["thinkingConfig"] = {"thinkingLevel": level}
 
         # The key travels in a header, never in the URL: httpx error messages quote the URL,
         # and those messages end up in logs.
@@ -248,6 +289,7 @@ class VisionService:
                     break
                 body = resp.json()
 
+        self._record_usage(task, body.get("usageMetadata") or {}, model)
         candidates = body.get("candidates") or []
         if not candidates:
             raise ValueError(f"Gemini returned empty candidates: {body}")
@@ -295,7 +337,7 @@ class VisionService:
                 '- "latex": clean Temml-compatible LaTeX (no $ or $$ wrappers) if is_formula_image is true, else null.\n'
                 '- "confidence": float between 0.0 and 1.0.'
             )
-            result = await self._call_gemini_json(prompt, crop_data_uri)
+            result = await self._call_gemini_json(prompt, crop_data_uri, task="alt_text")
             if result.get("latex"):
                 result["latex"] = _sanitize_latex_str(result["latex"])
             if not isinstance(result.get("long_description"), list):
@@ -342,7 +384,7 @@ class VisionService:
                 "2. Preserve exact subscripts, superscripts, limits, inequalities (<= vs <), and signs.\n"
                 "Return strict JSON: {\"latex\": string, \"confidence\": number, \"notes\": string}."
             )
-            result = await self._call_gemini_json(prompt, crop_data_uri)
+            result = await self._call_gemini_json(prompt, crop_data_uri, task="formula_bitmap")
             result["latex"] = _sanitize_latex_str(result.get("latex", ""))
 
         if image_sha256:
@@ -392,7 +434,7 @@ class VisionService:
                 '- "latex": the main displayed formula as LaTeX if any, else null.\n'
                 '- "confidence": float 0.0-1.0.'
             )
-            result = await self._call_gemini_json(prompt, page_data_uri)
+            result = await self._call_gemini_json(prompt, page_data_uri, task="page_ocr")
             blocks = result.get("text_blocks")
             if not isinstance(blocks, list):
                 blocks = []
@@ -445,7 +487,7 @@ class VisionService:
                 "Return strict JSON: {\"caption\": string, \"chart_type\": \"bar\"|\"line\"|\"pie\"|\"scatter\"|\"other\", "
                 "\"headers\": [string], \"rows\": [[string]], \"confidence\": number}."
             )
-            raw = await self._call_gemini_json(prompt, chart_data_uri)
+            raw = await self._call_gemini_json(prompt, chart_data_uri, task="chart_table")
 
         result = normalize_chart_table(raw)
         if key:
@@ -485,7 +527,7 @@ class VisionService:
             "Return strict JSON: {\"corrected_latex\": string, \"note\": string}."
         )
         try:
-            res = await self._call_gemini_json(prompt, crop_data_uri)
+            res = await self._call_gemini_json(prompt, crop_data_uri, task="retry_formula")
             corrected = _sanitize_latex_str(res.get("corrected_latex", ""))
             if not corrected:
                 return failed_latex, True, "Empty correction returned by Gemini"

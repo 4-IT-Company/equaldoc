@@ -26,6 +26,8 @@ from lxml import etree
 from PIL import Image
 
 from schemas import (
+    assign_checks,
+    readiness_from_stats,
     InspectionResult,
     InspectionStats,
     IssueDraft,
@@ -405,8 +407,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
         # One review item per repeated decorative picture, not one per slide it appears on.
         decorative_issue_by_hash: Dict[str, IssueDraft] = {}
 
-        auditable_elements = 0
-        passed_elements = 0
 
         for idx, s_path, tree, rels in slide_trees:
             sp_tree = tree.find("p:cSld/p:spTree", NS)
@@ -495,7 +495,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                                 )
                             )
                             stats.omml_formulas += 1
-                            auditable_elements += 1
                             slide_has_issues = True
                             issues.append(
                                 IssueDraft(
@@ -530,7 +529,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                             for eid, latex, is_block_node, _ in p_maths:
                                 is_inline = para_has_surrounding_text and not is_block_node
                                 stats.omml_formulas += 1
-                                auditable_elements += 1
                                 slide_has_issues = True
                                 issues.append(
                                     IssueDraft(
@@ -606,7 +604,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         continue
 
                     non_dec_pics_on_slide += 1
-                    auditable_elements += 1
 
                     # Decorative heuristic check
                     px_w = shp.cx // EMU_PER_PX
@@ -636,7 +633,7 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                     )
 
                     if has_valid_alt:
-                        passed_elements += 1
+                        pass  # passes the image check (schemas.readiness_from_stats)
                     elif suggested_dec and img_hash and img_hash in decorative_issue_by_hash:
                         first = decorative_issue_by_hash[img_hash]
                         first.region_meta["occurrences"] = int(first.region_meta.get("occurrences", 1)) + 1
@@ -728,7 +725,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
 
                         cid = f"s{idx}-chart-{chart_counter}"
                         stats.charts_detected += 1
-                        auditable_elements += 1
                         slide_has_issues = True
                         blocks.append(
                             SlideBlock(
@@ -752,11 +748,9 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         )
 
             # Title audit per slide (WCAG 2.4.2 / 2.4.6)
-            auditable_elements += 1
             has_semantic_title = bool(semantic_title_text)
             title_candidate: Optional[str] = None
             if has_semantic_title:
-                passed_elements += 1
                 blocks.insert(
                     0,
                     SlideBlock(
@@ -828,11 +822,8 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
             )
 
         stats.unique_image_hashes = len(unique_hashes_seen)
-        readiness = (
-            round((passed_elements / auditable_elements) * 100.0, 1)
-            if auditable_elements > 0
-            else 100.0
-        )
+        readiness = readiness_from_stats(stats, total_slides)
+        assign_checks(issues)
 
         return InspectionResult(
             document_id=document_id,

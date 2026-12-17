@@ -693,6 +693,10 @@ export interface DocumentInspectionItem {
   otherSlides?: number[];
   mergedBlocks?: number;
   chartTableNote?: string | null;
+  /** Readiness checks verifying this item settles (worker region_meta.checks) */
+  checks?: { equations: number; images: number; titles: number };
+  /** The document's readiness check totals, kept on each stored issue (Supabase rows) */
+  docCheckTotals?: { equations: number; images: number; titles: number };
 }
 
 /** Resolve a static/showcase document without fabricating a placeholder deck. */

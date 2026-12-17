@@ -1,0 +1,411 @@
+{
+  "generated": "2026-12-17",
+  "corpus": "private folder of real lecture materials (not committed); aggregates only",
+  "files": 48,
+  "crashes": 0,
+  "all": {
+    "decks": 48,
+    "slides": {
+      "mean": 27.5,
+      "median": 23.0,
+      "p90": 46,
+      "max": 67,
+      "sum": 1318
+    },
+    "images": {
+      "mean": 21.6,
+      "median": 14.0,
+      "p90": 34,
+      "max": 155,
+      "sum": 1035
+    },
+    "missing_alt": {
+      "mean": 18.7,
+      "median": 14.0,
+      "p90": 26,
+      "max": 155,
+      "sum": 897
+    },
+    "vision_calls": {
+      "mean": 11.9,
+      "median": 12.5,
+      "p90": 18,
+      "max": 47,
+      "sum": 570
+    },
+    "vision_calls_by_task_sum": {
+      "page_ocr": 224,
+      "alt_text": 316,
+      "formula_bitmap": 30
+    },
+    "calls_with_cross_deck_cache": 556
+  },
+  "pptx": {
+    "decks": 22,
+    "slides": {
+      "mean": 37.9,
+      "median": 37.0,
+      "p90": 64,
+      "max": 67,
+      "sum": 834
+    },
+    "images": {
+      "mean": 20.8,
+      "median": 11.0,
+      "p90": 25,
+      "max": 155,
+      "sum": 457
+    },
+    "missing_alt": {
+      "mean": 19.8,
+      "median": 11.0,
+      "p90": 19,
+      "max": 155,
+      "sum": 436
+    },
+    "vision_calls": {
+      "mean": 10.2,
+      "median": 10.5,
+      "p90": 18,
+      "max": 36,
+      "sum": 224
+    },
+    "vision_calls_by_task_sum": {
+      "page_ocr": 0,
+      "alt_text": 224,
+      "formula_bitmap": 0
+    },
+    "calls_with_cross_deck_cache": 213
+  },
+  "pdf": {
+    "decks": 26,
+    "slides": {
+      "mean": 18.6,
+      "median": 15.0,
+      "p90": 28,
+      "max": 45,
+      "sum": 484
+    },
+    "images": {
+      "mean": 22.2,
+      "median": 15.0,
+      "p90": 34,
+      "max": 145,
+      "sum": 578
+    },
+    "missing_alt": {
+      "mean": 17.7,
+      "median": 15.0,
+      "p90": 26,
+      "max": 97,
+      "sum": 461
+    },
+    "vision_calls": {
+      "mean": 13.3,
+      "median": 14.0,
+      "p90": 15,
+      "max": 47,
+      "sum": 346
+    },
+    "vision_calls_by_task_sum": {
+      "page_ocr": 224,
+      "alt_text": 92,
+      "formula_bitmap": 30
+    },
+    "calls_with_cross_deck_cache": 343
+  },
+  "projection": {
+    "all": [
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0294,
+          "median": 0.0295,
+          "p90": 0.0462,
+          "max": 0.114
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0499,
+          "median": 0.034,
+          "p90": 0.0891,
+          "max": 0.26
+        },
+        "decks_under_1_cent_low": "8/48",
+        "decks_under_1_cent_high": "4/48"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0588,
+          "median": 0.0589,
+          "p90": 0.0924,
+          "max": 0.228
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0997,
+          "median": 0.068,
+          "p90": 0.1783,
+          "max": 0.52
+        },
+        "decks_under_1_cent_low": "6/48",
+        "decks_under_1_cent_high": "3/48"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0194,
+          "median": 0.0191,
+          "p90": 0.0318,
+          "max": 0.0748
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0286,
+          "median": 0.022,
+          "p90": 0.0539,
+          "max": 0.1406
+        },
+        "decks_under_1_cent_low": "12/48",
+        "decks_under_1_cent_high": "9/48"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0388,
+          "median": 0.0381,
+          "p90": 0.0637,
+          "max": 0.1496
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0573,
+          "median": 0.044,
+          "p90": 0.1077,
+          "max": 0.2813
+        },
+        "decks_under_1_cent_low": "8/48",
+        "decks_under_1_cent_high": "4/48"
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "default",
+        "price_period": "current",
+        "usd_per_deck_low": {
+          "mean": 0.0083,
+          "median": 0.0086,
+          "p90": 0.0118,
+          "max": 0.0369
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0135,
+          "median": 0.0092,
+          "p90": 0.0235,
+          "max": 0.0737
+        },
+        "decks_under_1_cent_low": "37/48",
+        "decks_under_1_cent_high": "29/48"
+      }
+    ],
+    "pptx": [
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0247,
+          "median": 0.0255,
+          "p90": 0.0437,
+          "max": 0.0873
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0563,
+          "median": 0.0581,
+          "p90": 0.0996,
+          "max": 0.1991
+        },
+        "decks_under_1_cent_low": "7/22",
+        "decks_under_1_cent_high": "3/22"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0494,
+          "median": 0.0509,
+          "p90": 0.0873,
+          "max": 0.1746
+        },
+        "usd_per_deck_high": {
+          "mean": 0.1127,
+          "median": 0.1162,
+          "p90": 0.1992,
+          "max": 0.3983
+        },
+        "decks_under_1_cent_low": "5/22",
+        "decks_under_1_cent_high": "2/22"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0162,
+          "median": 0.0167,
+          "p90": 0.0287,
+          "max": 0.0573
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0305,
+          "median": 0.0314,
+          "p90": 0.0539,
+          "max": 0.1077
+        },
+        "decks_under_1_cent_low": "8/22",
+        "decks_under_1_cent_high": "7/22"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0324,
+          "median": 0.0334,
+          "p90": 0.0573,
+          "max": 0.1146
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0609,
+          "median": 0.0628,
+          "p90": 0.1077,
+          "max": 0.2155
+        },
+        "decks_under_1_cent_low": "7/22",
+        "decks_under_1_cent_high": "3/22"
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "default",
+        "price_period": "current",
+        "usd_per_deck_low": {
+          "mean": 0.008,
+          "median": 0.0082,
+          "p90": 0.0141,
+          "max": 0.0283
+        },
+        "usd_per_deck_high": {
+          "mean": 0.016,
+          "median": 0.0165,
+          "p90": 0.0282,
+          "max": 0.0564
+        },
+        "decks_under_1_cent_low": "14/22",
+        "decks_under_1_cent_high": "8/22"
+      }
+    ],
+    "pdf": [
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0334,
+          "median": 0.0329,
+          "p90": 0.0462,
+          "max": 0.114
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0444,
+          "median": 0.034,
+          "p90": 0.0524,
+          "max": 0.26
+        },
+        "decks_under_1_cent_low": "1/26",
+        "decks_under_1_cent_high": "1/26"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "default",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0668,
+          "median": 0.0657,
+          "p90": 0.0924,
+          "max": 0.228
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0888,
+          "median": 0.068,
+          "p90": 0.1048,
+          "max": 0.52
+        },
+        "decks_under_1_cent_low": "1/26",
+        "decks_under_1_cent_high": "1/26"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "until 2026-12-31",
+        "usd_per_deck_low": {
+          "mean": 0.0221,
+          "median": 0.0213,
+          "p90": 0.0333,
+          "max": 0.0748
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0271,
+          "median": 0.022,
+          "p90": 0.0361,
+          "max": 0.1406
+        },
+        "decks_under_1_cent_low": "4/26",
+        "decks_under_1_cent_high": "2/26"
+      },
+      {
+        "model": "gemini-3.8-flash",
+        "thinking_level": "low",
+        "price_period": "from 2027-01-01",
+        "usd_per_deck_low": {
+          "mean": 0.0443,
+          "median": 0.0425,
+          "p90": 0.0667,
+          "max": 0.1496
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0542,
+          "median": 0.044,
+          "p90": 0.0723,
+          "max": 0.2813
+        },
+        "decks_under_1_cent_low": "1/26",
+        "decks_under_1_cent_high": "1/26"
+      },
+      {
+        "model": "gemini-3.5-flash-lite",
+        "thinking_level": "default",
+        "price_period": "current",
+        "usd_per_deck_low": {
+          "mean": 0.0086,
+          "median": 0.0086,
+          "p90": 0.0092,
+          "max": 0.0369
+        },
+        "usd_per_deck_high": {
+          "mean": 0.0114,
+          "median": 0.0092,
+          "p90": 0.011,
+          "max": 0.0737
+        },
+        "decks_under_1_cent_low": "23/26",
+        "decks_under_1_cent_high": "21/26"
+      }
+    ]
+  },
+  "method": "calls = unique (task, image SHA-256) per deck, as VisionService.enrich_issues groups them; cost = calls x mean measured USD per call of that task (token_results.json). low = no chart extraction; high = every alt_text figure also gets a chart_table call."
+}

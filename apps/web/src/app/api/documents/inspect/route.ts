@@ -9,7 +9,10 @@ import {
   resolveRequestFallbackRole,
   saveInspectedDocumentToServerDb,
 } from "@/lib/server-db";
-import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import {
+  EQUADOC_STORAGE_BUCKET,
+  isSupabaseServerConfigured,
+} from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   normalizeUuidOrNew,
@@ -17,6 +20,7 @@ import {
 } from "@/lib/supabase/workspace-repo";
 import { compileLatexToMathML } from "@/lib/temml";
 import {
+  getWorkerBaseUrl,
   inspectDocumentWithWorker,
   retryFormulaWithWorker,
 } from "@/lib/worker-client";
@@ -24,20 +28,53 @@ import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { isFormulaIssue } from "@/types/database";
 import type { InspectionResult, SlideDocument } from "@/types/worker";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
+
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
+const MAX_VERCEL_RESPONSE_BYTES = 3_200_000;
+
+function isValidCourseStoragePath(
+  storagePath: string,
+  courseId: string,
+  documentId: string
+): boolean {
+  if (!storagePath || storagePath.startsWith("/")) return false;
+  if (storagePath.includes("..") || storagePath.includes("\\")) return false;
+  const expectedPrefix = `${courseId}/${documentId}/`;
+  if (!storagePath.startsWith(expectedPrefix)) return false;
+  const rest = storagePath.slice(expectedPrefix.length);
+  return rest.length > 0 && !rest.includes("/");
+}
+
+function compactItemsForCloudResponse(
+  items: DocumentInspectionItem[]
+): DocumentInspectionItem[] {
+  if (JSON.stringify(items).length <= MAX_VERCEL_RESPONSE_BYTES) {
+    return items;
+  }
+  return items.map((item) =>
+    typeof item.cropImageBase64 === "string" &&
+    item.cropImageBase64.startsWith("data:")
+      ? { ...item, cropImageBase64: null }
+      : item
+  );
+}
 
 /**
  * POST /api/documents/inspect
- * Accepts multipart/form-data containing a real .pptx or .pdf binary file,
- * forwards it to Python FastAPI POST /worker/inspect, validates every extracted
- * equation via Node.js Temml (with max 1x /worker/retry-formula self-correction),
- * uploads binary + PNG crops to Supabase Private Storage (`equadoc-slides`),
- * and persists documents/issues/fixes into Supabase PostgreSQL.
+ * Accepts either:
+ * 1) `application/json` with `{ storagePath, courseId, documentId, title, ... }`
+ *    for direct Supabase Storage uploads (> 4.5 MB cloud bypass), or
+ * 2) `multipart/form-data` containing a `.pptx`/`.pdf` binary for offline/small decks.
+ * Forwards the file to FastAPI `POST /worker/inspect`, validates every formula via
+ * Node.js Temml (max 1x `/worker/retry-formula`), and persists into Supabase/JSON.
  */
 export async function POST(request: Request) {
+  let userSupabase: SupabaseClient | undefined;
+  let storagePathToCleanup: string | null = null;
+
   try {
     let authenticatedUserId: string | null = null;
-    let userSupabase: SupabaseClient | undefined;
     if (isSupabaseServerConfigured()) {
       userSupabase = await createSupabaseServerClient();
       const {
@@ -53,35 +90,54 @@ export async function POST(request: Request) {
     }
 
     const contentType = request.headers.get("content-type") || "";
-    if (!contentType.includes("multipart/form-data")) {
+    const isMultipart = contentType.includes("multipart/form-data");
+    const isJson = contentType.includes("application/json");
+    if (!isMultipart && !isJson) {
       return NextResponse.json(
         {
           error:
-            "Expected multipart/form-data containing 'file', 'courseId', and 'title'.",
+            "Expected multipart/form-data or application/json containing 'courseId' and uploaded lecture reference.",
         },
         { status: 400 }
       );
     }
 
-    const formData = await request.formData();
-    const fileEntry = formData.get("file");
-    const courseId = String(formData.get("courseId") || "calc-2").trim();
-    const titleRaw = String(formData.get("title") || "").trim();
-    const uploaderName = String(
-      formData.get("uploaderName") || "Evan Christian Nainggolan"
-    ).trim();
-    const workspaceModeRaw = String(
-      formData.get("workspaceMode") || "classroom_official"
-    );
+    let formData: FormData | null = null;
+    let jsonBody: Record<string, unknown> | null = null;
+    if (isMultipart) {
+      formData = await request.formData();
+    } else {
+      jsonBody = (await request.json().catch(() => null)) as Record<
+        string,
+        unknown
+      > | null;
+      if (!jsonBody) {
+        return NextResponse.json(
+          { error: "Invalid JSON request body." },
+          { status: 400 }
+        );
+      }
+    }
+
+    const readField = (key: string, fallback = ""): string =>
+      formData
+        ? String(formData.get(key) ?? fallback).trim()
+        : String(jsonBody?.[key] ?? fallback).trim();
+
+    const courseId = readField("courseId", "calc-2") || "calc-2";
+    const titleRaw = readField("title");
+    const uploaderName =
+      readField("uploaderName", "Evan Christian Nainggolan") ||
+      "Evan Christian Nainggolan";
+    const workspaceModeRaw = readField("workspaceMode", "classroom_official");
     const workspaceMode: "classroom_official" | "private_accommodation" =
       workspaceModeRaw === "private_accommodation"
         ? "private_accommodation"
         : "classroom_official";
     const allowOfflineFallback =
-      String(formData.get("allowOfflineFallback") || "").toLowerCase() ===
-      "true";
+      readField("allowOfflineFallback").toLowerCase() === "true";
 
-    // Server-side RBAC check BEFORE invoking FastAPI worker / Vision LLM
+    // Server-side RBAC check BEFORE downloading Storage objects or calling FastAPI worker
     if (isSupabaseServerConfigured() && authenticatedUserId) {
       const actor = await resolveSupabaseCourseActor(
         authenticatedUserId,
@@ -119,24 +175,79 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!(fileEntry instanceof Blob)) {
-      return NextResponse.json(
-        { error: "Missing uploaded binary file in form field 'file'." },
-        { status: 400 }
-      );
-    }
+    const documentId = normalizeUuidOrNew(readField("documentId"));
 
-    if (fileEntry.size === 0) {
-      return NextResponse.json(
-        { error: "Uploaded file is empty (0 bytes)." },
-        { status: 400 }
-      );
-    }
+    let fileEntry: Blob;
+    let fileBuffer: Buffer | undefined;
+    let fileName: string;
+    let existingStoragePath: string | undefined;
 
-    const fileName =
-      fileEntry instanceof File && fileEntry.name
-        ? fileEntry.name
-        : String(formData.get("fileName") || "lecture_deck.pptx");
+    if (formData) {
+      const entry = formData.get("file");
+      if (!(entry instanceof Blob)) {
+        return NextResponse.json(
+          { error: "Missing uploaded binary file in form field 'file'." },
+          { status: 400 }
+        );
+      }
+      if (entry.size === 0 || entry.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json(
+          { error: "Uploaded file must be between 1 byte and 50 MB." },
+          { status: 400 }
+        );
+      }
+      fileEntry = entry;
+      fileName =
+        entry instanceof File && entry.name
+          ? entry.name
+          : readField("fileName", "lecture_deck.pptx") || "lecture_deck.pptx";
+      fileBuffer = Buffer.from(await entry.arrayBuffer());
+    } else {
+      if (!userSupabase) {
+        return NextResponse.json(
+          { error: "Direct storagePath inspection requires Supabase configuration." },
+          { status: 400 }
+        );
+      }
+      const storagePath = readField("storagePath");
+      if (!isValidCourseStoragePath(storagePath, courseId, documentId)) {
+        return NextResponse.json(
+          {
+            error:
+              "Invalid storagePath: expected '<courseId>/<documentId>/<fileName>'.",
+          },
+          { status: 400 }
+        );
+      }
+      storagePathToCleanup = storagePath;
+      existingStoragePath = storagePath;
+
+      const { data: downloadedBlob, error: dlErr } = await userSupabase.storage
+        .from(EQUADOC_STORAGE_BUCKET)
+        .download(storagePath);
+
+      if (dlErr || !downloadedBlob) {
+        return NextResponse.json(
+          {
+            error:
+              dlErr?.message ||
+              "Uploaded lecture file could not be retrieved from Supabase Storage.",
+          },
+          { status: 404 }
+        );
+      }
+      if (downloadedBlob.size === 0 || downloadedBlob.size > MAX_UPLOAD_BYTES) {
+        return NextResponse.json(
+          { error: "Stored file must be between 1 byte and 50 MB." },
+          { status: 400 }
+        );
+      }
+      fileEntry = downloadedBlob;
+      fileName =
+        readField("fileName") ||
+        storagePath.slice(storagePath.lastIndexOf("/") + 1) ||
+        "lecture_deck.pptx";
+    }
 
     const lowerName = fileName.toLowerCase();
     const fileType: "pptx" | "pdf" | null = lowerName.endsWith(".pptx")
@@ -152,18 +263,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const documentId = normalizeUuidOrNew(
-      String(formData.get("documentId") || "").trim()
-    );
     const title =
       titleRaw ||
       fileName
         .replace(/\.(pptx|pdf)$/i, "")
         .replace(/[_-]+/g, " ")
         .trim();
-
-    const fileArrayBuffer = await fileEntry.arrayBuffer();
-    const fileBuffer = Buffer.from(fileArrayBuffer);
 
     // 1. Forward real binary to Python FastAPI Worker (with optional deterministic sample fallback if port 8000 is offline)
     let inspection: InspectionResult;
@@ -277,6 +382,7 @@ export async function POST(request: Request) {
       items: mappedItems,
       userId: authenticatedUserId,
       fileBuffer,
+      existingStoragePath,
       contentType: fileEntry.type || undefined,
       client: userSupabase,
     });
@@ -285,24 +391,36 @@ export async function POST(request: Request) {
       throw new Error("Document persistence completed without a valid document ID.");
     }
 
+    storagePathToCleanup = null;
+
+    const responseItems = isSupabaseServerConfigured()
+      ? compactItemsForCloudResponse(persisted.items)
+      : persisted.items;
+
     return NextResponse.json(
       {
         mode: inspectionMode,
         document: persisted.document,
         slides: inspection.slides,
-        items: persisted.items,
+        items: responseItems,
         stats: inspection.stats,
         temmlRetriedCount,
       },
       { status: 200 }
     );
   } catch (err) {
+    if (storagePathToCleanup && userSupabase) {
+      await userSupabase.storage
+        .from(EQUADOC_STORAGE_BUCKET)
+        .remove([storagePathToCleanup])
+        .catch(() => undefined);
+    }
     const message =
       err instanceof Error ? err.message : "Failed to inspect uploaded document";
     return NextResponse.json(
       {
         error: message,
-        hint: "Ensure Python FastAPI worker is running at http://127.0.0.1:8000 (uvicorn main:app --port 8000).",
+        hint: `Ensure FastAPI worker is reachable at ${getWorkerBaseUrl()} with valid WORKER_API_TOKEN.`,
       },
       { status: 502 }
     );

@@ -12,8 +12,8 @@
         },
         "tables": 0,
         "mean_readiness": 0.0,
-        "parse_secs_total": 26.3,
-        "parse_secs_max": 2.0,
+        "parse_secs_total": 30.1,
+        "parse_secs_max": 2.2,
         "diagnostics": {
           "corrupted": 217,
           "needs_fix": 0,
@@ -28,8 +28,8 @@
         },
         "tables": 0,
         "mean_readiness": 0.0,
-        "parse_secs_total": 100.4,
-        "parse_secs_max": 8.8
+        "parse_secs_total": 113.4,
+        "parse_secs_max": 9.3
       }
     },
     "pdf_other": {
@@ -43,8 +43,8 @@
         },
         "tables": 0,
         "mean_readiness": 54.5,
-        "parse_secs_total": 2.3,
-        "parse_secs_max": 2.3,
+        "parse_secs_total": 2.7,
+        "parse_secs_max": 2.7,
         "diagnostics": {
           "corrupted": 1,
           "needs_fix": 29,
@@ -58,8 +58,8 @@
         },
         "tables": 0,
         "mean_readiness": 28.8,
-        "parse_secs_total": 6.8,
-        "parse_secs_max": 6.8
+        "parse_secs_total": 8.5,
+        "parse_secs_max": 8.5
       }
     },
     "pdf_powerpoint": {
@@ -73,9 +73,9 @@
           "missing_title": 8
         },
         "tables": 2,
-        "mean_readiness": 51.9,
-        "parse_secs_total": 9.9,
-        "parse_secs_max": 5.3,
+        "mean_readiness": 41.3,
+        "parse_secs_total": 12.6,
+        "parse_secs_max": 6.9,
         "diagnostics": {
           "corrupted": 8,
           "needs_fix": 96,
@@ -89,8 +89,8 @@
         },
         "tables": 0,
         "mean_readiness": 17.9,
-        "parse_secs_total": 27.9,
-        "parse_secs_max": 17.0
+        "parse_secs_total": 36.4,
+        "parse_secs_max": 22.4
       }
     },
     "pdf_word": {
@@ -104,9 +104,9 @@
           "missing_title": 8
         },
         "tables": 18,
-        "mean_readiness": 69.8,
-        "parse_secs_total": 56.7,
-        "parse_secs_max": 11.8,
+        "mean_readiness": 69.1,
+        "parse_secs_total": 68.9,
+        "parse_secs_max": 14.3,
         "diagnostics": {
           "corrupted": 11,
           "needs_fix": 91,
@@ -122,8 +122,8 @@
         },
         "tables": 0,
         "mean_readiness": 59.5,
-        "parse_secs_total": 5.7,
-        "parse_secs_max": 1.3
+        "parse_secs_total": 7.1,
+        "parse_secs_max": 1.6
       }
     },
     "pptx": {
@@ -139,8 +139,8 @@
         },
         "tables": 21,
         "mean_readiness": 48.1,
-        "parse_secs_total": 5.5,
-        "parse_secs_max": 1.4
+        "parse_secs_total": 10.9,
+        "parse_secs_max": 2.6
       },
       "before": {}
     }
@@ -151,16 +151,16 @@
     "after": 32,
     "files_with_lines": 3,
     "fonts": {
-      "Cambria Math": 9,
-      "Cambria (italic text)": 23
+      "Cambria italic with Cambria Math symbols": 9,
+      "Cambria italic only": 23
     }
   },
   "notes": [
-    "Formula precision on the Word-exported modules, checked by hand on every crop: 30/30 formula_bitmap issues are real mathematical notation (two are arrow expressions inside a table, which still need accessible math). Several multi-line equations merge into one crop. Rules that an earlier draft got wrong (table rows, table cells, a code listing, italic captions, numbered equations, equations beside a second column) are now regression tests.",
-    "Limits of this check: the 32 proxy lines come from 3 of the 7 Word files; 23 are Cambria Italic text only and 9 mix in Cambria Math symbols (for example \u27e9 and \u2297). The italic rule was tuned on these same files, so this is not an independent accuracy figure, and documents built mainly with Word's Equation Editor were not tested separately.",
-    "Browser-printed slide PDFs: every page is one screenshot, so readiness stays 0 until OCR text is confirmed. Each page raises a single image_only_slide issue with a Vision OCR draft instead of three issues (image_only_slide, missing_alt, missing_title); stats still count the missing alt text and title, so the web's readiness is 0 too.",
-    "PPTX has no frozen Before parser, so only After is shown. Most PPTX missing_title issues come from decks that put titles in ordinary text boxes; each carries a draft_heading taken from the top text, so the reviewer confirms with one click. formula_omml issues are real Office equations, one per equation by design (individual sign-off), so decks full of equations score 0 until they are verified.",
-    "Readiness here is the worker's score (checks only, paragraphs excluded). The web app computes its own readiness from stats; issue counts are the comparable figure.",
+    "Formula precision on the Word-exported modules, checked by hand on every crop: 30/30 formula_bitmap issues are real mathematical notation (two are arrow expressions inside a table, which still need accessible math). Several multi-line equations merge into one crop. Rules that an earlier draft got wrong (table rows, table cells, a code listing, italic captions, numbered equations, equations beside a second column) are now regression tests.\r",
+    "Limits of this check: the 32 proxy lines come from 3 of the 7 Word files; 23 are Cambria Italic text only and 9 mix in Cambria Math symbols (for example \u27e9 and \u2297). The italic rule was tuned on these same files, so this is not an independent accuracy figure, and documents built mainly with Word's Equation Editor were not tested separately.\r",
+    "Browser-printed slide PDFs: every page is one screenshot, so readiness stays 0 until OCR text is confirmed. Each page raises a single image_only_slide issue with a Vision OCR draft instead of three issues (image_only_slide, missing_alt, missing_title); stats still count the missing alt text and title, so the web's readiness is 0 too.\r",
+    "PPTX has no frozen Before parser, so only After is shown. Most PPTX missing_title issues come from decks that put titles in ordinary text boxes; each carries a draft_heading taken from the top text, so the reviewer confirms with one click. formula_omml issues are real Office equations, one per equation by design (individual sign-off), so decks full of equations score 0 until they are verified.\r",
+    "Readiness uses one definition in the worker and the web app: checks are every formula, every image and every slide title; images with alt text and slides with a title pass, and formulas pass only after a reviewer verifies them. Worker and web scores therefore match, and verifying every issue brings a document to 100.\r",
     "Parse time is on a laptop CPU, one file at a time, without Vision calls."
   ]
 }

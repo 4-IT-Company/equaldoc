@@ -21,7 +21,14 @@ class Settings(BaseSettings):
 
     vision_provider: str = "mock"  # "gemini" | "mock"
     gemini_api_key: str = ""
-    vision_model: str = "gemini-2.5-flash"
+    vision_model: str = "gemini-3.5-flash-lite"
+    # Gemini thinking level ("low", "medium", "high"; "minimal" on models that offer it).
+    # Empty keeps the model default. Thinking tokens are billed as output tokens.
+    vision_thinking_level: str = ""
+    # Tried once when the primary model is overloaded (429/5xx after its retries) or times out.
+    # A different model has separate capacity. Empty disables the fallback.
+    vision_fallback_model: str = "gemini-3.8-flash"
+    vision_fallback_thinking_level: str = "low"
 
     vision_cache_dir: str = str(WORKER_DIR / ".cache")
     vision_max_concurrency: int = 4
@@ -29,6 +36,15 @@ class Settings(BaseSettings):
 
     max_upload_mb: int = 50
     cors_origins: str = "*"
+
+    # Shared secret the web app sends as "Authorization: Bearer <token>" on every
+    # /worker/* call. Empty disables the check (local development only): any
+    # public deployment must set it, because /worker/* can spend Gemini quota.
+    worker_api_token: str = ""
+
+    @property
+    def auth_enabled(self) -> bool:
+        return bool(self.worker_api_token.strip())
 
     @property
     def effective_vision_provider(self) -> str:

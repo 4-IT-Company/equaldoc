@@ -21,6 +21,7 @@ import type {
   DocumentInspectionItem,
 } from "@/lib/mock-data";
 import type { InspectionStats, SlideDocument } from "@/types/worker";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
 export interface SelectedUploadFile {
@@ -266,19 +267,100 @@ export function UploadDeckModal({
     );
 
     try {
-      const formData = new FormData();
-      formData.append("file", selectedFile.file, selectedFile.name);
-      formData.append("courseId", courseId);
-      formData.append("courseCode", courseCode);
-      formData.append("documentId", docId);
-      formData.append("title", title);
-      formData.append("uploaderName", uploaderName);
-      formData.append("workspaceMode", workspaceMode);
-
-      const response = await fetch("/api/documents/inspect", {
+      const urlRes = await fetch("/api/documents/upload-url", {
         method: "POST",
-        body: formData,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          courseId,
+          documentId: docId,
+          fileName: selectedFile.name,
+          fileSize: selectedFile.sizeBytes,
+        }),
       });
+      const urlPayload = (await urlRes.json().catch(() => ({}))) as {
+        mode?: "supabase_signed_upload" | "offline_multipart";
+        documentId?: string;
+        storagePath?: string;
+        token?: string;
+        error?: string;
+      };
+      if (!urlRes.ok) {
+        setIsUploading(false);
+        setProgress(35);
+        setStatusStep(null);
+        setError(
+          urlPayload.error ||
+            `Could not authorize lecture upload (HTTP ${urlRes.status}).`
+        );
+        return;
+      }
+
+      let response: Response;
+      if (
+        urlPayload.mode === "supabase_signed_upload" &&
+        urlPayload.storagePath &&
+        urlPayload.token
+      ) {
+        setProgress(48);
+        setStatusStep("Uploading lecture file directly to encrypted storage...");
+        const supabase = createSupabaseBrowserClient();
+        const contentType =
+          selectedFile.file.type ||
+          (selectedFile.fileType === "pdf"
+            ? "application/pdf"
+            : "application/vnd.openxmlformats-officedocument.presentationml.presentation");
+        const { error: storageErr } = await supabase.storage
+          .from("equadoc-slides")
+          .uploadToSignedUrl(
+            urlPayload.storagePath,
+            urlPayload.token,
+            selectedFile.file,
+            { contentType }
+          );
+        if (storageErr) {
+          setIsUploading(false);
+          setProgress(35);
+          setStatusStep(null);
+          setError(`Direct storage upload failed: ${storageErr.message}`);
+          return;
+        }
+
+        setProgress(70);
+        setStatusStep(
+          selectedFile.fileType === "pptx"
+            ? "Extracting slide formulas, alt text, and headings..."
+            : "Scanning PDF equations, 216 DPI crops, and headings..."
+        );
+
+        response = await fetch("/api/documents/inspect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            storagePath: urlPayload.storagePath,
+            courseId,
+            courseCode,
+            documentId: urlPayload.documentId || docId,
+            title,
+            fileName: selectedFile.name,
+            uploaderName,
+            workspaceMode,
+          }),
+        });
+      } else {
+        const formData = new FormData();
+        formData.append("file", selectedFile.file, selectedFile.name);
+        formData.append("courseId", courseId);
+        formData.append("courseCode", courseCode);
+        formData.append("documentId", docId);
+        formData.append("title", title);
+        formData.append("uploaderName", uploaderName);
+        formData.append("workspaceMode", workspaceMode);
+
+        response = await fetch("/api/documents/inspect", {
+          method: "POST",
+          body: formData,
+        });
+      }
 
       const payload = (await response.json().catch(() => ({}))) as {
         document?: CourseDocumentItem;
