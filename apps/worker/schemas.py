@@ -42,6 +42,7 @@ class HealthResponse(BaseModel):
     version: str
     vision_provider: str
     vision_model: str
+    auth_required: bool = False
 
 
 class SlideBlock(BaseModel):
@@ -110,6 +111,57 @@ class InspectionStats(BaseModel):
     vision_api_calls: int = 0
     vision_cache_hits: int = 0
     diagnostics: Optional[DiagnosticCounts] = None
+
+
+def readiness_from_stats(stats: InspectionStats, total_slides: int) -> float:
+    """The one readiness definition, shared with the web app (server-db.ts).
+
+    Checks are every formula, every image and every slide title. Before review no formula is
+    verified, an image passes when it has alt text (or is decorative) and a slide passes when
+    it has a title. The web recomputes the same ratio as a reviewer verifies items, so the
+    score shown after upload equals this one.
+    """
+    equations = stats.omml_formulas + stats.bitmap_formulas
+    total = equations + stats.total_images + total_slides
+    if total <= 0:
+        return 100.0
+    passed = max(0, stats.total_images - stats.missing_alt) + max(0, total_slides - stats.missing_titles)
+    return round(passed / total * 100.0, 1)
+
+
+FORMULA_ISSUES = {"formula_bitmap", "formula_omml"}
+
+
+def assign_checks(issues: List[IssueDraft]) -> None:
+    """Records on each issue how many readiness checks verifying it settles.
+
+    region_meta["checks"] = {"equations": e, "images": i, "titles": t}. Summed over all issues,
+    these equal the failing checks in readiness_from_stats, so verifying every issue brings the
+    web's score to 100. A grouped decorative image settles every page it repeats on; a scanned
+    PDF page settles its pictures and its title. Chart and PPTX image-only issues settle nothing
+    new (their images and titles have their own issues). Issues that set checks keep them.
+    """
+    for issue in issues:
+        meta = issue.region_meta
+        if isinstance(meta.get("checks"), dict):
+            continue
+        checks = {"equations": 0, "images": 0, "titles": 0}
+        if issue.issue_type in FORMULA_ISSUES:
+            checks["equations"] = 1
+        elif issue.issue_type == "missing_title":
+            checks["titles"] = 1
+        elif issue.issue_type == "missing_alt":
+            checks["images"] = int(meta.get("occurrences", 1) or 1)
+        meta["checks"] = checks
+
+
+def check_totals(stats: InspectionStats, total_slides: int) -> Dict[str, int]:
+    """Every readiness check in the document, by kind (the denominator of readiness_from_stats)."""
+    return {
+        "equations": stats.omml_formulas + stats.bitmap_formulas,
+        "images": stats.total_images,
+        "titles": total_slides,
+    }
 
 
 class InspectionResult(BaseModel):

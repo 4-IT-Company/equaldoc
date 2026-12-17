@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-15 01:05",
+ "generated_at": "2026-12-17 02:50",
  "baseline_commit": "c5f8519",
  "corpus": {
   "decks": 3,
@@ -25,7 +25,7 @@
    "scan_flagged": 3,
    "issues_total": 95,
    "readiness": 0.0,
-   "seconds": 3.66
+   "seconds": 5.17
   },
   "after": {
    "formula_total": 15,
@@ -47,8 +47,8 @@
    "scan_total": 3,
    "scan_flagged": 3,
    "issues_total": 24,
-   "readiness": 61.9,
-   "seconds": 2.73
+   "readiness": 57.1,
+   "seconds": 4.69
   }
  },
  "real": {
@@ -65,7 +65,7 @@
    "readiness": 34.4,
    "decorative_images": 0,
    "diagnostics": null,
-   "seconds": 25.58
+   "seconds": 35.43
   },
   "after": {
    "pages": 33,
@@ -74,14 +74,14 @@
     "missing_alt": 16
    },
    "table_blocks": 12,
-   "readiness": 83.0,
+   "readiness": 80.5,
    "decorative_images": 33,
    "diagnostics": {
     "corrupted": 0,
     "needs_fix": 16,
     "clean": 377
    },
-   "seconds": 18.79
+   "seconds": 30.06
   }
  }
 }

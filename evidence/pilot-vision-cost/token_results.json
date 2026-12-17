@@ -1,0 +1,1599 @@
+{
+  "generated": "2026-12-17",
+  "inputs": {
+    "decks": [
+      {
+        "name": "deck_1.pdf",
+        "slides": 9
+      },
+      {
+        "name": "deck_2.pdf",
+        "slides": 9
+      },
+      {
+        "name": "deck_3.pdf",
+        "slides": 9
+      },
+      {
+        "name": "synthetic_stem_demo.pptx",
+        "slides": 10
+      },
+      {
+        "name": "synthetic_stem_demo.pdf",
+        "slides": 3
+      }
+    ],
+    "charts": [
+      {
+        "id": "bar_labelled",
+        "kind": "bar",
+        "title": "Students per lab session",
+        "categories": [
+          "Mon",
+          "Tue",
+          "Wed",
+          "Thu"
+        ],
+        "values": [
+          12,
+          30,
+          18,
+          25
+        ],
+        "value_labels": true
+      },
+      {
+        "id": "bar_gridlines_only",
+        "kind": "bar",
+        "title": "Average quiz score",
+        "categories": [
+          "Quiz 1",
+          "Quiz 2",
+          "Quiz 3",
+          "Quiz 4",
+          "Quiz 5"
+        ],
+        "values": [
+          63,
+          78,
+          71,
+          86,
+          92
+        ],
+        "value_labels": false
+      },
+      {
+        "id": "line_labelled",
+        "kind": "line",
+        "title": "Reactor temperature (C)",
+        "categories": [
+          "0 s",
+          "10 s",
+          "20 s",
+          "30 s",
+          "40 s",
+          "50 s"
+        ],
+        "values": [
+          20,
+          35,
+          47,
+          55,
+          60,
+          62
+        ],
+        "value_labels": true
+      }
+    ],
+    "retry_cases": 5
+  },
+  "prices_usd_per_million": {
+    "gemini-3.8-flash": [
+      {
+        "period": "until 2026-12-31",
+        "input": 0.75,
+        "output": 3.75
+      },
+      {
+        "period": "from 2027-01-01",
+        "input": 1.5,
+        "output": 7.5
+      }
+    ],
+    "gemini-3.5-flash-lite": [
+      {
+        "period": "current",
+        "input": 0.3,
+        "output": 2.5
+      }
+    ]
+  },
+  "results": [
+    {
+      "model": "gemini-3.8-flash",
+      "thinking_level": "default",
+      "calls": 38,
+      "tokens": {
+        "input": 42274,
+        "output": 3268,
+        "thoughts": 20094
+      },
+      "calls_where_total_differs_from_sum": 0,
+      "latency_seconds": {
+        "p50": 7.21,
+        "p90": 15.38,
+        "max": 32.93
+      },
+      "errors": [
+        "timeout",
+        "timeout"
+      ],
+      "by_task": {
+        "alt_text": {
+          "calls": 11,
+          "mean_input": 1394.2,
+          "mean_output": 139.8,
+          "mean_thoughts": 228.1,
+          "max_thoughts": 284,
+          "usd_per_call": {
+            "until 2026-12-31": 0.002425,
+            "from 2027-01-01": 0.004851
+          }
+        },
+        "chart_table": {
+          "calls": 3,
+          "mean_input": 1262,
+          "mean_output": 119.3,
+          "mean_thoughts": 456.7,
+          "max_thoughts": 844,
+          "usd_per_call": {
+            "until 2026-12-31": 0.003106,
+            "from 2027-01-01": 0.006213
+          }
+        },
+        "formula_bitmap": {
+          "calls": 15,
+          "mean_input": 1181.3,
+          "mean_output": 55.7,
+          "mean_thoughts": 932.9,
+          "max_thoughts": 3328,
+          "usd_per_call": {
+            "until 2026-12-31": 0.004593,
+            "from 2027-01-01": 0.009186
+          }
+        },
+        "page_ocr": {
+          "calls": 4,
+          "mean_input": 1244,
+          "mean_output": 94,
+          "mean_thoughts": 261.5,
+          "max_thoughts": 389,
+          "usd_per_call": {
+            "until 2026-12-31": 0.002266,
+            "from 2027-01-01": 0.004532
+          }
+        },
+        "retry_formula": {
+          "calls": 5,
+          "mean_input": 91.2,
+          "mean_output": 32.2,
+          "mean_thoughts": 235,
+          "max_thoughts": 574,
+          "usd_per_call": {
+            "until 2026-12-31": 0.00107,
+            "from 2027-01-01": 0.002141
+          }
+        }
+      },
+      "decks": [
+        {
+          "deck": "deck_1.pdf",
+          "slides": 9,
+          "calls": 7,
+          "input": 8752,
+          "output": 494,
+          "thoughts": 3692,
+          "seconds": 33.1,
+          "usd": {
+            "until 2026-12-31": 0.02226,
+            "from 2027-01-01": 0.04452
+          }
+        },
+        {
+          "deck": "deck_2.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 10004,
+          "output": 580,
+          "thoughts": 5836,
+          "seconds": 28.4,
+          "usd": {
+            "until 2026-12-31": 0.03156,
+            "from 2027-01-01": 0.06313
+          }
+        },
+        {
+          "deck": "deck_3.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 9950,
+          "output": 653,
+          "thoughts": 5557,
+          "seconds": 32.7,
+          "usd": {
+            "until 2026-12-31": 0.03075,
+            "from 2027-01-01": 0.0615
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pptx",
+          "slides": 10,
+          "calls": 3,
+          "input": 4163,
+          "output": 461,
+          "thoughts": 673,
+          "seconds": 5.2,
+          "usd": {
+            "until 2026-12-31": 0.00737,
+            "from 2027-01-01": 0.01475
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pdf",
+          "slides": 3,
+          "calls": 4,
+          "input": 5163,
+          "output": 561,
+          "thoughts": 1791,
+          "seconds": 30.1,
+          "usd": {
+            "until 2026-12-31": 0.01269,
+            "from 2027-01-01": 0.02538
+          }
+        }
+      ],
+      "quality": {
+        "formula_latex_correct": "12/14",
+        "formula_temml_valid": "15/15",
+        "retry_matches_expected": "5/5",
+        "retry_temml_valid": "5/5",
+        "charts": [
+          {
+            "chart": "bar_labelled",
+            "categories_found": 4,
+            "categories_total": 4,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "Mon",
+                "12"
+              ],
+              [
+                "Tue",
+                "30"
+              ],
+              [
+                "Wed",
+                "18"
+              ],
+              [
+                "Thu",
+                "25"
+              ]
+            ]
+          },
+          {
+            "chart": "bar_gridlines_only",
+            "categories_found": 5,
+            "categories_total": 5,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": true,
+            "rows": [
+              [
+                "Quiz 1",
+                "~63"
+              ],
+              [
+                "Quiz 2",
+                "~78"
+              ],
+              [
+                "Quiz 3",
+                "~71"
+              ],
+              [
+                "Quiz 4",
+                "~86"
+              ],
+              [
+                "Quiz 5",
+                "~92"
+              ]
+            ]
+          },
+          {
+            "chart": "line_labelled",
+            "categories_found": 6,
+            "categories_total": 6,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "0 s",
+                "20"
+              ],
+              [
+                "10 s",
+                "35"
+              ],
+              [
+                "20 s",
+                "47"
+              ],
+              [
+                "30 s",
+                "55"
+              ],
+              [
+                "40 s",
+                "60"
+              ],
+              [
+                "50 s",
+                "62"
+              ]
+            ]
+          }
+        ],
+        "alt_text_mean_words": 16.5
+      },
+      "drafts": {
+        "formulas": [
+          {
+            "deck": "deck_1.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_0^1 3x \\, \\mathrm{dx} = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_0^1 3x \\, dx = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "corrupted",
+            "latex": "L = L1 + L2 = \\text{න } 0 \\ 1 \\ 3x \\ dx = 19/6",
+            "correct": false,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_0^1 3x \\, dx = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "corrupted",
+            "latex": "L = L1 + L2 = \\text{ന } 0\\ 1\\ 3x\\ dx = 19/6",
+            "correct": false,
+            "temml_valid": true
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "variant": null,
+            "latex": "a^{\\varphi(n)} \\equiv 1 \\pmod{n}, \\forall a \\in \\mathbb{Z}",
+            "correct": null,
+            "temml_valid": true
+          }
+        ],
+        "alt_text": [
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Diagram of four sequential rectangular blocks connected horizontally, each containing four vertically stacked blank slots.",
+            "words": 15
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of four stages connected horizontally in series, each containing four vertically stacked rectangular sub-modules.",
+            "words": 16
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A series of horizontal gray placeholder bars representing lines of text on a light background.",
+            "words": 15
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Diagram of three sequential processing stages connected horizontally, each containing four internal stacked layers.",
+            "words": 14
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Diagram of sequential processing blocks connected horizontally by a line, each containing four stacked sub-layers.",
+            "words": 15
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "Placeholder image displaying twelve horizontal grey bars representing lines of text on a light beige background.",
+            "words": 16
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Horizontal flow diagram of four sequential rectangular blocks connected by lines, each containing four stacked rectangular slots.",
+            "words": 17
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Linear pipeline diagram showing four identical modular blocks connected horizontally in series.",
+            "words": 12
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "Twelve horizontal solid grey bars simulating lines of text or redaction on a light grey background.",
+            "words": 16
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Three-step flowchart for finding the area between y = 3x and y = 4 - x^2: Curve f(x), Intersection, and Integral Area.",
+            "words": 22
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "RSA asymmetric key exchange flowchart with three stages: KeyGen (p, q), Encrypt m^e mod n, and Decrypt c^d mod n.",
+            "words": 20
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of ESP32 sensor telemetry pipeline showing sequential connection from DHT22 Sensor to MQTT Broker to FastAPI Ingest.",
+            "words": 19
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram connecting two functions, f(x)=3x and g(x)=4-x^2, sequentially to a final box labeled Bounded Area.",
+            "words": 16
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of a Synthetic IoT Telemetry Pipeline showing sequential flow from Sensor to Gateway to Dashboard.",
+            "words": 17
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A flow diagram labeled 'Synthetic Definite Integral Graph' with three connected boxes: f(x)=3x, g(x)=4-x^2, and Bounded Area.",
+            "words": 17
+          }
+        ],
+        "retries": [
+          {
+            "failed": "\\frac{1}{2",
+            "fixed": "\\frac{1}{2}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "x^{2 + y^{2} = r^2",
+            "fixed": "x^{2} + y^{2} = r^2",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\sqrt{b^2 - 4ac",
+            "fixed": "\\sqrt{b^2 - 4ac}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\left( a + b = c",
+            "fixed": "\\left( a + b = c \\right)",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\int_0^1 x \\, dx}",
+            "fixed": "\\int_0^1 x \\, dx",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          }
+        ]
+      }
+    },
+    {
+      "model": "gemini-3.8-flash",
+      "thinking_level": "low",
+      "calls": 39,
+      "tokens": {
+        "input": 43472,
+        "output": 3398,
+        "thoughts": 10207
+      },
+      "calls_where_total_differs_from_sum": 0,
+      "latency_seconds": {
+        "p50": 4.26,
+        "p90": 11.3,
+        "max": 30.15
+      },
+      "errors": [
+        "timeout"
+      ],
+      "by_task": {
+        "alt_text": {
+          "calls": 11,
+          "mean_input": 1394.2,
+          "mean_output": 145.7,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "until 2026-12-31": 0.001592,
+            "from 2027-01-01": 0.003184
+          }
+        },
+        "chart_table": {
+          "calls": 3,
+          "mean_input": 1262,
+          "mean_output": 121,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "until 2026-12-31": 0.0014,
+            "from 2027-01-01": 0.002801
+          }
+        },
+        "formula_bitmap": {
+          "calls": 16,
+          "mean_input": 1182.4,
+          "mean_output": 55.9,
+          "mean_thoughts": 600.8,
+          "max_thoughts": 2153,
+          "usd_per_call": {
+            "until 2026-12-31": 0.003349,
+            "from 2027-01-01": 0.006699
+          }
+        },
+        "page_ocr": {
+          "calls": 4,
+          "mean_input": 1244,
+          "mean_output": 93.8,
+          "mean_thoughts": 48.5,
+          "max_thoughts": 145,
+          "usd_per_call": {
+            "until 2026-12-31": 0.001467,
+            "from 2027-01-01": 0.002933
+          }
+        },
+        "retry_formula": {
+          "calls": 5,
+          "mean_input": 91.2,
+          "mean_output": 32.6,
+          "mean_thoughts": 80.2,
+          "max_thoughts": 209,
+          "usd_per_call": {
+            "until 2026-12-31": 0.000491,
+            "from 2027-01-01": 0.000983
+          }
+        }
+      },
+      "decks": [
+        {
+          "deck": "deck_1.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 9950,
+          "output": 588,
+          "thoughts": 2510,
+          "seconds": 11.3,
+          "usd": {
+            "until 2026-12-31": 0.01908,
+            "from 2027-01-01": 0.03816
+          }
+        },
+        {
+          "deck": "deck_2.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 10004,
+          "output": 629,
+          "thoughts": 2535,
+          "seconds": 17.2,
+          "usd": {
+            "until 2026-12-31": 0.01937,
+            "from 2027-01-01": 0.03874
+          }
+        },
+        {
+          "deck": "deck_3.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 9950,
+          "output": 600,
+          "thoughts": 4442,
+          "seconds": 21.3,
+          "usd": {
+            "until 2026-12-31": 0.02637,
+            "from 2027-01-01": 0.05274
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pptx",
+          "slides": 10,
+          "calls": 3,
+          "input": 4163,
+          "output": 523,
+          "thoughts": 0,
+          "seconds": 3.7,
+          "usd": {
+            "until 2026-12-31": 0.00508,
+            "from 2027-01-01": 0.01017
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pdf",
+          "slides": 3,
+          "calls": 4,
+          "input": 5163,
+          "output": 532,
+          "thoughts": 319,
+          "seconds": 30.1,
+          "usd": {
+            "until 2026-12-31": 0.00706,
+            "from 2027-01-01": 0.01413
+          }
+        }
+      ],
+      "quality": {
+        "formula_latex_correct": "12/15",
+        "formula_temml_valid": "16/16",
+        "retry_matches_expected": "5/5",
+        "retry_temml_valid": "5/5",
+        "charts": [
+          {
+            "chart": "bar_labelled",
+            "categories_found": 4,
+            "categories_total": 4,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "Mon",
+                "12"
+              ],
+              [
+                "Tue",
+                "30"
+              ],
+              [
+                "Wed",
+                "18"
+              ],
+              [
+                "Thu",
+                "25"
+              ]
+            ]
+          },
+          {
+            "chart": "bar_gridlines_only",
+            "categories_found": 5,
+            "categories_total": 5,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": true,
+            "rows": [
+              [
+                "Quiz 1",
+                "~63"
+              ],
+              [
+                "Quiz 2",
+                "~78"
+              ],
+              [
+                "Quiz 3",
+                "~71"
+              ],
+              [
+                "Quiz 4",
+                "~86"
+              ],
+              [
+                "Quiz 5",
+                "~92"
+              ]
+            ]
+          },
+          {
+            "chart": "line_labelled",
+            "categories_found": 6,
+            "categories_total": 6,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "0 s",
+                "20"
+              ],
+              [
+                "10 s",
+                "35"
+              ],
+              [
+                "20 s",
+                "47"
+              ],
+              [
+                "30 s",
+                "55"
+              ],
+              [
+                "40 s",
+                "60"
+              ],
+              [
+                "50 s",
+                "62"
+              ]
+            ]
+          }
+        ],
+        "alt_text_mean_words": 16.6
+      },
+      "drafts": {
+        "formulas": [
+          {
+            "deck": "deck_1.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_{0}^{1} 3x\\, \\mathrm{d}x = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "corrupted",
+            "latex": "L = L1 + L2 = \\text{න } 0 \\ 1 \\ 3x \\ dx = 19/6",
+            "correct": false,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad \\mathrm{E} = \\mathrm{mc}^2 + \\mathrm{p}^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_{0}^{1} 3x \\, \\mathrm{d}x = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "corrupted",
+            "latex": "L = L1 + L2 = \\text{න } 0 \\ 1 \\ 3x \\ dx = 19/6",
+            "correct": false,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\qquad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_0^1 3x \\,\\mathrm{dx} = 3/2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "corrupted",
+            "latex": "L = L1 + L2 = \\text{න } 0\\ 1\\ 3x\\ dx = 19/6",
+            "correct": false,
+            "temml_valid": true
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "variant": null,
+            "latex": "a^{\\varphi(n)} \\equiv 1 \\pmod n, \\forall a \\in \\mathbb{Z}",
+            "correct": null,
+            "temml_valid": true
+          }
+        ],
+        "alt_text": [
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of four connected rectangular modules arranged in a horizontal pipeline, representing sequential architecture.",
+            "words": 15
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of four interconnected stages, each containing four horizontal sub-blocks in a vertical stack.",
+            "words": 15
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A minimalist graphic depicting twelve horizontal dark grey bars of varying lengths simulating redacted or placeholder lines of text.",
+            "words": 19
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Horizontal flow diagram of three connected blue boxes, each containing four blank sub-blocks.",
+            "words": 13
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram showing a sequential flow of four rectangular modules connected in series by a horizontal line.",
+            "words": 17
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A placeholder image showing twelve horizontal grey bars simulating lines of text on a light background.",
+            "words": 16
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of four connected rectangular modules, each containing four horizontal sub-blocks in a vertical stack.",
+            "words": 16
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of four identical rectangular components connected horizontally in series by lines.",
+            "words": 13
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A beige background containing multiple horizontal grey placeholder bars representing lines of redacted or dummy text.",
+            "words": 16
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Flowchart showing three steps to find area between y = 3x and y = 4 - x^2: Curve f(x), Intersection, and Integral Area.",
+            "words": 23
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "RSA Asymmetric Key Exchange Flow diagram showing three sequential stages: KeyGen (p, q), Encrypt m^e mod n, and Decrypt c^d mod n.",
+            "words": 22
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of an ESP32 Sensor Telemetry Pipeline connecting a DHT22 Sensor to an MQTT Broker and then to FastAPI Ingest.",
+            "words": 21
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram titled 'Synthetic Definite Integral Graph' connecting f(x)=3x, g(x)=4-x^2, and Bounded Area.",
+            "words": 13
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of a synthetic IoT telemetry pipeline connecting Sensor, Gateway, and Dashboard sequentially.",
+            "words": 14
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A flow diagram labeled Synthetic Definite Integral Graph connects three boxes: f(x)=3x, g(x)=4-x^2, and Bounded Area.",
+            "words": 16
+          }
+        ],
+        "retries": [
+          {
+            "failed": "\\frac{1}{2",
+            "fixed": "\\frac{1}{2}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "x^{2 + y^{2} = r^2",
+            "fixed": "x^{2} + y^{2} = r^2",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\sqrt{b^2 - 4ac",
+            "fixed": "\\sqrt{b^2 - 4ac}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\left( a + b = c",
+            "fixed": "\\left( a + b = c \\right)",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\int_0^1 x \\, dx}",
+            "fixed": "\\int_0^1 x \\, dx",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          }
+        ]
+      }
+    },
+    {
+      "model": "gemini-3.5-flash-lite",
+      "thinking_level": "default",
+      "calls": 40,
+      "tokens": {
+        "input": 44677,
+        "output": 3718,
+        "thoughts": 0
+      },
+      "calls_where_total_differs_from_sum": 0,
+      "latency_seconds": {
+        "p50": 1.02,
+        "p90": 2.11,
+        "max": 3.1
+      },
+      "errors": [],
+      "by_task": {
+        "alt_text": {
+          "calls": 11,
+          "mean_input": 1394.2,
+          "mean_output": 146.5,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "current": 0.000785
+          }
+        },
+        "chart_table": {
+          "calls": 3,
+          "mean_input": 1262,
+          "mean_output": 161.7,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "current": 0.000783
+          }
+        },
+        "formula_bitmap": {
+          "calls": 17,
+          "mean_input": 1183.7,
+          "mean_output": 63.2,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "current": 0.000513
+          }
+        },
+        "page_ocr": {
+          "calls": 4,
+          "mean_input": 1244,
+          "mean_output": 95.2,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "current": 0.000611
+          }
+        },
+        "retry_formula": {
+          "calls": 5,
+          "mean_input": 91.2,
+          "mean_output": 33.4,
+          "mean_thoughts": 0,
+          "max_thoughts": 0,
+          "usd_per_call": {
+            "current": 0.000111
+          }
+        }
+      },
+      "decks": [
+        {
+          "deck": "deck_1.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 9950,
+          "output": 695,
+          "thoughts": 0,
+          "seconds": 3.1,
+          "usd": {
+            "current": 0.00472
+          }
+        },
+        {
+          "deck": "deck_2.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 10004,
+          "output": 689,
+          "thoughts": 0,
+          "seconds": 3.0,
+          "usd": {
+            "current": 0.00472
+          }
+        },
+        {
+          "deck": "deck_3.pdf",
+          "slides": 9,
+          "calls": 8,
+          "input": 9950,
+          "output": 683,
+          "thoughts": 0,
+          "seconds": 2.1,
+          "usd": {
+            "current": 0.00469
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pptx",
+          "slides": 10,
+          "calls": 3,
+          "input": 4163,
+          "output": 387,
+          "thoughts": 0,
+          "seconds": 1.1,
+          "usd": {
+            "current": 0.00222
+          }
+        },
+        {
+          "deck": "synthetic_stem_demo.pdf",
+          "slides": 3,
+          "calls": 5,
+          "input": 6368,
+          "output": 612,
+          "thoughts": 0,
+          "seconds": 1.8,
+          "usd": {
+            "current": 0.00344
+          }
+        }
+      ],
+      "quality": {
+        "formula_latex_correct": "15/15",
+        "formula_temml_valid": "17/17",
+        "retry_matches_expected": "5/5",
+        "retry_temml_valid": "5/5",
+        "charts": [
+          {
+            "chart": "bar_labelled",
+            "categories_found": 4,
+            "categories_total": 4,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "Mon",
+                "12"
+              ],
+              [
+                "Tue",
+                "30"
+              ],
+              [
+                "Wed",
+                "18"
+              ],
+              [
+                "Thu",
+                "25"
+              ]
+            ]
+          },
+          {
+            "chart": "bar_gridlines_only",
+            "categories_found": 5,
+            "categories_total": 5,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": true,
+            "rows": [
+              [
+                "Quiz 1",
+                "~63"
+              ],
+              [
+                "Quiz 2",
+                "~78"
+              ],
+              [
+                "Quiz 3",
+                "~71"
+              ],
+              [
+                "Quiz 4",
+                "~86"
+              ],
+              [
+                "Quiz 5",
+                "~92"
+              ]
+            ]
+          },
+          {
+            "chart": "line_labelled",
+            "categories_found": 6,
+            "categories_total": 6,
+            "mean_abs_pct_error": 0.0,
+            "needs_manual_edit": false,
+            "rows": [
+              [
+                "0 s",
+                "20"
+              ],
+              [
+                "10 s",
+                "35"
+              ],
+              [
+                "20 s",
+                "47"
+              ],
+              [
+                "30 s",
+                "55"
+              ],
+              [
+                "40 s",
+                "60"
+              ],
+              [
+                "50 s",
+                "62"
+              ]
+            ]
+          }
+        ],
+        "alt_text_mean_words": 16.7
+      },
+      "drafts": {
+        "formulas": [
+          {
+            "deck": "deck_1.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\quad \\quad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_{0}^{1} 3x \\, \\mathrm{d}x = \\frac{3}{2}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned}\ny &= 2x + 1 \\\\\ny &= 3x - 4\n\\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_1.pdf",
+            "variant": "corrupted",
+            "latex": "L = L_1 + L_2 = \\int_0^1 3x \\, dx = \\frac{19}{6}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\quad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_{0}^{1} 3x \\, \\mathrm{d}x = \\frac{3}{2}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_2.pdf",
+            "variant": "corrupted",
+            "latex": "L = L_1 + L_2 = \\int_{0}^{1} 3x \\, dx = \\frac{19}{6}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "math_font+superscript_no_math_font",
+            "latex": "\\alpha + \\beta = \\gamma \\quad \\quad E = mc^2 + p^2",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "fraction_split_blocks",
+            "latex": "f(x) = \\frac{a + b}{2c}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "integral_with_limits",
+            "latex": "\\int_{0}^{1} 3x \\, \\mathrm{d}x = \\frac{3}{2}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "multiline_system",
+            "latex": "\\begin{aligned} y &= 2x + 1 \\\\ y &= 3x - 4 \\end{aligned}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "deck_3.pdf",
+            "variant": "corrupted",
+            "latex": "L = L_1 + L_2 = \\int_{0}^{1} 3x \\, dx = \\frac{19}{6}",
+            "correct": true,
+            "temml_valid": true
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "variant": null,
+            "latex": "L = L_1 + L_2 = \\int_{0}^{1} 3x \\, dx + \\int_{1}^{3} (4 - x^2) \\, dx = \\frac{19}{6}",
+            "correct": null,
+            "temml_valid": true
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "variant": null,
+            "latex": "a^{\\varphi(n)} \\equiv 1 \\pmod n, \\forall a \\in \\mathbb{Z}",
+            "correct": null,
+            "temml_valid": true
+          }
+        ],
+        "alt_text": [
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A sequential data flow diagram with four interconnected blocks, illustrating architecture from sensors to action.",
+            "words": 15
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A data flow diagram with four sequential blocks connected by horizontal lines, representing data movement from sensors to action.",
+            "words": 19
+          },
+          {
+            "deck": "deck_1.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "This page contains only abstract horizontal placeholder lines with no actual text.",
+            "words": 12
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A diagram illustrating data flow from sensors to action through three connected blocks, each containing four internal layers.",
+            "words": 18
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A data flow diagram showing four sequential processing blocks connected by horizontal lines.",
+            "words": 13
+          },
+          {
+            "deck": "deck_2.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "This image contains placeholder lines representing text on a blank page.",
+            "words": 11
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A sequential architecture diagram with four connected boxes representing data flow steps from sensors to action.",
+            "words": 16
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Data flow diagram with four connected modular blocks representing sequential processing steps.",
+            "words": 12
+          },
+          {
+            "deck": "deck_3.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "This image contains only horizontal grey placeholder lines representing text blocks on a page.",
+            "words": 14
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Flowchart showing three steps to find the area between y = 3x and y = 4 - x^2: Curve f(x), Intersection, and Integral Area.",
+            "words": 24
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A flowchart showing the RSA Asymmetric Key Exchange process in three connected steps: KeyGen (p, q), Encrypt m^e mod n, and Decrypt c^d mod n.",
+            "words": 25
+          },
+          {
+            "deck": "synthetic_stem_demo.pptx",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "ESP32 Sensor Telemetry Pipeline diagram showing data flow from DHT22 Sensor through MQTT Broker to FastAPI Ingest.",
+            "words": 17
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "A diagram titled Synthetic Definite Integral Graph containing three connected boxes representing functions f(x)=3x, g(x)=4-x^2, and Bounded Area.",
+            "words": 18
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "missing_alt",
+            "figure_kind": "diagram",
+            "alt_text": "Block diagram of a synthetic IoT telemetry pipeline showing data flow from Sensor to Gateway and then to Dashboard.",
+            "words": 19
+          },
+          {
+            "deck": "synthetic_stem_demo.pdf",
+            "issue_type": "image_only_slide",
+            "figure_kind": null,
+            "alt_text": "A diagram titled Synthetic Definite Integral Graph with three connected boxes showing functions f(x)=3x, g(x)=4-x^2, and Bounded Area.",
+            "words": 18
+          }
+        ],
+        "retries": [
+          {
+            "failed": "\\frac{1}{2",
+            "fixed": "\\frac{1}{2}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "x^{2 + y^{2} = r^2",
+            "fixed": "x^{2} + y^{2} = r^2",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\sqrt{b^2 - 4ac",
+            "fixed": "\\sqrt{b^2 - 4ac}",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\left( a + b = c",
+            "fixed": "\\left( a + b = c \\right)",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          },
+          {
+            "failed": "\\int_0^1 x \\, dx}",
+            "fixed": "\\int_0^1 x \\, dx",
+            "needs_manual_edit": false,
+            "matches_expected": true,
+            "temml_valid": true
+          }
+        ]
+      }
+    }
+  ]
+}

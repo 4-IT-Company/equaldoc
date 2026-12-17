@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { MathValidateRequestSchema } from "@/lib/schemas";
 import { compileLatexToMathML } from "@/lib/temml";
+import { canReviewAndEdit } from "@/lib/rbac";
+import { resolveRequestFallbackRole } from "@/lib/server-db";
+import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { retryFormulaWithWorker } from "@/lib/worker-client";
 
 export const maxDuration = 60;
@@ -12,8 +16,21 @@ export const maxDuration = 60;
  * `<annotation encoding="application/x-tex">`.
  *
  * When `allowRetry: true` is passed and Attempt 1 fails, automatically invokes
- * Python FastAPI `POST /worker/retry-formula` (max 1x) and re-compiles.
+ * Python FastAPI `POST /worker/retry-formula` (max 1x) and re-compiles. The
+ * retry calls the Vision LLM, so it needs a signed-in user (or, in offline
+ * mode, a reviewing demo role); compile-only checks stay open.
  */
+async function canRequestVisionRetry(request: Request): Promise<boolean> {
+  if (isSupabaseServerConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    return Boolean(user);
+  }
+  return canReviewAndEdit(resolveRequestFallbackRole(request));
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as Record<string, unknown>;
@@ -48,6 +65,17 @@ export async function POST(request: Request) {
     }
 
     const allowRetry = body.allowRetry === true;
+    if (allowRetry && !(await canRequestVisionRetry(request))) {
+      return NextResponse.json(
+        {
+          ...attempt1,
+          retried: false,
+          needsManualEdit: true,
+          error: "Authentication required for AI formula correction",
+        },
+        { status: 401 }
+      );
+    }
     if (allowRetry) {
       try {
         const retryRes = await retryFormulaWithWorker({

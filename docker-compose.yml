@@ -10,7 +10,8 @@ services:
     environment:
       APP_ENV: "offline-docker"
       VISION_PROVIDER: "${VISION_PROVIDER:-mock}"
-      VISION_MODEL: "${VISION_MODEL:-gemini-2.5-flash}"
+      VISION_MODEL: "${VISION_MODEL:-gemini-3.5-flash-lite}"
+      WORKER_API_TOKEN: "${WORKER_API_TOKEN:-}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       ENABLE_LOCAL_CACHE: "true"
       CACHE_DIR: "/app/.cache"
@@ -46,6 +47,7 @@ services:
       PORT: "3000"
       HOSTNAME: "0.0.0.0"
       FASTAPI_WORKER_URL: "http://worker:8000"
+      WORKER_API_TOKEN: "${WORKER_API_TOKEN:-}"
       DEMO_LOGIN_ENABLED: "true"
       NEXT_PUBLIC_ENABLE_DEMO_SWITCHER: "true"
       NEXT_PUBLIC_DEMO_FALLBACK_MODE: "true"

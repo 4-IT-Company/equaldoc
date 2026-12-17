@@ -2,7 +2,7 @@
 Equadoc Worker Service
 ----------------------
 FastAPI microservice for document inspection, OpenXML formula extraction,
-PyMuPDF visual inspection, and selective Gemini 2.5 Flash vision drafting.
+PyMuPDF visual inspection, and selective Gemini vision drafting.
 """
 
 from __future__ import annotations
@@ -10,9 +10,10 @@ from __future__ import annotations
 import asyncio
 import base64
 import hashlib
+import hmac
 import logging
 import os
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 from config import settings
@@ -46,6 +47,31 @@ app.add_middleware(
 
 vision_service = VisionService(settings)
 
+if not settings.auth_enabled:
+    logger.warning(
+        "WORKER_API_TOKEN is not set: /worker/* accepts unauthenticated requests. "
+        "Set it on every public deployment."
+    )
+
+
+def require_worker_token(authorization: str | None = Header(default=None)) -> None:
+    """Rejects /worker/* calls that lack the shared bearer token (when one is configured)."""
+    expected = settings.worker_api_token.strip()
+    if not expected:
+        return
+    scheme, _, supplied = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not hmac.compare_digest(
+        supplied.strip().encode("utf-8"), expected.encode("utf-8")
+    ):
+        raise HTTPException(
+            status_code=401,
+            detail="Missing or invalid worker token.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+worker_auth = [Depends(require_worker_token)]
+
 
 @app.get("/health", response_model=HealthResponse)
 async def health_check() -> HealthResponse:
@@ -55,10 +81,17 @@ async def health_check() -> HealthResponse:
         version="1.0.0",
         vision_provider=vision_service.provider,
         vision_model=vision_service.model,
+        auth_required=settings.auth_enabled,
     )
 
 
-@app.post("/worker/inspect", response_model=InspectionResult)
+@app.get("/worker/auth-check", dependencies=worker_auth)
+async def auth_check() -> dict:
+    """Lets the web app confirm its token is accepted, without spending Vision quota."""
+    return {"authorized": True}
+
+
+@app.post("/worker/inspect", response_model=InspectionResult, dependencies=worker_auth)
 async def inspect_document(
     document_id: str = Form(...),
     file_type: str = Form(...),
@@ -115,7 +148,7 @@ async def inspect_document(
     return result
 
 
-@app.post("/worker/retry-formula", response_model=RetryFormulaResponse)
+@app.post("/worker/retry-formula", response_model=RetryFormulaResponse, dependencies=worker_auth)
 async def retry_formula(payload: RetryFormulaRequest) -> RetryFormulaResponse:
     """
     1x self-correction endpoint invoked by Next.js (/api/math/validate)
@@ -136,7 +169,7 @@ async def retry_formula(payload: RetryFormulaRequest) -> RetryFormulaResponse:
     )
 
 
-@app.post("/worker/extract-chart", response_model=ExtractChartResponse)
+@app.post("/worker/extract-chart", response_model=ExtractChartResponse, dependencies=worker_auth)
 async def extract_chart(
     document_id: str = Form(...),
     slide_index: int = Form(...),

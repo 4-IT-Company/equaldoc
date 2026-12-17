@@ -1,3 +1,4 @@
+import { computeReadiness, parseChecks } from "@/lib/readiness";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ACCOUNTS } from "@/lib/demo-auth";
@@ -365,6 +366,8 @@ function mapIssueRowToInspectionItem(
       : undefined,
     mergedBlocks:
       typeof meta.merged_blocks === "number" ? meta.merged_blocks : undefined,
+    checks: parseChecks(meta.checks),
+    docCheckTotals: parseChecks(meta.doc_check_totals),
   };
 }
 
@@ -375,41 +378,35 @@ function mapDocumentRowToCourseDoc(
   userNameById: Map<string, string>,
   publishedVersion?: number
 ): CourseDocumentItem {
-  const formulaItems = items.filter((i) => isFormulaIssue(i.issueType));
-  const imageItems = items.filter(
-    (i) =>
-      i.issueType === "missing_alt" ||
-      i.issueType === "chart_image" ||
-      i.issueType === "image_only_slide"
-  );
-  const headingItems = items.filter((i) => i.issueType === "missing_title");
-
   const slidesCount = Math.max(
     1,
     row.slide_or_page_count || row.slides_json?.length || 1
   );
-  const equationsTotal = formulaItems.length;
-  const equationsVerified = formulaItems.filter(
-    (i) => i.status === "verified"
-  ).length;
-  const imagesTotal = imageItems.length;
-  const imagesWithAltVerified = imageItems.filter(
-    (i) => i.status === "verified"
-  ).length;
-  const headingsTotal = slidesCount;
-  const pendingHeadings = headingItems.filter(
-    (i) => i.status !== "verified"
-  ).length;
-  const headingsVerified = Math.max(0, headingsTotal - pendingHeadings);
-
-  const totalChecks = equationsTotal + imagesTotal + headingsTotal;
-  const passedChecks =
-    equationsVerified + imagesWithAltVerified + headingsVerified;
+  // Totals stored with the issues at upload (lib/readiness.ts). Documents stored before
+  // that count only their issues as checks, as this function did before.
+  const storedTotals = items.find((i) => i.docCheckTotals)?.docCheckTotals;
+  const totals = storedTotals ?? {
+    equations: items.filter((i) => isFormulaIssue(i.issueType)).length,
+    images: items.filter(
+      (i) =>
+        i.issueType === "missing_alt" ||
+        i.issueType === "chart_image" ||
+        i.issueType === "image_only_slide"
+    ).length,
+    titles: slidesCount,
+  };
+  const equationsTotal = totals.equations;
+  const imagesTotal = totals.images;
+  const headingsTotal = totals.titles;
+  const summary = computeReadiness(totals, items);
+  const equationsVerified = summary.equationsVerified;
+  const imagesWithAltVerified = summary.imagesWithAltVerified;
+  const headingsVerified = summary.headingsVerified;
   const computedScore =
     row.status === "published"
       ? 100
-      : totalChecks > 0
-        ? Math.round((passedChecks / totalChecks) * 100)
+      : items.length > 0 || storedTotals
+        ? summary.readinessScore
         : Math.round(row.readiness_score ?? 0);
 
   return {
@@ -1216,6 +1213,12 @@ export async function saveInspectedDocumentToSupabase(params: {
         occurrences: item.occurrences ?? null,
         other_slides: item.otherSlides ?? null,
         merged_blocks: item.mergedBlocks ?? null,
+        checks: item.checks ?? null,
+        doc_check_totals: {
+          equations: params.document.equationsTotal,
+          images: params.document.imagesTotal,
+          titles: params.document.headingsTotal,
+        },
       },
       status: item.status,
     });

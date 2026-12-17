@@ -3,7 +3,7 @@ import {
   checkSupabaseHealth,
   isSupabaseServerConfigured,
 } from "@/lib/supabase/admin";
-import { checkWorkerHealth } from "@/lib/worker-client";
+import { checkWorkerAuthorized, checkWorkerHealth } from "@/lib/worker-client";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
  * deployment verification, and live demo pre-flight checks.
  */
 export async function GET() {
-  const [workerHealth, supabaseHealth] = await Promise.all([
+  const [workerHealth, workerAuthorized, supabaseHealth] = await Promise.all([
     checkWorkerHealth(),
+    checkWorkerAuthorized(),
     checkSupabaseHealth(),
   ]);
 
@@ -34,6 +35,9 @@ export async function GET() {
       workerReachable: Boolean(workerHealth?.status),
       workerVisionProvider: workerHealth?.vision_provider ?? null,
       workerVisionModel: workerHealth?.vision_model ?? null,
+      workerAuthRequired: workerHealth?.auth_required ?? null,
+      // false = the worker rejects WORKER_API_TOKEN: uploads and charts will fail.
+      workerAuthorized,
       supabaseConfigured,
       supabaseConnected: supabaseHealth.connected,
       bucketReady: supabaseHealth.bucketReady,

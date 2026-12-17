@@ -99,7 +99,7 @@ def cambria_lines(doc: "pymupdf.Document") -> List[tuple]:
                 cm = sum(len(s["text"]) for s in spans if "cambria" in s["font"].lower())
                 if cm >= 0.6 * len(txt):
                     fonts = sorted({s["font"] for s in spans if "cambria" in s["font"].lower()})
-                    font = "Cambria Math" if any("math" in f.lower() for f in fonts) else "Cambria (italic text)"
+                    font = "Cambria italic with Cambria Math symbols" if any("math" in f.lower() for f in fonts) else "Cambria italic only"
                     out.append((pg.number + 1, tuple(ln["bbox"]), font))
     return out
 
