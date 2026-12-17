@@ -13,6 +13,7 @@ import {
   type CourseMemberItem,
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
+import { computeReadiness } from "@/lib/readiness";
 import type { SlideDocument } from "@/types/worker";
 import {
   isFormulaIssue,
@@ -725,47 +726,25 @@ export function updateInspectionItemInStore(params: {
 
   updateState((prev) => {
     const currentItems = selectInspectionItems(prev, docId, fallbackItems);
-    const prevItem = currentItems.find((i) => i.id === itemId);
     const nextItems = currentItems.map((item) =>
       item.id === itemId ? { ...item, ...patch } : item
     );
 
     const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
-    let equationsVerified = currentDoc.equationsVerified;
-    let imagesWithAltVerified = currentDoc.imagesWithAltVerified;
-    let headingsVerified = currentDoc.headingsVerified;
-
-    if (prevItem && patch.status && patch.status !== prevItem.status) {
-      const becameVerified = patch.status === "verified";
-      const wasVerified = prevItem.status === "verified";
-      const delta = becameVerified ? 1 : wasVerified ? -1 : 0;
-
-      if (isFormulaIssue(prevItem.issueType)) {
-        equationsVerified = Math.max(
-          0,
-          Math.min(currentDoc.equationsTotal, equationsVerified + delta)
-        );
-      } else if (prevItem.issueType === "missing_title") {
-        headingsVerified = Math.max(
-          0,
-          Math.min(currentDoc.headingsTotal, headingsVerified + delta)
-        );
-      } else {
-        imagesWithAltVerified = Math.max(
-          0,
-          Math.min(currentDoc.imagesTotal, imagesWithAltVerified + delta)
-        );
-      }
-    }
-
-    const totalChecks =
-      currentDoc.equationsTotal +
-      currentDoc.imagesTotal +
-      currentDoc.headingsTotal;
-    const passedChecks =
-      equationsVerified + imagesWithAltVerified + headingsVerified;
-    const readinessScore =
-      totalChecks > 0 ? Math.round((passedChecks / totalChecks) * 100) : 100;
+    // Keep client-side optimistic readiness aligned 1:1 with worker & server DB (lib/readiness.ts)
+    const {
+      readinessScore,
+      equationsVerified,
+      imagesWithAltVerified,
+      headingsVerified,
+    } = computeReadiness(
+      {
+        equations: currentDoc.equationsTotal,
+        images: currentDoc.imagesTotal,
+        titles: currentDoc.headingsTotal,
+      },
+      nextItems
+    );
 
     let nextFlagsByCourse = prev.flagsByCourseId;
     let openFlags = currentDoc.openFlags;

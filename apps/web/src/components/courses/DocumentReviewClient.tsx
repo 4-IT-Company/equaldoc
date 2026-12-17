@@ -531,32 +531,6 @@ export function DocumentReviewClient({
         editorRef.current?.focus();
         return;
       }
-
-      setIsSubmitting(true);
-      try {
-        const res = await fetch("/api/math/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            latex: trimmed,
-            displayMode: true,
-            annotate: true,
-          }),
-        });
-
-        const data = (await res.json()) as { valid?: boolean; error?: string };
-        if (!res.ok || !data.valid) {
-          setEditorError(
-            data.error ?? "Server Temml validation rejected this LaTeX draft."
-          );
-          editorRef.current?.focus();
-          return;
-        }
-      } catch {
-        // Local deterministic Temml already succeeded (offline fallback R-03)
-      } finally {
-        setIsSubmitting(false);
-      }
     } else if (trimmed.length < 3) {
       setEditorError(
         "Please enter a clear, descriptive alt-text or slide heading (at least 3 characters)."
@@ -574,63 +548,98 @@ export function DocumentReviewClient({
       }
     }
 
-    const verifiedPatch = {
-      latexOrText: trimmed,
-      temmlCompilePassed: true,
-      status: "verified" as const,
-      verifiedBy: session.user.full_name,
-      flagNote: undefined,
-      ...(chartTableById[activeItem.id] !== undefined || activeChartTable
-        ? { chartTable: activeChartTable }
-        : {}),
-    };
+    setIsSubmitting(true);
+    try {
+      if (isFormulaIssue(activeItem.issueType)) {
+        try {
+          const res = await fetch("/api/math/validate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              latex: trimmed,
+              displayMode: true,
+              annotate: true,
+            }),
+          });
 
-    const saveRes = await updateInspectionItemInStore({
-      courseId: course.id,
-      docId: doc.id,
-      fallbackDoc: initialDoc,
-      fallbackItems: initialItems,
-      itemId: activeItem.id,
-      patch: verifiedPatch,
-    });
-    if (!saveRes.ok) {
+          const data = (await res.json()) as { valid?: boolean; error?: string };
+          if (!res.ok || !data.valid) {
+            setEditorError(
+              data.error ?? "Server Temml validation rejected this LaTeX draft."
+            );
+            editorRef.current?.focus();
+            return;
+          }
+        } catch {
+          // Local deterministic Temml already succeeded (offline fallback R-03)
+        }
+      }
+
+      const verifiedPatch = {
+        latexOrText: trimmed,
+        temmlCompilePassed: true,
+        status: "verified" as const,
+        verifiedBy: session.user.full_name,
+        flagNote: undefined,
+        ...(chartTableById[activeItem.id] !== undefined || activeChartTable
+          ? { chartTable: activeChartTable }
+          : {}),
+      };
+
+      const saveRes = await updateInspectionItemInStore({
+        courseId: course.id,
+        docId: doc.id,
+        fallbackDoc: initialDoc,
+        fallbackItems: initialItems,
+        itemId: activeItem.id,
+        patch: verifiedPatch,
+      });
+      if (!saveRes.ok) {
+        setStatusMessage({
+          tone: "locked",
+          text:
+            saveRes.error ??
+            "Could not save verification to database. Please try again.",
+        });
+        return;
+      }
+
+      const updatedItems = items.map((item) =>
+        item.id === activeItem.id ? { ...item, ...verifiedPatch } : item
+      );
+
+      const remainingBlocking = updatedItems.filter(
+        (item) =>
+          isFormulaIssue(item.issueType) &&
+          (item.status !== "verified" || !item.temmlCompilePassed)
+      ).length;
+
+      const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
+
+      if (remainingBlocking === 0) {
+        setStatusMessage({
+          tone: "success",
+          text: `Verified Slide ${activeItem.slideNumber}. All blocking equations are now verified — Publish HTML5 Reader is unlocked.`,
+        });
+      } else {
+        setStatusMessage({
+          tone: "info",
+          text: `Verified Slide ${activeItem.slideNumber} (${remainingBlocking} blocking equation${remainingBlocking === 1 ? "" : "s"} remaining).`,
+        });
+      }
+
+      if (nextPending) {
+        setSelectedId(nextPending.id);
+      } else if (queueTab === "action") {
+        setQueueTab("all");
+      }
+    } catch {
       setStatusMessage({
         tone: "locked",
-        text:
-          saveRes.error ??
-          "Could not save verification to database. Please try again.",
+        text: "Could not reach server to persist verification. Please try again.",
       });
-      return;
-    }
-
-    const updatedItems = items.map((item) =>
-      item.id === activeItem.id ? { ...item, ...verifiedPatch } : item
-    );
-
-    const remainingBlocking = updatedItems.filter(
-      (item) =>
-        isFormulaIssue(item.issueType) &&
-        (item.status !== "verified" || !item.temmlCompilePassed)
-    ).length;
-
-    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
-
-    if (remainingBlocking === 0) {
-      setStatusMessage({
-        tone: "success",
-        text: `Verified Slide ${activeItem.slideNumber}. All blocking equations are now verified — Publish HTML5 Reader is unlocked.`,
-      });
-    } else {
-      setStatusMessage({
-        tone: "info",
-        text: `Verified Slide ${activeItem.slideNumber} (${remainingBlocking} blocking equation${remainingBlocking === 1 ? "" : "s"} remaining).`,
-      });
-    }
-
-    if (nextPending) {
-      setSelectedId(nextPending.id);
-    } else if (queueTab === "action") {
-      setQueueTab("all");
+    } finally {
+      setIsSubmitting(false);
     }
   }, [
     activeItem,
@@ -704,43 +713,48 @@ export function DocumentReviewClient({
   };
 
   const handleMarkDecorative = async () => {
-    if (!activeItem || isStudent) return;
-    const saveRes = await updateInspectionItemInStore({
-      courseId: course.id,
-      docId: doc.id,
-      fallbackDoc: initialDoc,
-      fallbackItems: initialItems,
-      itemId: activeItem.id,
-      patch: {
-        status: "verified",
-        isDecorative: true,
-        verifiedBy: session.user.full_name,
-        flagNote: undefined,
-      },
-    });
-    if (!saveRes.ok) {
-      setStatusMessage({
-        tone: "locked",
-        text:
-          saveRes.error ??
-          "Could not save decorative mark to database. Please try again.",
+    if (!activeItem || isStudent || isSubmitting) return;
+    setIsSubmitting(true);
+    try {
+      const saveRes = await updateInspectionItemInStore({
+        courseId: course.id,
+        docId: doc.id,
+        fallbackDoc: initialDoc,
+        fallbackItems: initialItems,
+        itemId: activeItem.id,
+        patch: {
+          status: "verified",
+          isDecorative: true,
+          verifiedBy: session.user.full_name,
+          flagNote: undefined,
+        },
       });
-      return;
-    }
-    const updatedItems = items.map((item) =>
-      item.id === activeItem.id
-        ? { ...item, status: "verified" as const, isDecorative: true }
-        : item
-    );
-    const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
-    setStatusMessage({
-      tone: "info",
-      text: `Marked Slide ${activeItem.slideNumber} graphic as decorative (omitted from screen-reader output).`,
-    });
-    if (nextPending) {
-      setSelectedId(nextPending.id);
-    } else if (queueTab === "action") {
-      setQueueTab("all");
+      if (!saveRes.ok) {
+        setStatusMessage({
+          tone: "locked",
+          text:
+            saveRes.error ??
+            "Could not save decorative mark to database. Please try again.",
+        });
+        return;
+      }
+      const updatedItems = items.map((item) =>
+        item.id === activeItem.id
+          ? { ...item, status: "verified" as const, isDecorative: true }
+          : item
+      );
+      const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
+      setStatusMessage({
+        tone: "info",
+        text: `Marked Slide ${activeItem.slideNumber} graphic as decorative (omitted from screen-reader output).`,
+      });
+      if (nextPending) {
+        setSelectedId(nextPending.id);
+      } else if (queueTab === "action") {
+        setQueueTab("all");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 

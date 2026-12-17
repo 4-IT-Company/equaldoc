@@ -1,6 +1,6 @@
 # Equadoc Automated Accessibility Audit Report (`axe-core`)
 
-- **Generated:** 2026-12-15T16:52:21.488Z
+- **Generated:** 2026-12-17T09:21:54.954Z
 - **Standard:** WCAG 2.0 / 2.1 / 2.2 Level A & AA
 - **Routes Audited:** 9
 - **Critical + Serious Violations:** **0**

@@ -49,10 +49,10 @@ function workerAuthHeaders(): Record<string, string> {
 
 function getInspectTimeoutMs(): number {
   const raw = Number(process.env.WORKER_INSPECT_TIMEOUT_MS);
-  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 120_000) {
+  if (Number.isFinite(raw) && raw >= 15_000 && raw <= 240_000) {
     return Math.round(raw);
   }
-  return 55_000;
+  return process.env.VERCEL === "1" ? 120_000 : 55_000;
 }
 
 /**
@@ -129,6 +129,11 @@ export async function inspectDocumentWithWorker(params: {
     });
 
     if (!response.ok) {
+      if (response.status === 401) {
+        throw new Error(
+          "Worker authentication failed (HTTP 401): check WORKER_API_TOKEN matches the FastAPI worker."
+        );
+      }
       const errorBody = await response
         .text()
         .catch(() => "Unknown worker error");

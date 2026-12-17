@@ -1051,6 +1051,7 @@ export async function saveInspectedDocumentToSupabase(params: {
   slides: SlideDocument[];
   items: DocumentInspectionItem[];
   fileBuffer?: Buffer;
+  existingStoragePath?: string;
   contentType?: string;
   client?: SupabaseClient;
 }): Promise<{
@@ -1083,9 +1084,14 @@ export async function saveInspectedDocumentToSupabase(params: {
   const weekLabel =
     params.document.weekLabel?.trim() || `Week ${(existingDocsCount ?? 0) + 1}`;
   const safeFileName = params.document.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_");
-  const deckStoragePath = `${courseId}/${docId}/${safeFileName}`;
+  const deckStoragePath =
+    params.existingStoragePath || `${courseId}/${docId}/${safeFileName}`;
 
-  if (params.fileBuffer && params.fileBuffer.byteLength > 0) {
+  if (
+    !params.existingStoragePath &&
+    params.fileBuffer &&
+    params.fileBuffer.byteLength > 0
+  ) {
     const { error: deckUploadErr } = await supabase.storage
       .from(EQUADOC_STORAGE_BUCKET)
       .upload(deckStoragePath, params.fileBuffer, {

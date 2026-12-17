@@ -555,6 +555,7 @@ export async function saveInspectedDocumentToServerDb(params: {
   items: DocumentInspectionItem[];
   userId?: string | null;
   fileBuffer?: Buffer;
+  existingStoragePath?: string;
   contentType?: string;
   client?: SupabaseClient;
 }): Promise<{
@@ -574,6 +575,7 @@ export async function saveInspectedDocumentToServerDb(params: {
       slides: params.slides,
       items: params.items,
       fileBuffer: params.fileBuffer,
+      existingStoragePath: params.existingStoragePath,
       contentType: params.contentType,
       client: params.client,
     });
