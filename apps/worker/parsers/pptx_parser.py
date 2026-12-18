@@ -1399,6 +1399,19 @@ def _check_alt_quality(descr: str) -> Optional[str]:
     return None
 
 
+_MATH_MARKER_RE = re.compile(r"\{\{math:([^}]+)\}\}")
+
+
+def _resolve_math_markers(text: str, maths: List[Tuple[str, str, bool, Any]]) -> str:
+    """Replace ``{{math:<eid>}}`` markers with their LaTeX for human-readable context.
+
+    Markers with no matching formula are dropped so they never surface as raw text.
+    """
+    latex_by_id = {eid: latex for eid, latex, _, _ in maths}
+    resolved = _MATH_MARKER_RE.sub(lambda m: latex_by_id.get(m.group(1), ""), text)
+    return re.sub(r"[ \t]{2,}", " ", resolved).strip()
+
+
 def _extract_paragraph_content(
     p_el: etree._Element,
     slide_idx: int,
@@ -1779,8 +1792,8 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                                             ),
                                             "bbox_emu": [shp.x, shp.y, shp.cx, shp.cy],
                                         },
-                                        context_text=re.sub(
-                                            r"\{\{math:([^}]+)\}\}", r"[\1]", p_text
+                                        context_text=_resolve_math_markers(
+                                            p_text, p_maths
                                         ),
                                         draft_latex=latex,
                                         confidence_score=1.0,

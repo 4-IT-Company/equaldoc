@@ -1,4 +1,5 @@
 import { computeReadiness, parseChecks } from "@/lib/readiness";
+import { cleanMathCaption } from "@/lib/inline-math";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ACCOUNTS } from "@/lib/demo-auth";
@@ -313,7 +314,13 @@ function mapIssueRowToInspectionItem(
     latexOrText: fix?.draft_latex_or_text ?? "",
     contextCaption:
       typeof meta.context_caption === "string"
-        ? meta.context_caption
+        ? cleanMathCaption(meta.context_caption, {
+            elementId:
+              typeof meta.worker_element_id === "string"
+                ? meta.worker_element_id
+                : null,
+            latex: fix?.draft_latex_or_text ?? null,
+          })
         : `Extracted from Slide ${row.page_number}.`,
     temmlCompilePassed: fix?.temml_compile_passed ?? true,
     status: row.status,

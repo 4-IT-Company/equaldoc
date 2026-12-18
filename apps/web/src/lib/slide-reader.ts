@@ -1,10 +1,23 @@
 import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { isFormulaIssue } from "@/types/database";
+import {
+  splitInlineMath,
+  stripMathMarkers,
+  type InlineSegment,
+  type MarkerResolution,
+} from "@/lib/inline-math";
 import type { SlideDocument } from "@/types/worker";
 
 export type UnifiedReaderBlock =
   | { kind: "subheading"; id: string; text: string }
-  | { kind: "paragraph"; id: string; text: string }
+  | {
+      kind: "paragraph";
+      id: string;
+      /** Plain fallback with no markers (inline math as LaTeX) */
+      text: string;
+      /** Text and inline-math segments in reading order */
+      segments: InlineSegment[];
+    }
   | { kind: "list"; id: string; items: string[] }
   | {
       kind: "table";
@@ -151,7 +164,7 @@ export function buildUnifiedSlideReaderModel(params: {
       const bType = block.block_type;
 
       if (bType === "heading") {
-        const text = (block.text ?? "").trim();
+        const text = stripMathMarkers(block.text ?? "");
         if (!text) continue;
         const isPrimaryId =
           block.element_id === `s${slideNum}-title` ||
@@ -173,40 +186,72 @@ export function buildUnifiedSlideReaderModel(params: {
       }
 
       if (bType === "paragraph") {
-        const text = (block.text ?? "").trim();
-        if (text) {
+        const rawText = String(block.text ?? "").trim();
+        // Same rule as the worker: a formula with words around it sits in the sentence
+        const hasSurroundingText = stripMathMarkers(rawText).length > 0;
+        const markerIds = Array.from(
+          new Set([
+            ...(Array.isArray(block.inline_math_ids) ? block.inline_math_ids : []),
+            ...Array.from(rawText.matchAll(/\{\{math:([^}]+)\}\}/g), (m: RegExpMatchArray) =>
+              m[1].trim()
+            ),
+          ])
+        );
+
+        const resolutions = new Map<string, MarkerResolution>();
+        const formulaBlocksAfter: UnifiedReaderBlock[] = [];
+        for (const mathId of markerIds) {
+          const matched = slideItems.find(
+            (i) =>
+              !consumedItemIds.has(i.id) && itemMatchesBlock(i, mathId, docId)
+          );
+          if (!matched) {
+            resolutions.set(mathId, null);
+            continue;
+          }
+          consumedItemIds.add(matched.id);
+          if (matched.isDecorative) {
+            resolutions.set(mathId, null);
+            continue;
+          }
+          const latex = matched.latexOrText.trim();
+          const isInline =
+            matched.isInline ??
+            (matched.displayMode ? matched.displayMode === "inline" : hasSurroundingText);
+          // Only verified inline formulas move into the sentence; drafts and flagged
+          // ones keep their block so the status badge and Flag Element stay reachable
+          if (isInline && hasSurroundingText && latex && matched.status === "verified") {
+            resolutions.set(mathId, { mode: "inline", latex });
+          } else {
+            resolutions.set(mathId, { mode: "reference" });
+            formulaBlocksAfter.push({
+              kind: "formula_item",
+              id: `item-${matched.id}`,
+              item: matched,
+            });
+          }
+        }
+
+        const { segments, plainText } = splitInlineMath(
+          rawText,
+          (id) => resolutions.get(id) ?? null
+        );
+        if (plainText) {
           blocks.push({
             kind: "paragraph",
             id: `blk-${slideNum}-${block.element_id}`,
-            text,
+            text: plainText,
+            segments,
           });
         }
-        if (Array.isArray(block.inline_math_ids)) {
-          for (const mathId of block.inline_math_ids) {
-            const matched = slideItems.find(
-              (i) =>
-                !consumedItemIds.has(i.id) &&
-                itemMatchesBlock(i, mathId, docId)
-            );
-            if (matched) {
-              consumedItemIds.add(matched.id);
-              if (!matched.isDecorative) {
-                blocks.push({
-                  kind: "formula_item",
-                  id: `item-${matched.id}`,
-                  item: matched,
-                });
-              }
-            }
-          }
-        }
+        blocks.push(...formulaBlocksAfter);
         continue;
       }
 
       if (bType === "list") {
         const cleanItems = Array.isArray(block.items)
           ? block.items
-              .map((line: string) => String(line ?? "").trim())
+              .map((line: string) => stripMathMarkers(String(line ?? "")))
               .filter((line: string) => line.length > 0)
           : [];
         if (cleanItems.length > 0) {

@@ -411,10 +411,10 @@ export function AccessibleReaderClient({
 
   const compiledMathMap = useMemo(() => {
     const map = new Map<string, string | null>();
-    const compileLatex = (key: string, latex: string) => {
+    const compileLatex = (key: string, latex: string, displayMode = true) => {
       if (map.has(key) || !latex.trim()) return;
       const res = compileLatexToMathML(latex, {
-        displayMode: true,
+        displayMode,
         annotate: true,
       });
       map.set(key, res.valid ? res.mathml : null);
@@ -436,6 +436,13 @@ export function AccessibleReaderClient({
         for (const blk of slide.blocks) {
           if (blk.kind === "clean_math") {
             compileLatex(blk.id, blk.latex);
+          }
+          if (blk.kind === "paragraph") {
+            blk.segments.forEach((seg, idx) => {
+              if (seg.type === "math") {
+                compileLatex(`${blk.id}-inline-${idx}`, seg.latex, false);
+              }
+            });
           }
         }
       }
@@ -1354,7 +1361,26 @@ export function AccessibleReaderClient({
                               highContrast ? "text-[#000000]" : "text-[#16181A]"
                             )}
                           >
-                            {block.text}
+                            {block.segments.map((seg, idx) => {
+                              if (seg.type === "text") return seg.text;
+                              const mathMl = compiledMathMap.get(
+                                `${block.id}-inline-${idx}`
+                              );
+                              return mathMl ? (
+                                <span
+                                  key={`${block.id}-m-${idx}`}
+                                  className="equadoc-math-inline"
+                                  dangerouslySetInnerHTML={{ __html: mathMl }}
+                                />
+                              ) : (
+                                <code
+                                  key={`${block.id}-m-${idx}`}
+                                  className="font-mono text-[0.9em]"
+                                >
+                                  {seg.latex}
+                                </code>
+                              );
+                            })}
                           </p>
                         );
 

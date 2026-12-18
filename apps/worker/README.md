@@ -107,14 +107,46 @@ estimated (`~`), cells are empty, headers are missing, values are not numeric, o
 apps/worker/.venv/Scripts/python.exe -m pytest apps/worker/tests -v
 ```
 
-## Docker / Hugging Face Spaces
+## Docker
 ```powershell
 docker build -t equadoc-worker apps/worker
 docker run --rm -p 7860:7860 --env-file apps/worker/.env equadoc-worker   # http://localhost:7860/health
 ```
-The image runs as a non-root user on `$PORT` (default 7860). For a Hugging Face Space (Docker SDK), upload the
-contents of `apps/worker` with `deploy/SPACE_README.md` as the Space's `README.md`. Set `GEMINI_API_KEY` as a Space
-**secret** and `VISION_PROVIDER`, `VISION_MODEL`, `CORS_ORIGINS` as variables. Never commit `.env`.
+The image runs as a non-root user on `$PORT` (default 7860).
+
+## Production deploy (Oracle Cloud VM)
+The live worker runs on the team's Oracle Cloud VM (Ubuntu ARM64) at `https://equadoc-api.rkaaaa.my.id`.
+Caddy terminates HTTPS and proxies to the `equadoc-worker` container on `127.0.0.1:8000`. The web app's
+`FASTAPI_WORKER_URL` points at that URL.
+
+On the VM, `/opt/equadoc` holds:
+- `src/`: the deployed source, a `git archive` of `apps/worker`. `src.prev/` keeps the previous one for rollback.
+- `REVISION`: the branch, commit and image tag that are live.
+- `worker.env`: secrets (root, mode 600). Never copy it into the repo.
+- `cache/`: the Vision cache, mounted at `/cache`.
+- `DEPLOY.md`: the exact `docker run` flags.
+
+Redeploy from a commit:
+```bash
+# local
+git archive -o worker.tar HEAD:apps/worker
+scp worker.tar ubuntu@<vm>:/tmp/
+# on the VM
+cd /opt/equadoc && sudo rm -rf src.prev && sudo mv src src.prev && sudo mkdir src && sudo tar -xf /tmp/worker.tar -C src
+cd src && sudo docker build -q -t equadoc-worker:<tag> .
+sudo docker rm -f equadoc-worker
+sudo docker run -d --name equadoc-worker --restart unless-stopped --memory 4g --memory-swap 4g \
+  -p 127.0.0.1:8000:8000 --env-file /opt/equadoc/worker.env -e PORT=8000 -e VISION_CACHE_DIR=/cache \
+  -v /opt/equadoc/cache:/cache equadoc-worker:<tag> \
+  sh -c "uvicorn main:app --host 0.0.0.0 --port 8000 --workers 2 --proxy-headers --forwarded-allow-ips=*"
+# then update /opt/equadoc/REVISION and check https://equadoc-api.rkaaaa.my.id/health
+```
+To roll back, start the previous image tag with the same `docker run` flags (`sudo docker images equadoc-worker` lists them).
+
+### Hugging Face Spaces (alternative)
+For a Hugging Face Space (Docker SDK), upload the contents of `apps/worker` with `deploy/SPACE_README.md` as the
+Space's `README.md`. Set `GEMINI_API_KEY` as a Space **secret** and `VISION_PROVIDER`, `VISION_MODEL`, `CORS_ORIGINS`
+as variables. Never commit `.env`.
 
 ## Benchmarks
 - `evidence/pilot-pdf-accuracy/`: PDF parser Before (Semifinal) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`). `run_real_corpus.py` stress-tests a folder of real lecture files and records totals only, no file names (`REAL_CORPUS.md`: 48 files, 0 crashes; on the Word-exported modules, 32/32 typed equation lines found and 30/30 formula crops are real math, with the limits listed there).

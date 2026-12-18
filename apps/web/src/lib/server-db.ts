@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { cleanMathCaption } from "@/lib/inline-math";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
@@ -355,7 +356,7 @@ export function mapWorkerIssueToItem(params: {
     slide?.title_text ||
     slide?.title_candidate ||
     issue.draft_heading ||
-    issue.context_text?.slice(0, 72) ||
+    cleanMathCaption(issue.context_text ?? "").slice(0, 72) ||
     `Slide ${issue.page_number}`;
 
   const rawChartTable = issue.region_meta.chart_table;
@@ -443,7 +444,10 @@ export function mapWorkerIssueToItem(params: {
   }
 
   const contextCaption =
-    issue.context_text ||
+    cleanMathCaption(issue.context_text ?? "", {
+      elementId: issue.element_id,
+      latex: issue.draft_latex,
+    }) ||
     (issue.issue_type === "image_only_slide" && issue.draft_alt_text
       ? issue.draft_alt_text
       : null) ||
