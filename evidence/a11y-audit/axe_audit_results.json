@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T09:21:54.954Z",
+  "generatedAt": "2026-12-18T01:31:55.161Z",
   "standard": "WCAG 2.2 Level AA (axe-core tags: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa)",
   "baseUrl": "http://127.0.0.1:3000",
   "routesAudited": 9,
@@ -10,8 +10,8 @@
       "routeLabel": "Landing Page (/)",
       "url": "/",
       "title": "Equadoc — Accessible STEM Courseware Remediation",
-      "passes": 20,
-      "incomplete": 0,
+      "passes": 23,
+      "incomplete": 1,
       "violations": [],
       "criticalOrSeriousCount": 0,
       "totalViolations": 0
@@ -50,8 +50,8 @@
       "routeLabel": "Courses Dashboard (/courses)",
       "url": "/courses",
       "title": "Courses | Equadoc",
-      "passes": 29,
-      "incomplete": 2,
+      "passes": 24,
+      "incomplete": 0,
       "violations": [],
       "criticalOrSeriousCount": 0,
       "totalViolations": 0
