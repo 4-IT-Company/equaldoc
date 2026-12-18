@@ -67,8 +67,10 @@ Equadoc terdiri dari 3 layanan terpisah. Gunakan kombinasi **100% gratis** berik
 | **Python FastAPI Worker (`apps/worker`)** | **Hugging Face Spaces — Docker SDK (Gratis, 2 vCPU, 16 GB RAM)** | **1) Render (Free Web Service)**<br>**2) Koyeb (Free Nano)**<br>**3) Google Cloud Run (Free Tier — 2 jt req/bln)** | **HF Spaces** unggul untuk PyMuPDF/crop PDF karena RAM **16 GB** & baru sleep setelah **48 jam** idle (tanpa kartu kredit). **Render** sangat mudah via GitHub tapi *spin-down* setelah **15 menit** idle (~40 detik *cold start* — wajib ping `/health` sebelum presentasi). **Cloud Run** cepat & hemat, namun butuh kartu/billing aktif (tetap Rp 0 di bawah kuota gratis). |
 | **Database, Auth & Storage** | **Supabase (Free Tier — Sudah Aktif)** | — | 500 MB PostgreSQL + 1 GB Private Storage + Auth + RLS. Aktifkan *Signed URL* berumur pendek untuk crop/file. |
 
+> **Pembaruan:** worker akhirnya di-deploy ke **Oracle Cloud VM** (Always Free, ARM64), bukan Hugging Face Spaces. Container Docker `equadoc-worker` berjalan di belakang Caddy, di `https://equadoc-api.rkaaaa.my.id`. Cara redeploy dan rollback ada di `apps/worker/README.md`, bagian "Production deploy (Oracle Cloud VM)".
+
 **Checklist Deployment Gratis:**
-- [ ] Deploy `apps/worker` ke **Hugging Face Spaces (Docker)** *(atau Render/Cloud Run)* dan uji endpoint publik `GET /health` serta `POST /worker/inspect`.
+- [x] Deploy `apps/worker` ke **Oracle Cloud VM (Docker + Caddy)**. Endpoint publik `GET /health` sudah dicek.
 - [ ] Deploy `apps/web` ke **Vercel (Hobby)** dengan environment variables produksi (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `WORKER_BASE_URL`, dll.) tanpa membocorkan kunci di repo.
 - [ ] Uji alur penuh *end-to-end* langsung di URL live (Login $\to$ Upload `.pptx` & `.pdf` $\to$ Review $\to$ Publish $\to$ Read $\to$ Flag).
 
