@@ -227,6 +227,15 @@ function buildPublishedVersionMap(
   return map;
 }
 
+/** Drops the embedded join column used only for filtering, so rows keep their table shape. */
+function stripJoin<T>(rows: unknown[] | null | undefined, key: string): T[] {
+  return (rows ?? []).map((row) => {
+    const copy = { ...(row as Record<string, unknown>) };
+    delete copy[key];
+    return copy as T;
+  });
+}
+
 function unwrapSingle<T>(val: T | T[] | null | undefined): T | null {
   if (!val) return null;
   return Array.isArray(val) ? (val[0] ?? null) : val;
@@ -602,60 +611,68 @@ export async function loadSupabaseWorkspaceState(
     };
   }
 
-  const [{ data: courseRows }, { data: allMemberRows }, { data: docRows }] =
-    await Promise.all([
-      supabase
-        .from("courses")
-        .select("*")
-        .in("id", courseIds)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("course_members")
-        .select("course_id, user_id, role, joined_at, users(id, email, full_name)")
-        .in("course_id", courseIds),
-      supabase
-        .from("documents")
-        .select("*")
-        .in("course_id", courseIds)
-        .order("created_at", { ascending: false }),
-    ]);
+  // One parallel round trip for every table scoped to the user's courses.
+  // Issues, outputs and reports filter through an inner join on their parent
+  // document's course, so RLS applies exactly as before.
+  const [
+    { data: courseRows },
+    { data: allMemberRows },
+    { data: docRows },
+    { data: issueRows },
+    { data: outputRows },
+    { data: reportRows },
+  ] = await Promise.all([
+    supabase
+      .from("courses")
+      .select("*")
+      .in("id", courseIds)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("course_members")
+      .select("course_id, user_id, role, joined_at, users(id, email, full_name)")
+      .in("course_id", courseIds),
+    supabase
+      .from("documents")
+      .select("*")
+      .in("course_id", courseIds)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("issues")
+      .select("*, fixes(*), documents!inner(course_id)")
+      .in("documents.course_id", courseIds)
+      .order("page_number", { ascending: true }),
+    supabase
+      .from("accessible_outputs")
+      .select(
+        "document_id, version_number, html_bundle_path, documents!inner(course_id)"
+      )
+      .in("documents.course_id", courseIds)
+      .neq("html_bundle_path", ""),
+    supabase
+      .from("reader_reports")
+      .select(
+        "*, users:reported_by(full_name), issues!inner(documents!inner(course_id))"
+      )
+      .in("issues.documents.course_id", courseIds)
+      .order("created_at", { ascending: false }),
+  ]);
 
   const typedCourses = (courseRows ?? []) as CourseRow[];
   const typedMembers = (allMemberRows ?? []) as CourseMemberRow[];
   const typedDocs = (docRows ?? []) as DocumentRow[];
-  const docIds = typedDocs.map((d) => d.id);
-
-  let typedIssues: IssueRow[] = [];
-  let publishedVersionByDocId = new Map<string, number>();
-  if (docIds.length > 0) {
-    const [{ data: issueRows }, { data: outputRows }] = await Promise.all([
-      supabase
-        .from("issues")
-        .select("*, fixes(*)")
-        .in("document_id", docIds)
-        .order("page_number", { ascending: true }),
-      supabase
-        .from("accessible_outputs")
-        .select("document_id, version_number, html_bundle_path")
-        .in("document_id", docIds)
-        .neq("html_bundle_path", ""),
-    ]);
-    typedIssues = (issueRows ?? []) as IssueRow[];
-    publishedVersionByDocId = buildPublishedVersionMap(
-      outputRows as AccessibleOutputVersionRow[] | null
-    );
-  }
-
-  const issueIds = typedIssues.map((i) => i.id);
-  let typedReports: ReaderReportRow[] = [];
-  if (issueIds.length > 0) {
-    const { data: reportRows } = await supabase
-      .from("reader_reports")
-      .select("*, users:reported_by(full_name)")
-      .in("issue_id", issueIds)
-      .order("created_at", { ascending: false });
-    typedReports = (reportRows ?? []) as ReaderReportRow[];
-  }
+  const visibleDocIds = new Set(typedDocs.map((d) => d.id));
+  const typedIssues = stripJoin<IssueRow>(issueRows, "documents").filter((i) =>
+    visibleDocIds.has(i.document_id)
+  );
+  const visibleIssueIds = new Set(typedIssues.map((i) => i.id));
+  const publishedVersionByDocId = buildPublishedVersionMap(
+    stripJoin<AccessibleOutputVersionRow>(outputRows, "documents").filter((o) =>
+      visibleDocIds.has(o.document_id)
+    )
+  );
+  const typedReports = stripJoin<ReaderReportRow>(reportRows, "issues").filter(
+    (r) => visibleIssueIds.has(r.issue_id)
+  );
 
   // Collect all user IDs so we resolve names cleanly
   const userIdsToResolve = new Set<string>();
@@ -680,17 +697,7 @@ export async function loadSupabaseWorkspaceState(
   const missingUserIds = Array.from(userIdsToResolve).filter(
     (id) => !userNameById.has(id)
   );
-  if (missingUserIds.length > 0) {
-    const { data: extraUsers } = await supabase
-      .from("users")
-      .select("id, full_name")
-      .in("id", missingUserIds);
-    for (const u of extraUsers ?? []) {
-      if (u.full_name) userNameById.set(u.id, u.full_name);
-    }
-  }
 
-  // Sign crop PNG URLs from Private Bucket in one batch call
   const cropPaths: string[] = [];
   for (const issue of typedIssues) {
     const path = issue.region_meta?.crop_storage_path;
@@ -698,7 +705,21 @@ export async function loadSupabaseWorkspaceState(
       cropPaths.push(path);
     }
   }
-  const signedUrlMap = await createSignedUrlMap(cropPaths, supabase);
+
+  // Name lookup and crop URL signing (one batch call) are independent.
+  const [extraUsers, signedUrlMap] = await Promise.all([
+    missingUserIds.length > 0
+      ? supabase
+          .from("users")
+          .select("id, full_name")
+          .in("id", missingUserIds)
+          .then(({ data }) => data ?? [])
+      : Promise.resolve([] as { id: string; full_name: string | null }[]),
+    createSignedUrlMap(cropPaths, supabase),
+  ]);
+  for (const u of extraUsers) {
+    if (u.full_name) userNameById.set(u.id, u.full_name);
+  }
 
   const itemsByDocId: Record<string, DocumentInspectionItem[]> = {};
   const issuesById = new Map<string, DocumentInspectionItem>();
@@ -800,15 +821,18 @@ export async function getSupabaseCourseBundle(
   if (!isValidUuid(courseId)) return null;
   const supabase = await getUserSupabaseClient(client);
 
-  const { data: cRow } = await supabase
-    .from("courses")
-    .select("*")
-    .eq("id", courseId)
-    .maybeSingle();
-  if (!cRow) return null;
-
-  const typedCourse = cRow as CourseRow;
-  const [{ data: memberRows }, { data: docRows }] = await Promise.all([
+  // Level 1: every course-scoped table in one parallel round trip. Issues,
+  // outputs and reports are filtered through an inner join on their parent
+  // document (and that document's course), so RLS applies exactly as before.
+  const [
+    { data: cRow },
+    { data: memberRows },
+    { data: docRows },
+    { data: issueRows },
+    { data: outputRows },
+    { data: reportRows },
+  ] = await Promise.all([
+    supabase.from("courses").select("*").eq("id", courseId).maybeSingle(),
     supabase
       .from("course_members")
       .select("course_id, user_id, role, joined_at, users(id, email, full_name)")
@@ -818,43 +842,44 @@ export async function getSupabaseCourseBundle(
       .select("*")
       .eq("course_id", courseId)
       .order("created_at", { ascending: false }),
+    supabase
+      .from("issues")
+      .select("*, fixes(*), documents!inner(course_id)")
+      .eq("documents.course_id", courseId)
+      .order("page_number", { ascending: true }),
+    supabase
+      .from("accessible_outputs")
+      .select(
+        "document_id, version_number, html_bundle_path, documents!inner(course_id)"
+      )
+      .eq("documents.course_id", courseId)
+      .neq("html_bundle_path", ""),
+    supabase
+      .from("reader_reports")
+      .select(
+        "*, users:reported_by(full_name), issues!inner(documents!inner(course_id))"
+      )
+      .eq("issues.documents.course_id", courseId)
+      .order("created_at", { ascending: false }),
   ]);
+  if (!cRow) return null;
 
+  const typedCourse = cRow as CourseRow;
   const typedMembers = (memberRows ?? []) as CourseMemberRow[];
   const typedDocs = (docRows ?? []) as DocumentRow[];
-  const docIds = typedDocs.map((d) => d.id);
-
-  let typedIssues: IssueRow[] = [];
-  let publishedVersionByDocId = new Map<string, number>();
-  if (docIds.length > 0) {
-    const [{ data: issueRows }, { data: outputRows }] = await Promise.all([
-      supabase
-        .from("issues")
-        .select("*, fixes(*)")
-        .in("document_id", docIds)
-        .order("page_number", { ascending: true }),
-      supabase
-        .from("accessible_outputs")
-        .select("document_id, version_number, html_bundle_path")
-        .in("document_id", docIds)
-        .neq("html_bundle_path", ""),
-    ]);
-    typedIssues = (issueRows ?? []) as IssueRow[];
-    publishedVersionByDocId = buildPublishedVersionMap(
-      outputRows as AccessibleOutputVersionRow[] | null
-    );
-  }
-
-  const issueIds = typedIssues.map((i) => i.id);
-  let typedReports: ReaderReportRow[] = [];
-  if (issueIds.length > 0) {
-    const { data: reportRows } = await supabase
-      .from("reader_reports")
-      .select("*, users:reported_by(full_name)")
-      .in("issue_id", issueIds)
-      .order("created_at", { ascending: false });
-    typedReports = (reportRows ?? []) as ReaderReportRow[];
-  }
+  const visibleDocIds = new Set(typedDocs.map((d) => d.id));
+  const typedIssues = stripJoin<IssueRow>(issueRows, "documents").filter((i) =>
+    visibleDocIds.has(i.document_id)
+  );
+  const visibleIssueIds = new Set(typedIssues.map((i) => i.id));
+  const publishedVersionByDocId = buildPublishedVersionMap(
+    stripJoin<AccessibleOutputVersionRow>(outputRows, "documents").filter((o) =>
+      visibleDocIds.has(o.document_id)
+    )
+  );
+  const typedReports = stripJoin<ReaderReportRow>(reportRows, "issues").filter(
+    (r) => visibleIssueIds.has(r.issue_id)
+  );
 
   const userNameById = new Map<string, string>();
   for (const m of typedMembers) {
@@ -866,22 +891,25 @@ export async function getSupabaseCourseBundle(
     ...typedDocs.map((d) => d.uploaded_by),
   ].filter((id): id is string => Boolean(id && !userNameById.has(id)));
 
-  if (missingIds.length > 0) {
-    const { data: extra } = await supabase
-      .from("users")
-      .select("id, full_name")
-      .in("id", missingIds);
-    for (const u of extra ?? []) {
-      if (u.full_name) userNameById.set(u.id, u.full_name);
-    }
+  // Level 2: name lookup and crop URL signing are independent of each other.
+  const [extraUsers, signedUrlMap] = await Promise.all([
+    missingIds.length > 0
+      ? supabase
+          .from("users")
+          .select("id, full_name")
+          .in("id", missingIds)
+          .then(({ data }) => data ?? [])
+      : Promise.resolve([] as { id: string; full_name: string | null }[]),
+    createSignedUrlMap(
+      typedIssues
+        .map((i) => i.region_meta?.crop_storage_path)
+        .filter((p): p is string => typeof p === "string"),
+      supabase
+    ),
+  ]);
+  for (const u of extraUsers) {
+    if (u.full_name) userNameById.set(u.id, u.full_name);
   }
-
-  const signedUrlMap = await createSignedUrlMap(
-    typedIssues
-      .map((i) => i.region_meta?.crop_storage_path)
-      .filter((p): p is string => typeof p === "string"),
-    supabase
-  );
 
   const itemsByDocId: Record<string, DocumentInspectionItem[]> = {};
   const issuesById = new Map<string, DocumentInspectionItem>();
@@ -955,47 +983,60 @@ export async function getSupabaseDocumentBundle(
   if (!isValidUuid(docId)) return null;
   const supabase = await getUserSupabaseClient(client);
 
-  const { data: dRow } = await supabase
-    .from("documents")
-    .select("*")
-    .eq("id", docId)
-    .maybeSingle();
+  // Level 1: the document and everything keyed by its id, in parallel.
+  const [
+    { data: dRow },
+    { data: issueRows },
+    { data: outputRows },
+    { count: openReportCount },
+  ] = await Promise.all([
+    supabase.from("documents").select("*").eq("id", docId).maybeSingle(),
+    supabase
+      .from("issues")
+      .select("*, fixes(*)")
+      .eq("document_id", docId)
+      .order("page_number", { ascending: true }),
+    supabase
+      .from("accessible_outputs")
+      .select("document_id, version_number, html_bundle_path")
+      .eq("document_id", docId)
+      .neq("html_bundle_path", ""),
+    supabase
+      .from("reader_reports")
+      .select("id, issues!inner(document_id)", { count: "exact", head: true })
+      .eq("issues.document_id", docId)
+      .eq("status", "open"),
+  ]);
   if (!dRow) return null;
 
   const typedDoc = dRow as DocumentRow;
-  const [{ data: issueRows }, { data: memberRows }, { data: outputRows }] =
-    await Promise.all([
-      supabase
-        .from("issues")
-        .select("*, fixes(*)")
-        .eq("document_id", docId)
-        .order("page_number", { ascending: true }),
-      supabase
-        .from("course_members")
-        .select("user_id, users(full_name)")
-        .eq("course_id", typedDoc.course_id),
-      supabase
-        .from("accessible_outputs")
-        .select("document_id, version_number, html_bundle_path")
-        .eq("document_id", docId)
-        .neq("html_bundle_path", ""),
-    ]);
-
   const typedIssues = (issueRows ?? []) as IssueRow[];
-  const issueIds = typedIssues.map((i) => i.id);
   const publishedVersionByDocId = buildPublishedVersionMap(
     outputRows as AccessibleOutputVersionRow[] | null
   );
+  const openFlagCount = typedIssues.length > 0 ? openReportCount ?? 0 : 0;
 
-  let openFlagCount = 0;
-  if (issueIds.length > 0) {
-    const { count } = await supabase
-      .from("reader_reports")
-      .select("id", { count: "exact", head: true })
-      .in("issue_id", issueIds)
-      .eq("status", "open");
-    openFlagCount = count ?? 0;
-  }
+  // Level 2: member names, uploader name and crop URL signing, in parallel.
+  const [{ data: memberRows }, uploaderName, signedUrlMap] = await Promise.all([
+    supabase
+      .from("course_members")
+      .select("user_id, users(full_name)")
+      .eq("course_id", typedDoc.course_id),
+    typedDoc.uploaded_by
+      ? supabase
+          .from("users")
+          .select("full_name")
+          .eq("id", typedDoc.uploaded_by)
+          .maybeSingle()
+          .then(({ data }) => (data?.full_name as string | undefined) ?? null)
+      : Promise.resolve(null),
+    createSignedUrlMap(
+      typedIssues
+        .map((i) => i.region_meta?.crop_storage_path)
+        .filter((p): p is string => typeof p === "string"),
+      supabase
+    ),
+  ]);
 
   const userNameById = new Map<string, string>();
   for (const m of memberRows ?? []) {
@@ -1004,21 +1045,13 @@ export async function getSupabaseDocumentBundle(
     );
     if (u?.full_name) userNameById.set(String(m.user_id), u.full_name);
   }
-  if (typedDoc.uploaded_by && !userNameById.has(typedDoc.uploaded_by)) {
-    const { data: uRow } = await supabase
-      .from("users")
-      .select("full_name")
-      .eq("id", typedDoc.uploaded_by)
-      .maybeSingle();
-    if (uRow?.full_name) userNameById.set(typedDoc.uploaded_by, uRow.full_name);
+  if (
+    typedDoc.uploaded_by &&
+    !userNameById.has(typedDoc.uploaded_by) &&
+    uploaderName
+  ) {
+    userNameById.set(typedDoc.uploaded_by, uploaderName);
   }
-
-  const signedUrlMap = await createSignedUrlMap(
-    typedIssues
-      .map((i) => i.region_meta?.crop_storage_path)
-      .filter((p): p is string => typeof p === "string"),
-    supabase
-  );
 
   const items = typedIssues.map((row) =>
     mapIssueRowToInspectionItem(row, signedUrlMap, userNameById)

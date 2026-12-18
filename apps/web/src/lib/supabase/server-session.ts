@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { DEMO_ACCOUNTS, getDemoAccountByRole, type DemoSession } from "@/lib/demo-auth";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -28,26 +29,43 @@ export interface ServerSessionLookupResult {
  * Supabase Auth SSR cookies and the `public.users` profile table.
  * Shared by Server Components (to eliminate SSR role flash) and `GET /api/auth/session`.
  */
-export async function getServerSessionDetails(): Promise<ServerSessionLookupResult> {
+export const getServerSessionDetails = cache(loadServerSessionDetails);
+
+async function loadServerSessionDetails(): Promise<ServerSessionLookupResult> {
   if (!isSupabaseServerConfigured()) {
     return { authenticated: false, supabaseConfigured: false, session: null };
   }
 
   const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
 
-  if (error || !user) {
+  // Verify the access token locally (asymmetric JWT signing keys, JWKS cached
+  // in-process) to learn the user id, then fetch the Auth user record and the
+  // profile row in parallel instead of one after the other.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claimedUserId =
+    typeof claimsData?.claims?.sub === "string" ? claimsData.claims.sub : null;
+  if (!claimedUserId) {
     return { authenticated: false, supabaseConfigured: true, session: null };
   }
 
-  const { data: profile } = await supabase
-    .from("users")
-    .select("id, email, full_name, created_at")
-    .eq("id", user.id)
-    .maybeSingle();
+  const [
+    {
+      data: { user },
+      error,
+    },
+    { data: profile },
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    supabase
+      .from("users")
+      .select("id, email, full_name, created_at")
+      .eq("id", claimedUserId)
+      .maybeSingle(),
+  ]);
+
+  if (error || !user || user.id !== claimedUserId) {
+    return { authenticated: false, supabaseConfigured: true, session: null };
+  }
 
   const matchedDemo = DEMO_ACCOUNTS.find(
     (a) => a.email.toLowerCase() === (user.email ?? "").toLowerCase()

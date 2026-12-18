@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { cache } from "react";
 import { DEMO_ROLE_COOKIE_NAME } from "@/lib/demo-auth";
 import {
   canChangeWorkspaceMode,
@@ -126,17 +127,40 @@ export function writeServerDb(next: ServerWorkspaceDb): void {
 
 /* ─────────────────────────── Server Read Helpers ─────────────────────────── */
 
+/*
+ * Request-scoped memoization (React `cache`). One page render calls several of
+ * the helpers below (generateMetadata, course, documents, members, flags...),
+ * which all read the same course or document bundle. Each bundle is now fetched
+ * once per request instead of once per helper. Outside a React render (route
+ * handlers) `cache` is a pass-through, so mutations always read fresh data.
+ */
+const cachedCourseBundle = cache((courseId: string) =>
+  getSupabaseCourseBundle(courseId)
+);
+const cachedDocumentBundle = cache((docId: string) =>
+  getSupabaseDocumentBundle("", docId)
+);
+const readServerDbForRequest = cache(readServerDb);
+
+async function documentBundleFor(courseId: string, docId: string) {
+  const bundle = await cachedDocumentBundle(docId);
+  if (!bundle || !courseId || bundle.document.courseId === courseId) {
+    return bundle;
+  }
+  return { ...bundle, document: { ...bundle.document, courseId } };
+}
+
 export async function findServerCourseOrNull(
   courseId: string
 ): Promise<CourseCardItem | null> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseCourseBundle(courseId);
+    const bundle = await cachedCourseBundle(courseId);
     if (bundle) return bundle.course;
     if (isValidUuid(courseId)) return null;
     // Allow static public showcase slugs (e.g. calc-2) while rejecting unknown paths.
     return findKnownCourseOrNull(courseId);
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   const custom = db.customCourses.find((c) => c.id === courseId);
   const base = custom ?? findKnownCourseOrNull(courseId);
   if (!base) return null;
@@ -148,10 +172,10 @@ export async function getServerCourseById(
   courseId: string
 ): Promise<CourseCardItem> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseCourseBundle(courseId);
+    const bundle = await cachedCourseBundle(courseId);
     if (bundle) return bundle.course;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   const custom = db.customCourses.find((c) => c.id === courseId);
   const base = custom ?? getCourseById(courseId);
   const override = db.courseOverrides[courseId];
@@ -162,10 +186,10 @@ export async function getServerDocumentsByCourseId(
   courseId: string
 ): Promise<CourseDocumentItem[]> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseCourseBundle(courseId);
+    const bundle = await cachedCourseBundle(courseId);
     if (bundle) return bundle.documents;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   const custom = db.customDocuments.filter((d) => d.courseId === courseId);
   const isWorkspaceCourse = db.customCourses.some((c) => c.id === courseId);
   const combined = isWorkspaceCourse
@@ -187,12 +211,12 @@ export async function findServerDocumentOrNull(
   docId: string
 ): Promise<CourseDocumentItem | null> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseDocumentBundle(courseId, docId);
+    const bundle = await documentBundleFor(courseId, docId);
     if (bundle) return bundle.document;
     if (isValidUuid(docId) || isValidUuid(courseId)) return null;
     return findKnownDocumentOrNull(courseId, docId);
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   const custom = db.customDocuments.find((d) => d.id === docId);
   const base = custom ?? findKnownDocumentOrNull(courseId, docId);
   if (!base) return null;
@@ -206,10 +230,10 @@ export async function getServerDocumentById(
   docId: string
 ): Promise<CourseDocumentItem> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseDocumentBundle(courseId, docId);
+    const bundle = await documentBundleFor(courseId, docId);
     if (bundle) return bundle.document;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   const custom = db.customDocuments.find((d) => d.id === docId);
   const base = custom ?? getDocumentById(courseId, docId);
   const override = db.documentOverrides[docId];
@@ -221,10 +245,10 @@ export async function getServerInspectionItems(
   docId: string
 ): Promise<DocumentInspectionItem[]> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseDocumentBundle("", docId);
+    const bundle = await documentBundleFor("", docId);
     if (bundle) return bundle.items;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   if (db.itemsByDocId[docId]) {
     return db.itemsByDocId[docId];
   }
@@ -235,10 +259,10 @@ export async function getServerSlidesByDocId(
   docId: string
 ): Promise<SlideDocument[]> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseDocumentBundle("", docId);
+    const bundle = await documentBundleFor("", docId);
     if (bundle) return bundle.slides;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   return db.slidesByDocId[docId] ?? [];
 }
 
@@ -246,10 +270,10 @@ export async function getServerFlagsByCourseId(
   courseId: string
 ): Promise<CourseFlagItem[]> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseCourseBundle(courseId);
+    const bundle = await cachedCourseBundle(courseId);
     if (bundle) return bundle.flags;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   if (db.flagsByCourseId[courseId]) {
     return db.flagsByCourseId[courseId];
   }
@@ -263,10 +287,10 @@ export async function getServerMembersByCourseId(
   courseId: string
 ): Promise<CourseMemberItem[]> {
   if (isSupabaseServerConfigured()) {
-    const bundle = await getSupabaseCourseBundle(courseId);
+    const bundle = await cachedCourseBundle(courseId);
     if (bundle) return bundle.members;
   }
-  const db = readServerDb();
+  const db = readServerDbForRequest();
   if (db.membersByCourseId[courseId]) {
     return db.membersByCourseId[courseId];
   }
