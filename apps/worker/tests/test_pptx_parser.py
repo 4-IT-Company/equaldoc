@@ -145,6 +145,10 @@ def test_inspect_pptx_full_features():
     assert r"\frac{1}{2}" in (omml_issues[0].draft_latex or "")
     assert omml_issues[0].region_meta["is_inline"] is True
     assert omml_issues[0].region_meta["complexity"] == "expression"
+    # Context reads as a sentence with the formula's LaTeX, never the raw marker or id
+    ctx = omml_issues[0].context_text or ""
+    assert "{{math:" not in ctx and "[s1-math-1]" not in ctx
+    assert ctx.startswith("Given") and r"\frac{1}{2}" in ctx
 
     # Verify full-slide background flagged as suggested_decorative=True
     bg_issues = [

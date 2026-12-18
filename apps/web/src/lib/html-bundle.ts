@@ -81,6 +81,24 @@ function renderFormulaBundleHtml(latex: string, headingId: string): string {
   </details>`;
 }
 
+/** Paragraph text with inline formulas as MathML in their place in the sentence. */
+function renderParagraphSegmentsHtml(
+  block: Extract<UnifiedReaderBlock, { kind: "paragraph" }>
+): string {
+  return block.segments
+    .map((seg) => {
+      if (seg.type === "text") return escapeHtml(seg.text);
+      const compiled = compileLatexToMathML(seg.latex, {
+        displayMode: false,
+        annotate: true,
+      });
+      return compiled.mathml
+        ? `<span class="eq-math-inline">${compiled.mathml}</span>`
+        : `<code>${escapeHtml(seg.latex)}</code>`;
+    })
+    .join("");
+}
+
 function renderUnifiedBlockHtml(
   block: UnifiedReaderBlock,
   slideNumber: number,
@@ -91,7 +109,7 @@ function renderUnifiedBlockHtml(
     case "subheading":
       return `<h3 class="eq-subheading">${escapeHtml(block.text)}</h3>`;
     case "paragraph":
-      return `<p class="eq-para">${escapeHtml(block.text)}</p>`;
+      return `<p class="eq-para">${renderParagraphSegmentsHtml(block)}</p>`;
     case "list":
       return `<ul class="eq-list">${block.items
         .map((it) => `<li>${escapeHtml(it)}</li>`)
