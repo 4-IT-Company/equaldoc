@@ -769,7 +769,7 @@ export function AccessibleReaderClient({
       )}
     >
       {/* Sticky Top Reader Toolbar */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
+      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {isPublicShowcase ? (
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -1096,7 +1096,7 @@ export function AccessibleReaderClient({
             <article
               data-eq-column
               data-tour="reader-content"
-              className="min-w-0 space-y-5 lg:col-span-9"
+              className="min-w-0 space-y-5 [overflow-wrap:anywhere] lg:col-span-9"
             >
               {/* 1. Lecture Document Header Card */}
               <header

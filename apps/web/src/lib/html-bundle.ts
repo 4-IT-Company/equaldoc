@@ -322,7 +322,9 @@ export function buildAccessibleHtmlBundle(
       color: var(--eq-ink);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
       line-height: 1.65;
+      overflow-wrap: anywhere;
     }
+    .equadoc-data-table th, .equadoc-data-table td { overflow-wrap: normal; }
     .skip-link {
       position: absolute;
       left: 1rem;
@@ -386,6 +388,10 @@ export function buildAccessibleHtmlBundle(
     .equadoc-data-table th { background: var(--eq-inset); font-weight: 700; }
     @media (prefers-contrast: more) {
       :root { --eq-bg: #FFFFFF; --eq-ink: #000000; --eq-muted: #000000; --eq-border: #16181A; }
+    }
+    @media (forced-colors: active) {
+      .eq-badge, .eq-tag { border: 1px solid CanvasText; }
+      :focus-visible { outline-color: Highlight; }
     }
     @media print {
       body { background: #FFFFFF; color: #000000; padding: 0; }
