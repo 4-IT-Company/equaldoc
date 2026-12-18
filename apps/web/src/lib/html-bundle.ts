@@ -71,8 +71,8 @@ function renderFormulaBundleHtml(latex: string, headingId: string): string {
   return `<figure class="equadoc-math-block" aria-labelledby="${headingId}">
     <div class="eq-math-render">${compiled.mathml || `<code>${escapeHtml(latex)}</code>`}</div>
     <figcaption class="eq-spoken">
-      <p><strong>Spoken Readout Preview:</strong> &ldquo;${escapeHtml(spokenPreview)}&rdquo;</p>
-      <p class="eq-structure"><strong>Ringkasan Struktur (ID):</strong> ${escapeHtml(structureId)}</p>
+      <p aria-hidden="true"><strong>Spoken Readout Preview:</strong> &ldquo;${escapeHtml(spokenPreview)}&rdquo;</p>
+      <p class="eq-structure" lang="id"><strong>Ringkasan struktur:</strong> ${escapeHtml(structureId)}</p>
     </figcaption>
   </figure>
   <details class="eq-latex-details">
@@ -122,13 +122,13 @@ function renderUnifiedBlockHtml(
           : "";
       return `<figure class="eq-figure">
         ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-        <figcaption class="eq-alt-caption"><strong>Verified Figure Description (Alt-Text):</strong> ${escapeHtml(item.latexOrText)}${longDescHtml}</figcaption>
+        <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(item.latexOrText)}${longDescHtml}</figcaption>
         ${tableHtml}
       </figure>`;
     }
     case "clean_figure":
       return `<figure class="eq-figure">
-        <figcaption class="eq-alt-caption"><strong>Source Figure Alt-Text (Clean):</strong> ${escapeHtml(block.altText)}</figcaption>
+        <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(block.altText)}</figcaption>
       </figure>`;
     case "image_only_item": {
       const item = block.item;
@@ -146,7 +146,7 @@ function renderUnifiedBlockHtml(
               })
               .join("\n")}</div>`
           : "";
-      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Scanned Slide Transcription / Alt-Text:</strong> ${escapeHtml(item.latexOrText)}</figcaption></figure>`;
+      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(item.latexOrText)}</figcaption></figure>`;
     }
   }
 }
@@ -194,7 +194,7 @@ export function buildAccessibleHtmlBundle(
           ? `<details class="eq-notes"><summary>Speaker Notes (Slide ${slide.slideNumber})</summary><p>${escapeHtml(slide.speakerNotes)}</p></details>`
           : "";
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${slide.slideNumber}</span><span class="eq-tag">WCAG 2.2 AA</span></div>
+  <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${slide.slideNumber}</span><span class="eq-tag">WCAG 2.2 AA</span></div>
   <h2 id="${headingId}">Slide ${slide.slideNumber}: ${escapeHtml(slide.title)}</h2>
   ${blocksHtml}
   ${notesHtml}
@@ -236,7 +236,7 @@ export function buildAccessibleHtmlBundle(
 
         if (isFormulaIssue(item.issueType)) {
           return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
+  <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
   ${heading}
   ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
   ${renderFormulaBundleHtml(item.latexOrText, headingId)}
@@ -245,7 +245,7 @@ export function buildAccessibleHtmlBundle(
 
         if (item.issueType === "missing_title") {
           return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
+  <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
   ${heading}
   <p class="eq-landmark">${escapeHtml(item.latexOrText)}</p>
 </section>`;
@@ -257,11 +257,11 @@ export function buildAccessibleHtmlBundle(
           : "";
 
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
+  <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span><span class="eq-tag">WCAG ${escapeHtml(item.wcagRef)}</span></div>
   ${heading}
   <figure class="eq-figure">
     ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-    <figcaption class="eq-alt-caption"><strong>Verified Figure Description (Alt-Text):</strong> ${escapeHtml(item.latexOrText)}</figcaption>
+    <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(item.latexOrText)}</figcaption>
     ${tableHtml}
   </figure>
 </section>`;
@@ -278,7 +278,7 @@ export function buildAccessibleHtmlBundle(
           rows: tbl.rows,
         });
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
-  <div class="eq-meta"><span class="eq-badge">Slide ${tbl.slideIndex}</span><span class="eq-tag">Native Table &bull; WCAG 1.3.1</span></div>
+  <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${tbl.slideIndex}</span><span class="eq-tag">Native Table &bull; WCAG 1.3.1</span></div>
   <h2 id="${headingId}">Slide ${tbl.slideIndex}: ${escapeHtml(tbl.slideTitle)}</h2>
   <div class="eq-table-wrap" tabindex="0" role="region" aria-labelledby="${headingId}">${html}</div>
 </section>`;
@@ -292,8 +292,9 @@ export function buildAccessibleHtmlBundle(
     params.courseCode ? escapeHtml(params.courseCode) : null,
     params.fileName ? escapeHtml(params.fileName) : null,
     escapeHtml(versionLabel),
-    "WCAG 2.2 AA &bull; HTML5 + MathML",
   ].filter(Boolean);
+  // Standards badge is visual-only: screen-reader users heard "WCAG" read as content.
+  const standardsBadge = `<span aria-hidden="true"> &bull; WCAG 2.2 AA &bull; HTML5 + MathML</span>`;
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -397,7 +398,7 @@ export function buildAccessibleHtmlBundle(
   <a href="#main-content" class="skip-link">Skip to lecture content</a>
   <div class="eq-shell">
     <header class="eq-header">
-      <p class="eq-header-meta">${metaParts.join(" &bull; ")}</p>
+      <p class="eq-header-meta">${metaParts.join(" &bull; ")}${standardsBadge}</p>
       <h1>${escapeHtml(params.docTitle)}</h1>
     </header>
     ${tocHtml}
