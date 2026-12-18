@@ -60,6 +60,28 @@ function compactItemsForCloudResponse(
   );
 }
 
+const FORMULA_RETRY_CONCURRENCY = 4;
+
+/** Maps items with at most `limit` in flight; output order matches input order. */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const run = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index]);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(limit, items.length) }, run)
+  );
+  return results;
+}
+
 /**
  * POST /api/documents/inspect
  * Accepts either:
@@ -295,10 +317,12 @@ export async function POST(request: Request) {
     }
 
     // 2. Deterministic Node.js Temml compilation + max 1x /worker/retry-formula (ADR-002)
+    // Formula retries are independent network calls to the worker, so they run
+    // with bounded concurrency; results keep the worker's issue order.
     let temmlRetriedCount = 0;
-    const mappedItems: DocumentInspectionItem[] = [];
-
-    for (const issue of inspection.issues) {
+    const mapIssue = async (
+      issue: (typeof inspection.issues)[number]
+    ): Promise<DocumentInspectionItem> => {
       if (isFormulaIssue(issue.issue_type)) {
         const draftLatex = (issue.draft_latex || "").trim();
         const isBlock = issue.region_meta.display_mode !== "inline";
@@ -337,30 +361,30 @@ export async function POST(request: Request) {
           }
         }
 
-        mappedItems.push(
-          mapWorkerIssueToItem({
-            documentId,
-            issue,
-            slidesByIndex,
-            validatedLatex: finalLatex,
-            temmlCompilePassed: compilePassed,
-            needsManualEdit: needsManual,
-            retriedViaWorker: retried,
-          })
-        );
-      } else {
-        mappedItems.push(
-          mapWorkerIssueToItem({
-            documentId,
-            issue,
-            slidesByIndex,
-            temmlCompilePassed: true,
-            needsManualEdit: issue.needs_manual_edit,
-            retriedViaWorker: false,
-          })
-        );
+        return mapWorkerIssueToItem({
+          documentId,
+          issue,
+          slidesByIndex,
+          validatedLatex: finalLatex,
+          temmlCompilePassed: compilePassed,
+          needsManualEdit: needsManual,
+          retriedViaWorker: retried,
+        });
       }
-    }
+      return mapWorkerIssueToItem({
+        documentId,
+        issue,
+        slidesByIndex,
+        temmlCompilePassed: true,
+        needsManualEdit: issue.needs_manual_edit,
+        retriedViaWorker: false,
+      });
+    };
+    const mappedItems = await mapWithConcurrency(
+      inspection.issues,
+      FORMULA_RETRY_CONCURRENCY,
+      mapIssue
+    );
 
     // 3. Build Document record & persist on Supabase Postgres + Private Storage (or local JSON fallback)
     const builtDocument = await buildDocumentFromWorkerInspection({

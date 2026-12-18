@@ -74,9 +74,12 @@ export async function updateSupabaseSession(request: NextRequest) {
     }
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() refreshes an expired session like getUser() did, but verifies the
+  // access token locally against the cached JWKS (ES256 signing keys) instead of
+  // a network round trip to Supabase Auth on every request. Pages and APIs still
+  // load the full user server-side before reading or mutating data.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   if (!user && isProtectedApiPath(pathname)) {
     return NextResponse.json(
