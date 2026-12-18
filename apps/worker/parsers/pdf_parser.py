@@ -80,7 +80,160 @@ CAPTION_RE = re.compile(r"^\s*(?:gambar|tabel|figure|fig\.|table|grafik|diagram)
 MONO_FONT_KEYWORDS = ("mono", "consolas", "courier", "menlo", "inconsolata", "sourcecode", "firacode", "lucidaconsole")
 GREEK_RE = re.compile(r"[Ͱ-Ͽ]")
 LONG_WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]{4,}")
-STAT_CALLOUT_RE = re.compile(r"^\s*(?:Rp\s?)?[±+−\-]?\d")
+# Stat callouts: currency/signed numbers ("Rp 21 T", "+12%", "±7,2%"), decimals/percentages
+# ("5,02 juta t CO2e", "85%"), 4+ digit numbers ("2026"), or numbers followed by scale/unit words.
+# Numbered section headings ("9 Pemecahan masalah", "1.4 Supervised learning", "15. Ringkasan") stay allowed.
+STAT_CALLOUT_RE = re.compile(
+    r"^\s*(?:"
+    r"(?:Rp|US\$|\$|€|£)\s*[±+−\-]?\d"
+    r"|[±+−\-]\s*\d"
+    r"|\d+(?:[.,]\d+)?\s*%"
+    r"|\d+,\d+"
+    r"|\d{4,}\b"
+    r"|\d+(?:\.\d+)?\s+(?:juta|ribu|miliar|triliun|persen|million|billion|thousand|t|kg|km|mw|gw|kw|co2\w*)\b"
+    r")",
+    re.IGNORECASE,
+)
+BULLET_CHARS = set("•●○◦▪▫■□▸▹►▻‣⁃")
+BULLET_OR_LIST_RE = re.compile(
+    r"^\s*(?:[•●○◦▪▫■□▸▹►▻‣⁃*]|[-–—]\s+|\(?[a-zA-Z]\)\s+|[a-zA-Z]\.\s+)"
+)
+NUMBERED_LIST_RE = re.compile(r"^\s*\d+\.\s+")
+_PAGE_NUM_ARABIC_RE = re.compile(
+    r"^\s*(?:[-–—]\s*)?(?:(?:page|halaman|hal\.?|p\.?)\s+)?\d{1,4}(?:\s*(?:/|of|dari)\s*\d{1,4})?(?:\s*[-–—])?\s*$",
+    re.IGNORECASE,
+)
+_PAGE_NUM_ROMAN_RE = re.compile(
+    r"^\s*(?:[-–—]\s*)?(?:(?:page|halaman|hal\.?|p\.?)\s+)?([ivxlc]+)(?:\s*[-–—])?\s*$",
+    re.IGNORECASE,
+)
+_VALID_ROMAN_RE = re.compile(
+    r"^c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$",
+    re.IGNORECASE,
+)
+
+
+def _is_page_number_artifact(text: str, bbox: Tuple[float, float, float, float], ph: float) -> bool:
+    """True when ``text`` is a standalone page number sitting in the top or bottom 8% band."""
+    yc = 0.5 * (bbox[1] + bbox[3])
+    if not (yc <= 0.08 * ph or yc >= 0.92 * ph):
+        return False
+    t = text.strip()
+    if not t or len(t) > 30:
+        return False
+    if _PAGE_NUM_ARABIC_RE.fullmatch(t):
+        return True
+    m = _PAGE_NUM_ROMAN_RE.fullmatch(t)
+    if m:
+        rom = m.group(1)
+        return bool(rom) and bool(_VALID_ROMAN_RE.fullmatch(rom))
+    return False
+
+
+def _in_margin_band(bbox: Sequence[float], ph: float, band: float = 0.10) -> bool:
+    """True when a block sits completely inside the top or bottom margin band."""
+    return bbox[3] <= band * ph or bbox[1] >= (1.0 - band) * ph
+
+
+def _norm_digits(text: str) -> str:
+    return re.sub(r"\d+", "#", re.sub(r"\s+", " ", text).strip())
+
+
+def _looks_fragmented_line(text: str) -> bool:
+    """Cheap pre-filter: True when a line looks split into tiny fragments by wide letter-spacing."""
+    toks = text.split()
+    if len(toks) < 3:
+        return False
+    short = sum(1 for t in toks if len(t) <= 3)
+    tiny = sum(1 for t in toks if len(t) <= 2 and any(c.isalnum() for c in t))
+    return short >= 0.5 * len(toks) and tiny >= 2
+
+
+def _rebuild_tracked_line(
+    page: "fitz.Page",
+    line_bbox: Sequence[float],
+    dict_text: str,
+) -> Optional[str]:
+    """
+    Rebuild a wide-tracked (letter-spaced) line from ``rawdict`` character boxes.
+
+    A gap between adjacent non-whitespace glyphs becomes a word space only when it is
+    clearly larger than the line's typical inter-character tracking gap (> 2x median
+    intra-word gap and > 0.25x font size). Returns ``None`` when the line does not
+    exhibit uniform wide tracking, leaving normal text untouched.
+    """
+    try:
+        rd = page.get_text("rawdict", clip=fitz.Rect(line_bbox), flags=TEXT_FLAGS)
+    except Exception:
+        return None
+    ly0, ly1 = float(line_bbox[1]), float(line_bbox[3])
+    chars: List[Tuple[str, Tuple[float, float, float, float], float]] = []
+    for blk in rd.get("blocks", []):
+        if blk.get("type") != 0:
+            continue
+        for ln in blk.get("lines", []):
+            for sp in ln.get("spans", []):
+                sz = float(sp.get("size", 0.0))
+                for ch in sp.get("chars", []):
+                    c = ch.get("c", "")
+                    if not c.strip():
+                        continue
+                    cb = ch.get("bbox", (0.0, 0.0, 0.0, 0.0))
+                    cy = 0.5 * (cb[1] + cb[3])
+                    if ly0 - 1.0 <= cy <= ly1 + 1.0:
+                        chars.append((c, tuple(cb), sz))  # type: ignore[arg-type]
+    if len(chars) < 4 or sum(1 for c, _, _ in chars if c.isalpha()) < 3:
+        return None
+    chars.sort(key=lambda item: item[1][0])
+    sizes = [sz for _, _, sz in chars if sz > 0]
+    if not sizes:
+        return None
+    med_sz = float(np.median(sizes))
+    gaps = [chars[i + 1][1][0] - chars[i][1][2] for i in range(len(chars) - 1)]
+    med_gap = float(np.median(gaps))
+    if med_gap < 0.08 * med_sz:
+        return None
+    init_thresh = max(2.0 * med_gap, 0.25 * med_sz)
+    small_gaps = [g for g in gaps if g <= init_thresh]
+    if len(small_gaps) < 0.5 * len(gaps):
+        return None
+    base_gap = float(np.median(small_gaps))
+    if base_gap < 0.08 * med_sz or base_gap > 0.40 * med_sz:
+        return None
+    # Require most intra-word gaps to be genuinely tracked (not normal 0pt kerning + wide spaces).
+    if sum(1 for g in small_gaps if g >= 0.05 * med_sz) < 0.7 * len(small_gaps):
+        return None
+    thresh = max(2.0 * base_gap, 0.25 * med_sz)
+    has_word_gap = any(g > thresh for g in gaps)
+    # Without a distinct word-space contrast, only merge when tracking is clearly narrower than a space.
+    if not has_word_gap and (base_gap > 0.26 * med_sz or sum(1 for c, _, _ in chars if c.isalpha()) < 4):
+        return None
+    out = [chars[0][0]]
+    for i, g in enumerate(gaps):
+        if g > thresh:
+            out.append(" ")
+        out.append(chars[i + 1][0])
+    rebuilt = re.sub(r"\s+", " ", "".join(out)).strip()
+    return rebuilt if rebuilt and rebuilt != dict_text else None
+
+
+def _fix_tracked_lines(page: "fitz.Page", td: Dict[str, Any]) -> None:
+    """Repair letter-spaced lines in ``td`` in place before Pass 1 and Pass 2."""
+    for blk in td.get("blocks", []):
+        if blk.get("type") != 0:
+            continue
+        for ln in blk.get("lines", []):
+            spans = ln.get("spans", [])
+            if not spans:
+                continue
+            dict_text = re.sub(r"\s+", " ", "".join(sp.get("text", "") for sp in spans)).strip()
+            if not dict_text or not _looks_fragmented_line(dict_text):
+                continue
+            rebuilt = _rebuild_tracked_line(page, ln.get("bbox", (0, 0, 0, 0)), dict_text)
+            if rebuilt is None:
+                continue
+            dominant = max(spans, key=lambda sp: len(sp.get("text", "").strip()))
+            ln["spans"] = [{**dominant, "text": rebuilt}]
 
 INVISIBLE_TEXT = 3  # PDF text render mode 3 (OCR layers)
 # Text-only extraction: keeping image blocks would decode every page render (~100x slower).
@@ -105,10 +258,19 @@ class TextBlock:
     line_sizes: List[float] = field(default_factory=list)
     row_cells: int = 0  # >= 2: the "lines" are cells side by side on one row (a table row)
 
+    def big_lines(self, ratio: float = 0.8) -> List[str]:
+        """Lines set in (near) the block's largest size."""
+        keep = [ln for ln, sz in zip(self.lines, self.line_sizes) if sz >= ratio * self.max_size]
+        return keep or list(self.lines)
+
     def big_text(self, ratio: float = 0.8) -> str:
         """Lines set in (near) the block's largest size, e.g. a title without its kicker."""
-        keep = [ln for ln, sz in zip(self.lines, self.line_sizes) if sz >= ratio * self.max_size]
-        return _join_lines(keep) or self.text
+        return _join_lines(self.big_lines(ratio)) or self.text
+
+    def non_big_text(self, ratio: float = 0.8) -> str:
+        """Smaller lines in the block omitted by ``big_text``."""
+        rest = [ln for ln, sz in zip(self.lines, self.line_sizes) if sz < ratio * self.max_size]
+        return _join_lines(rest)
 
 
 # --------------------------------------------------------------------------- helpers
@@ -216,13 +378,15 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
         lt = "".join(sp.get("text", "") for sp in spans)
         lb = line.get("bbox", (0, 0, 0, 0))
         heights.append(max(lb[3] - lb[1], 1.0))
-        base_size = max((float(sp.get("size", 0.0)) for sp in spans), default=0.0)
+        non_ws = [sp for sp in spans if sp.get("text", "").strip()]
+        sized_spans = [sp for sp in non_ws if sp.get("text", "").strip() not in BULLET_CHARS] or non_ws or spans
+        base_size = max((float(sp.get("size", 0.0)) for sp in sized_spans), default=0.0)
         if lt.strip():
             lines_txt.append(lt)
             line_sizes.append(base_size)
             line_boxes.append(tuple(lb))  # type: ignore[arg-type]
         base_y = None
-        for sp in spans:
+        for sp in sized_spans:
             if float(sp.get("size", 0.0)) == base_size:
                 base_y = sp.get("origin", (0, 0))[1]
                 break
@@ -230,7 +394,8 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
             txt = sp.get("text", "")
             stripped = txt.strip()
             size = float(sp.get("size", 0.0))
-            max_size = max(max_size, size)
+            if stripped and stripped not in BULLET_CHARS:
+                max_size = max(max_size, size)
             total_chars += len(stripped)
             anomalies |= _glyph_anomalies(txt)
             if _is_math_font(sp.get("font", "")):
@@ -255,6 +420,8 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
     text = _join_lines(lines_txt)
     if not text:
         return None
+    if max_size <= 0.0 and line_sizes:
+        max_size = max(line_sizes)
     return TextBlock(
         row_cells=_row_cells(line_boxes),
         bbox=tuple(raw.get("bbox", (0, 0, 0, 0))),  # type: ignore[arg-type]
@@ -521,9 +688,21 @@ def _cluster_math(
     return out
 
 
-def _table_rows(tab: Any) -> Tuple[List[str], List[List[str]]]:
+def _table_rows(tab: Any, page: Optional["fitz.Page"] = None) -> Tuple[List[str], List[List[str]]]:
     """Extract headers/rows and fold wrapped continuation lines into the previous row."""
-    raw = tab.extract() or []
+    raw: List[List[Optional[str]]]
+    if page is not None and getattr(tab, "rows", None):
+        raw = []
+        for row in tab.rows:
+            cells_raw: List[Optional[str]] = []
+            for cell in row.cells:
+                if cell is None:
+                    cells_raw.append("")
+                else:
+                    cells_raw.append(page.get_text("text", clip=fitz.Rect(cell)))
+            raw.append(cells_raw)
+    else:
+        raw = tab.extract() or []
     rows: List[List[str]] = []
     for r in raw:
         cells = [re.sub(r"\s+", " ", (c or "")).strip() for c in r]
@@ -726,23 +905,110 @@ def _read_struct_tree(doc: "fitz.Document") -> StructInfo:
 # ------------------------------------------------------------------ main entry
 
 
-def _title_from_blocks(blocks: List[TextBlock], ph: float) -> Optional[TextBlock]:
-    """Largest-type block in the top 42% of the page that reads like a title, not a stat callout."""
-    cands = []
-    for tb in blocks:
-        if tb.bbox[1] > 0.42 * ph:
+def _is_table_like_title_candidate(
+    tb: TextBlock,
+    blocks: Sequence[TextBlock],
+    table_boxes: Sequence[Tuple[float, float, float, float]],
+) -> bool:
+    """True when ``tb`` belongs to a detected table or looks like a table header/row/cell."""
+    if any(_rect_overlap_ratio(tb.bbox, tbx) >= 0.6 for tbx in table_boxes):
+        return True
+    if tb.row_cells >= 2 or _is_table_row(tb):
+        return True
+    if _is_table_cell(tb, blocks, fragment=False):
+        return True
+    h = max(tb.bbox[3] - tb.bbox[1], 1.0)
+    mates: List[TextBlock] = []
+    for o in blocks:
+        if o is tb:
             continue
-        big = tb.big_text()
+        oh = max(o.bbox[3] - o.bbox[1], 1.0)
+        oy = min(tb.bbox[3], o.bbox[3]) - max(tb.bbox[1], o.bbox[1])
+        if oy < 0.4 * min(h, oh):
+            continue
+        gap = max(o.bbox[0] - tb.bbox[2], tb.bbox[0] - o.bbox[2])
+        if gap >= max(12.0, 1.5 * max(tb.line_height, 6.0)) and len(o.text) <= 80:
+            mates.append(o)
+    if len(mates) >= 2:
+        return True
+    if mates:
+        below = [o for o in blocks if o is not tb and tb.bbox[3] - 2.0 <= o.bbox[1] <= tb.bbox[3] + 150.0]
+        def _col_aligned(col_tb: TextBlock) -> bool:
+            for o in below:
+                ox = min(col_tb.bbox[2], o.bbox[2]) - max(col_tb.bbox[0], o.bbox[0])
+                if ox > 0 or abs(o.bbox[0] - col_tb.bbox[0]) <= 24.0:
+                    return True
+            return False
+        if _col_aligned(tb) and any(_col_aligned(m) for m in mates):
+            return True
+    return False
+
+
+def _title_from_blocks(
+    blocks: List[TextBlock],
+    ph: float,
+    body_size: float = 12.0,
+    page_num: int = 1,
+    table_boxes: Sequence[Tuple[float, float, float, float]] = (),
+) -> Optional[TextBlock]:
+    """Short heading-like block in the top band of the page, preferring larger or bold text."""
+    if page_num == 1:
+        max_y = 0.55 * ph
+    elif len(blocks) <= 2:
+        max_y = 0.60 * ph
+    else:
+        max_y = 0.42 * ph
+    cands: List[Tuple[TextBlock, bool]] = []
+    for tb in blocks:
+        if tb.bbox[1] > max_y:
+            continue
+        if _is_table_like_title_candidate(tb, blocks, table_boxes):
+            continue
+        big_lines = tb.big_lines()
+        big = _join_lines(big_lines)
+        if not big or len(big) > 120 or len(big_lines) > 3:
+            continue
+        if BULLET_OR_LIST_RE.match(big):
+            continue
+        other_sizes = sorted(o.max_size for o in blocks if o is not tb)
+        if other_sizes:
+            other_body = other_sizes[(len(other_sizes) - 1) // 2]
+            is_larger = tb.max_size >= 1.2 * other_body
+            is_slightly_larger = tb.max_size >= 1.15 * other_body
+        else:
+            other_body = 12.0
+            is_larger = tb.max_size >= 18.0
+            is_slightly_larger = is_larger
+        is_styled = tb.bold or is_larger
+        if NUMBERED_LIST_RE.match(big):
+            # Allow numbered section headings like "15. Ringkasan" or "1. ENERGY MATAHARI" when
+            # clearly display/heading sized; reject ordinary numbered list items ("1. Apa...?").
+            if (tb.max_size < 1.2 * other_body and tb.max_size < 16.0) or big.rstrip().endswith((".", "?", ";")):
+                continue
+        if STAT_CALLOUT_RE.match(big):
+            continue
         words = re.findall(r"[A-Za-zÀ-ÖØ-öø-ÿ]{3,}", big)
-        if len(words) < 2 or STAT_CALLOUT_RE.match(big):
+        long_words = LONG_WORD_RE.findall(big)
+        if len(words) < 2 and not (len(long_words) >= 1 and is_styled):
+            continue
+        if tb.total_chars and tb.mono_chars >= 0.6 * tb.total_chars:
+            continue
+        if tb.italic_chars < 0.3 * max(tb.total_chars, 1) and CODE_RE.search("\n".join(tb.lines)):
             continue
         if tb.anomalies or _math_signals(tb)[0]:
             continue  # an equation (or corrupted math) is never the page title
-        cands.append(tb)
+        cands.append((tb, is_slightly_larger))
     if not cands:
         return None
-    cands.sort(key=lambda b: (-round(b.max_size, 0), b.bbox[1]))
-    return cands[0]
+    cands.sort(
+        key=lambda item: (
+            not (item[0].bold or item[1]),
+            -round(item[0].max_size, 0),
+            not item[0].bold,
+            item[0].bbox[1],
+        )
+    )
+    return cands[0][0]
 
 def _is_subheading(tb: TextBlock, body_size: float) -> bool:
     t = tb.text
@@ -755,13 +1021,28 @@ def _is_subheading(tb: TextBlock, body_size: float) -> bool:
 
 def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
     """Inspect a .pdf binary buffer using PyMuPDF and produce AST + diagnostic issues."""
+    if not file_bytes:
+        raise ValueError("Invalid PDF document: file is damaged or incomplete")
     try:
         doc = fitz.open(stream=file_bytes, filetype="pdf")
     except Exception as exc:
-        raise ValueError("Invalid PDF document: unable to open stream") from exc
+        raise ValueError("Invalid PDF document: file is damaged or incomplete") from exc
 
     with doc:
+        if doc.needs_pass or doc.is_encrypted:
+            raise ValueError("PDF is password-protected")
+        try:
+            return _inspect_pdf_doc(doc, document_id)
+        except ValueError:
+            raise
+        except (RuntimeError, fitz.FileDataError, fitz.EmptyFileError) as exc:
+            raise ValueError("Invalid PDF document: file is damaged or incomplete") from exc
+
+
+def _inspect_pdf_doc(doc: "fitz.Document", document_id: str) -> InspectionResult:
         total_pages = len(doc)
+        if total_pages <= 0:
+            raise ValueError("Invalid PDF document: file is damaged or incomplete")
         struct = _read_struct_tree(doc)
 
         # Pass 1: cross-page image hashes (template ornaments) and repeated text (running footers)
@@ -770,6 +1051,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
         hash_page_occ: Dict[str, Set[int]] = defaultdict(set)
         hash_bboxes: Dict[str, List[Tuple[float, float, float, float]]] = defaultdict(list)
         text_occ: Counter = Counter()
+        band_digit_occ: Counter = Counter()
         page_dicts: List[Dict[str, Any]] = []
         render_grids: Dict[int, np.ndarray] = {}
 
@@ -778,8 +1060,10 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
             pw = max(page.rect.width, 1.0)
             ph = max(page.rect.height, 1.0)
             td = page.get_text("dict", flags=TEXT_FLAGS)
+            _fix_tracked_lines(page, td)
             page_dicts.append(td)
             seen_keys: Set[Tuple[str, int, int]] = set()
+            seen_band_keys: Set[Tuple[str, int]] = set()
             for blk in td.get("blocks", []):
                 if blk.get("type") != 0:
                     continue
@@ -789,7 +1073,10 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 if t:
                     b = blk["bbox"]
                     seen_keys.add((t, round(b[0] / pw * 50), round(b[1] / ph * 50)))
+                    if _in_margin_band(b, ph, 0.10):
+                        seen_band_keys.add((_norm_digits(t), round(b[1] / ph * 50)))
             text_occ.update(seen_keys)
+            band_digit_occ.update(seen_band_keys)
 
             page_images[p_idx] = _page_images(page)
             for bbox, xref in page_images[p_idx]:
@@ -808,6 +1095,7 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
         repeated_hashes: Set[str] = set()
         decorative_issue_by_hash: Dict[str, IssueDraft] = {}  # one issue per repeated ornament
         running_text: Set[Tuple[str, int, int]] = set()
+        running_band_text: Set[Tuple[str, int]] = set()
         if total_pages >= 4:
             for h, pages_set in hash_page_occ.items():
                 if len(pages_set) / total_pages >= 0.5:
@@ -817,6 +1105,9 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                     if (max(x0s) - min(x0s)) <= 0.08 and (max(y0s) - min(y0s)) <= 0.08:
                         repeated_hashes.add(h)
             running_text = {k for k, c in text_occ.items() if c / total_pages >= 0.5}
+            running_band_text = {k for k, c in band_digit_occ.items() if c / total_pages >= 0.5}
+        elif total_pages == 3:
+            running_band_text = {k for k, c in band_digit_occ.items() if c >= 3}
 
         # Deck template (header bar, logo, footer nav): edge cells shared by most page renders.
         template_grid: Optional[np.ndarray] = None
@@ -858,14 +1149,46 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
                 key = (re.sub(r"\s+", " ", tb.text), round(tb.bbox[0] / pw * 50), round(tb.bbox[1] / ph * 50))
                 if key in running_text:
                     continue  # running header/footer/navigation: a PDF artifact, not content
+                if _in_margin_band(tb.bbox, ph, 0.10):
+                    band_key = (_norm_digits(tb.text), round(tb.bbox[1] / ph * 50))
+                    if band_key in running_band_text:
+                        continue  # numbered running header/footer: a PDF artifact, not content
+                if _is_page_number_artifact(tb.text, tb.bbox, ph):
+                    continue  # standalone edge page number: a PDF artifact, not content
                 tblocks.append((tb, rb))
             total_text_chars = sum(len(tb.text) for tb, _ in tblocks)
             sizes = sorted(tb.max_size for tb, _ in tblocks)
             body_size = sizes[len(sizes) // 2] if sizes else 12.0
 
-            title_tb = _title_from_blocks([tb for tb, _ in tblocks], ph)
+            # --- Detect tables first so table headers/cells cannot be chosen as the page title
+            table_boxes: List[Tuple[float, float, float, float]] = []
+            detected_tables: List[Tuple[Tuple[float, float, float, float], List[str], List[List[str]]]] = []
+            try:
+                if _looks_tabular(raw_blocks, page):
+                    found = page.find_tables(
+                        vertical_strategy="lines_strict",
+                        horizontal_strategy="lines_strict",
+                    ).tables
+                    for tab in found:
+                        headers, rows = _table_rows(tab, page)
+                        if not _valid_table(headers, rows):
+                            continue
+                        tbx = tuple(tab.bbox)  # type: ignore[arg-type]
+                        table_boxes.append(tbx)
+                        detected_tables.append((tbx, headers, rows))
+            except Exception as exc:
+                logger.debug(f"find_tables failed on page {page_num}: {exc}")
+
+            title_tb = _title_from_blocks([tb for tb, _ in tblocks], ph, body_size, page_num, table_boxes)
             idx_of = {id(tb): i for i, (tb, _) in enumerate(tblocks)}
             title_candidate = title_tb.big_text()[:200] if title_tb else None
+            title_remainder = ""
+            if title_tb is not None and title_candidate:
+                non_big = title_tb.non_big_text()
+                if non_big:
+                    title_remainder = non_big
+                elif len(title_tb.text) > len(title_candidate) and title_tb.text.startswith(title_candidate):
+                    title_remainder = title_tb.text[len(title_candidate):].strip()
             # A title set clearly larger than the rest of the page is trusted as the heading;
             # only ambiguous pages go to review.
             other_sizes = sorted(tb.max_size for tb, _ in tblocks if tb is not title_tb)
@@ -935,23 +1258,14 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
             )))
 
             # --- Tables
-            table_boxes: List[Tuple[float, float, float, float]] = []
-            try:
-                found = page.find_tables().tables if _looks_tabular(raw_blocks, page) else []
-                for t_i, tab in enumerate(found, start=1):
-                    headers, rows = _table_rows(tab)
-                    if not _valid_table(headers, rows):
-                        continue
-                    table_boxes.append(tuple(tab.bbox))  # type: ignore[arg-type]
-                    blocks.append((order_at(tab.bbox[1]), tab.bbox[0], SlideBlock(
-                        element_id=f"p{page_num}-table-{t_i}",
-                        block_type="table",
-                        headers=headers,
-                        rows=rows,
-                    )))
-                    diag.clean += 1
-            except Exception as exc:
-                logger.debug(f"find_tables failed on page {page_num}: {exc}")
+            for t_i, (tbx, headers, rows) in enumerate(detected_tables, start=1):
+                blocks.append((order_at(tbx[1]), tbx[0], SlideBlock(
+                    element_id=f"p{page_num}-table-{t_i}",
+                    block_type="table",
+                    headers=headers,
+                    rows=rows,
+                )))
+                diag.clean += 1
 
             # --- Text: corrupted glyphs, formulas, sub-headings, paragraphs
             bars = _fraction_bars(page)
@@ -1037,6 +1351,12 @@ def inspect_pdf(file_bytes: bytes, document_id: str) -> InspectionResult:
 
             para_counter = 0
             sub_counter = 0
+            if title_tb is not None and title_remainder:
+                para_counter += 1
+                blocks.append((idx_of[id(title_tb)], 0.0, SlideBlock(
+                    element_id=f"p{page_num}-p-{para_counter}", block_type="paragraph", text=title_remainder,
+                )))
+                diag.clean += 1
             for tb in prose:
                 if _is_subheading(tb, body_size):
                     sub_counter += 1
