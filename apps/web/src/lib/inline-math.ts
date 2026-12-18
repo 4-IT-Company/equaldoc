@@ -31,7 +31,7 @@ export function stripMathMarkers(text: string): string {
 /** Collapses the gaps a removed marker leaves behind. */
 function tidySpacing(text: string): string {
   return text
-    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+/g, " ")
     .replace(/\s+([.,;:!?)])/g, "$1")
     .replace(/\(\s+/g, "(")
     .trim();
@@ -57,7 +57,7 @@ export function splitInlineMath(
     if (resolution?.mode === "inline" && resolution.latex.trim()) {
       pieces.push({ type: "math", id, latex: resolution.latex.trim() });
     } else if (resolution?.mode === "reference") {
-      pieces.push({ type: "text", text: EQUATION_BELOW_REFERENCE });
+      pieces.push({ type: "text", text: ` ${EQUATION_BELOW_REFERENCE} ` });
     }
   }
   if (last < text.length) pieces.push({ type: "text", text: text.slice(last) });
@@ -74,7 +74,10 @@ export function splitInlineMath(
   }
   segments.forEach((seg, idx) => {
     if (seg.type !== "text") return;
-    let t = seg.text.replace(/[ \t]{2,}/g, " ").replace(/\s+([.,;:!?)])/g, "$1");
+    let t = seg.text
+      .replace(/[ \t]+/g, " ")
+      .replace(/\s+([.,;:!?)])/g, "$1")
+      .replace(/\(\s+/g, "(");
     if (idx === 0) t = t.trimStart();
     if (idx === segments.length - 1) t = t.trimEnd();
     seg.text = t;

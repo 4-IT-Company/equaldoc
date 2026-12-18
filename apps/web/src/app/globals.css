@@ -444,3 +444,7 @@ dialog[open]::backdrop {
     scroll-padding-top: 5.5rem;
   }
 }
+
+.equadoc-math-inline {
+  padding-inline: 0.14em;
+}

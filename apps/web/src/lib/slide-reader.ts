@@ -158,6 +158,7 @@ export function buildUnifiedSlideReaderModel(params: {
     const normalizedTitle = normalizeText(resolvedTitle);
 
     const blocks: UnifiedReaderBlock[] = [];
+    const inlineFormulaItems: DocumentInspectionItem[] = [];
     let skippedPrimaryHeading = false;
 
     for (const block of slide.blocks ?? []) {
@@ -187,8 +188,9 @@ export function buildUnifiedSlideReaderModel(params: {
 
       if (bType === "paragraph") {
         const rawText = String(block.text ?? "").trim();
-        // Same rule as the worker: a formula with words around it sits in the sentence
-        const hasSurroundingText = stripMathMarkers(rawText).length > 0;
+        // Same rule as the worker: a formula with words/digits around it sits in the sentence
+        const strippedSurrounding = stripMathMarkers(rawText);
+        const hasSurroundingText = /[\p{L}\p{N}]/u.test(strippedSurrounding);
         const markerIds = Array.from(
           new Set([
             ...(Array.isArray(block.inline_math_ids) ? block.inline_math_ids : []),
@@ -222,6 +224,7 @@ export function buildUnifiedSlideReaderModel(params: {
           // ones keep their block so the status badge and Flag Element stay reachable
           if (isInline && hasSurroundingText && latex && matched.status === "verified") {
             resolutions.set(mathId, { mode: "inline", latex });
+            inlineFormulaItems.push(matched);
           } else {
             resolutions.set(mathId, { mode: "reference" });
             formulaBlocksAfter.push({
@@ -236,7 +239,9 @@ export function buildUnifiedSlideReaderModel(params: {
           rawText,
           (id) => resolutions.get(id) ?? null
         );
-        if (plainText) {
+        // Only emit the paragraph when real words surround the markers; pure-formula
+        // lines with draft items render only their interactive formula cards below.
+        if (hasSurroundingText && plainText) {
           blocks.push({
             kind: "paragraph",
             id: `blk-${slideNum}-${block.element_id}`,
@@ -383,6 +388,7 @@ export function buildUnifiedSlideReaderModel(params: {
 
     const slideRelatedItems: DocumentInspectionItem[] = [
       ...(titleItem ? [titleItem] : []),
+      ...inlineFormulaItems,
       ...blocks.flatMap((b) =>
         b.kind === "formula_item" ||
         b.kind === "visual_item" ||
@@ -396,6 +402,8 @@ export function buildUnifiedSlideReaderModel(params: {
       (b) =>
         b.kind === "formula_item" ||
         b.kind === "clean_math" ||
+        (b.kind === "paragraph" &&
+          b.segments.some((seg) => seg.type === "math")) ||
         (b.kind === "image_only_item" &&
           Boolean(
             b.item.ocrTextBlocks?.some((ocr) => ocr.type === "formula")

@@ -376,6 +376,7 @@ export function buildAccessibleHtmlBundle(
     .eq-card h2 { margin: 0.25rem 0 0.5rem; font-size: 1.25rem; }
     .eq-subheading { margin: 1rem 0 0.35rem; font-size: 1.05rem; color: var(--eq-ink); }
     .eq-para { margin: 0.5rem 0 0; }
+    .eq-math-inline { padding-inline: 0.14em; }
     .eq-muted { color: var(--eq-muted); }
     .eq-list { margin: 0.5rem 0 0; padding-left: 1.35rem; display: grid; gap: 0.25rem; }
     .eq-notes { margin-top: 0.9rem; background: var(--eq-inset); border: 1px solid var(--eq-border); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 0.9rem; }
