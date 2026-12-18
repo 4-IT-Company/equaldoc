@@ -67,7 +67,7 @@ import {
   selectMembersByCourseId,
   updateCourseMemberRoleInStore,
   updateCourseMetaInStore,
-  useWorkspaceStore,
+  useSyncedCourseWorkspace,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
@@ -158,7 +158,12 @@ export function CourseMembersClient({
     defaultSession: DEFAULT_SESSION,
   });
 
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useSyncedCourseWorkspace({
+    course: initialCourse,
+    documents: initialDocuments,
+    flags: initialFlags,
+    members: initialMembers,
+  });
   const course = useMemo(
     () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
     [workspaceState, initialCourse]

@@ -55,7 +55,7 @@ import {
   selectDocumentsByCourseId,
   selectFlagsByCourseId,
   selectMembersByCourseId,
-  useWorkspaceStore,
+  useSyncedCourseWorkspace,
 } from "@/lib/demo-store";
 import { seedOneSamplePptxDeck } from "@/lib/sample-seed";
 import { ROUTES } from "@/lib/routes";
@@ -88,7 +88,12 @@ export function CourseDetailClient({
     defaultSession: DEFAULT_SESSION,
   });
 
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useSyncedCourseWorkspace({
+    course: initialCourse,
+    documents: initialDocuments,
+    flags: initialFlags,
+    members: initialMembers,
+  });
   const course = useMemo(
     () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
     [workspaceState, initialCourse]

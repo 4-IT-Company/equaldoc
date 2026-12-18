@@ -53,7 +53,7 @@ import {
   selectFlagsByCourseId,
   selectMembersByCourseId,
   toggleCourseFlagStatusInStore,
-  useWorkspaceStore,
+  useSyncedCourseWorkspace,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
 import { compileLatexToMathML } from "@/lib/temml";
@@ -96,7 +96,12 @@ export function CourseFlagsClient({
     defaultSession: DEFAULT_SESSION,
   });
 
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useSyncedCourseWorkspace({
+    course: initialCourse,
+    documents: initialDocuments,
+    flags: initialFlags,
+    members: initialMembers,
+  });
   const course = useMemo(
     () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
     [workspaceState, initialCourse]

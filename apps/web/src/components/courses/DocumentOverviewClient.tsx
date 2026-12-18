@@ -59,7 +59,7 @@ import {
   selectMembersByCourseId,
   syncPublishedDocumentFromServer,
   flushPendingWorkspaceMutations,
-  useWorkspaceStore,
+  useSyncedCourseWorkspace,
   type DemoWorkspaceState,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
@@ -135,7 +135,14 @@ export function DocumentOverviewClient({
     defaultSession: DEFAULT_SESSION,
   });
 
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useSyncedCourseWorkspace({
+    course: initialCourse,
+    document: initialDoc,
+    docId: initialDoc.id,
+    items: initialItems,
+    flags: initialFlags,
+    members: initialMembers,
+  });
   const course = useMemo(
     () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
     [workspaceState, initialCourse]

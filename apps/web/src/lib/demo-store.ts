@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   getDocumentInspectionItems,
   getFlagsByCourseId,
@@ -262,6 +262,143 @@ export function hydrateWorkspaceFromServerState(
   writeState(normalized);
 }
 
+export interface CourseServerSnapshot {
+  enabled?: boolean;
+  course: CourseCardItem;
+  documents?: readonly CourseDocumentItem[];
+  document?: CourseDocumentItem;
+  flags?: readonly CourseFlagItem[];
+  members?: readonly CourseMemberItem[];
+  docId?: string;
+  items?: readonly DocumentInspectionItem[];
+  slides?: readonly SlideDocument[];
+}
+
+function buildInitialStateFromCourseSnapshot(
+  snapshot: CourseServerSnapshot
+): Partial<DemoWorkspaceState> {
+  const courseId = snapshot.course.id;
+  const targetDocId = snapshot.docId ?? snapshot.document?.id;
+  return {
+    customCourses: [snapshot.course],
+    customDocuments: snapshot.documents
+      ? [...snapshot.documents]
+      : snapshot.document
+        ? [snapshot.document]
+        : [],
+    flagsByCourseId: snapshot.flags
+      ? { [courseId]: [...snapshot.flags] }
+      : {},
+    membersByCourseId: snapshot.members
+      ? { [courseId]: [...snapshot.members] }
+      : {},
+    itemsByDocId:
+      targetDocId && snapshot.items
+        ? { [targetDocId]: [...snapshot.items] }
+        : {},
+    slidesByDocId:
+      targetDocId && snapshot.slides
+        ? { [targetDocId]: [...snapshot.slides] }
+        : {},
+  };
+}
+
+/**
+ * Reconciles a single course/document's authoritative SSR snapshot into the
+ * client store so server-side changes by other course members (flags, joins,
+ * role updates, newly published editions) are never masked by stale localStorage.
+ */
+export function hydrateCourseSnapshotFromServer(
+  snapshot: CourseServerSnapshot
+): void {
+  if (typeof window === "undefined") return;
+  if (snapshot.enabled === false || snapshot.course.id === "calc-2") return;
+  if (pendingMutationPromises.size > 0) return;
+
+  updateState((prev) => {
+    const courseId = snapshot.course.id;
+    const nextCourseOverrides = { ...prev.courseOverrides };
+    delete nextCourseOverrides[courseId];
+
+    const hasCourse = prev.customCourses.some((c) => c.id === courseId);
+    const nextCourses = hasCourse
+      ? prev.customCourses.map((c) =>
+          c.id === courseId ? snapshot.course : c
+        )
+      : [snapshot.course, ...prev.customCourses];
+
+    const nextDocOverrides = { ...prev.documentOverrides };
+    let nextDocs = prev.customDocuments;
+    if (snapshot.documents) {
+      const incomingIds = new Set(snapshot.documents.map((d) => d.id));
+      for (const id of incomingIds) {
+        delete nextDocOverrides[id];
+      }
+      nextDocs = [
+        ...snapshot.documents,
+        ...prev.customDocuments.filter(
+          (d) => d.courseId !== courseId && !incomingIds.has(d.id)
+        ),
+      ];
+    } else if (snapshot.document) {
+      const doc = snapshot.document;
+      delete nextDocOverrides[doc.id];
+      const hasDoc = prev.customDocuments.some((d) => d.id === doc.id);
+      nextDocs = hasDoc
+        ? prev.customDocuments.map((d) => (d.id === doc.id ? doc : d))
+        : [doc, ...prev.customDocuments];
+    }
+
+    const nextFlagsByCourseId = snapshot.flags
+      ? { ...prev.flagsByCourseId, [courseId]: [...snapshot.flags] }
+      : prev.flagsByCourseId;
+
+    const nextMembersByCourseId = snapshot.members
+      ? { ...prev.membersByCourseId, [courseId]: [...snapshot.members] }
+      : prev.membersByCourseId;
+
+    const targetDocId = snapshot.docId ?? snapshot.document?.id;
+    let nextItemsByDocId = prev.itemsByDocId;
+    if (targetDocId && snapshot.items) {
+      const prevCropById = new Map<string, string>();
+      for (const prevItem of prev.itemsByDocId[targetDocId] ?? []) {
+        if (prevItem.cropImageBase64) {
+          prevCropById.set(prevItem.id, prevItem.cropImageBase64);
+        }
+      }
+      nextItemsByDocId = {
+        ...prev.itemsByDocId,
+        [targetDocId]: snapshot.items.map((item) => {
+          if (!item.cropImageBase64) {
+            const cachedCrop = prevCropById.get(item.id);
+            if (cachedCrop) {
+              return { ...item, cropImageBase64: cachedCrop };
+            }
+          }
+          return item;
+        }),
+      };
+    }
+
+    const nextSlidesByDocId =
+      targetDocId && snapshot.slides
+        ? { ...prev.slidesByDocId, [targetDocId]: [...snapshot.slides] }
+        : prev.slidesByDocId;
+
+    return {
+      ...prev,
+      customCourses: nextCourses,
+      courseOverrides: nextCourseOverrides,
+      customDocuments: nextDocs,
+      documentOverrides: nextDocOverrides,
+      flagsByCourseId: nextFlagsByCourseId,
+      membersByCourseId: nextMembersByCourseId,
+      itemsByDocId: nextItemsByDocId,
+      slidesByDocId: nextSlidesByDocId,
+    };
+  });
+}
+
 /**
  * Fetches authoritative server database state into the client store so
  * refreshes, role switches, and multi-tab sessions stay 100% synced.
@@ -305,6 +442,69 @@ export function useWorkspaceStore(
     }
     return ensureMemoryHydrated();
   }, [version, initialState]);
+}
+
+/**
+ * Subscribes a course or document subpage to the workspace store while
+ * seeding SSR + reconciling authoritative server props into client storage.
+ */
+export function useSyncedCourseWorkspace(
+  snapshot: CourseServerSnapshot
+): DemoWorkspaceState {
+  const {
+    enabled = true,
+    course,
+    documents,
+    document,
+    flags,
+    members,
+    docId,
+    items,
+    slides,
+  } = snapshot;
+
+  const syncedSnapshot = useMemo<CourseServerSnapshot>(
+    () => ({
+      enabled,
+      course,
+      documents,
+      document,
+      flags,
+      members,
+      docId,
+      items,
+      slides,
+    }),
+    [enabled, course, documents, document, flags, members, docId, items, slides]
+  );
+
+  const initialState = useMemo(
+    () => buildInitialStateFromCourseSnapshot(syncedSnapshot),
+    [syncedSnapshot]
+  );
+
+  const store = useWorkspaceStore(enabled ? initialState : undefined);
+
+  useEffect(() => {
+    if (!enabled || syncedSnapshot.course.id === "calc-2") {
+      return;
+    }
+    let active = true;
+    if (pendingMutationPromises.size > 0) {
+      void flushPendingWorkspaceMutations().then(() => {
+        if (active) {
+          void syncWorkspaceFromServer();
+        }
+      });
+    } else {
+      hydrateCourseSnapshotFromServer(syncedSnapshot);
+    }
+    return () => {
+      active = false;
+    };
+  }, [enabled, syncedSnapshot]);
+
+  return store;
 }
 
 /* ─────────────────────────── Selectors ─────────────────────────── */
@@ -438,9 +638,6 @@ export function selectFlagsByCourseId(
 ): CourseFlagItem[] {
   const stored = state.flagsByCourseId[courseId];
   if (stored) return stored;
-  if (state.customCourses.some((c) => c.id === courseId)) {
-    return [];
-  }
   return [...fallbackFlags];
 }
 
@@ -461,6 +658,7 @@ export function selectMembersByCourseId(
 ): CourseMemberItem[] {
   const stored = state.membersByCourseId[courseId];
   if (stored) return stored;
+  if (fallbackMembers.length > 0) return [...fallbackMembers];
   const customCourse = state.customCourses.find((c) => c.id === courseId);
   if (customCourse) {
     const initials =

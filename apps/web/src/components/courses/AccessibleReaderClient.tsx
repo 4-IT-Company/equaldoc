@@ -67,7 +67,7 @@ import {
   selectMembersByCourseId,
   selectSlidesByDocId,
   submitStudentFlagInStore,
-  useWorkspaceStore,
+  useSyncedCourseWorkspace,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
 import { summarizeFormulaStructureId } from "@/lib/formula-risk";
@@ -254,7 +254,20 @@ export function AccessibleReaderClient({
     ),
   });
 
-  const workspaceState = useWorkspaceStore();
+  const workspaceState = useSyncedCourseWorkspace({
+    enabled: !(
+      initialCourse.id === "calc-2" &&
+      initialDoc.id === "bab-4-integral" &&
+      !isAuthenticatedSession
+    ),
+    course: initialCourse,
+    document: initialDoc,
+    docId: initialDoc.id,
+    items: initialItems,
+    slides: initialSlides,
+    flags: initialFlags,
+    members: initialMembers,
+  });
   const course = useMemo(
     () => selectCourseById(workspaceState, initialCourse.id, initialCourse),
     [workspaceState, initialCourse]
