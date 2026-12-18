@@ -196,6 +196,14 @@ export function CourseMembersClient({
   const [newEmail, setNewEmail] = useState("");
   const [newRole, setNewRole] = useState<CourseRole>("volunteer");
   const [inviteError, setInviteError] = useState<string | null>(null);
+  // Which field the current validation error belongs to, for aria-invalid.
+  const inviteErrorField: "name" | "email" | null = !inviteError
+    ? null
+    : /full name/i.test(inviteError)
+      ? "name"
+      : /email/i.test(inviteError)
+        ? "email"
+        : null;
   const [isInviting, setIsInviting] = useState(false);
 
   const effectiveRole = resolveClientCourseRole({
@@ -534,7 +542,7 @@ export function CourseMembersClient({
   return (
     <>
       {/* Sticky Top Header with 3-Level Semantic Breadcrumbs */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
+      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -1287,6 +1295,8 @@ export function CourseMembersClient({
                   setNewFullName(e.target.value);
                   if (inviteError) setInviteError(null);
                 }}
+                aria-invalid={inviteErrorField === "name" ? true : undefined}
+                aria-describedby={inviteError ? "invite-member-error" : undefined}
                 placeholder="e.g., Dina Prameswari"
                 className="mt-1.5 min-h-[2.75rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3 py-2 text-[1rem] text-[#16181A] placeholder:text-[#5C646D] focus:border-[#0B5D6B] sm:text-[0.875rem]"
               />
@@ -1316,6 +1326,8 @@ export function CourseMembersClient({
                   setNewEmail(e.target.value);
                   if (inviteError) setInviteError(null);
                 }}
+                aria-invalid={inviteErrorField === "email" ? true : undefined}
+                aria-describedby={inviteError ? "invite-member-error" : undefined}
                 placeholder="e.g., dina.ta@itb.ac.id"
                 className="mt-1.5 min-h-[2.75rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3 py-2 text-[1rem] text-[#16181A] placeholder:text-[#5C646D] focus:border-[#0B5D6B] sm:text-[0.875rem]"
               />
@@ -1365,6 +1377,7 @@ export function CourseMembersClient({
 
             {inviteError && (
               <p
+                id="invite-member-error"
                 role="alert"
                 className="flex items-center gap-1.5 text-[0.75rem] font-semibold text-[#991B1B]"
               >

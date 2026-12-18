@@ -4,6 +4,8 @@ import { cn } from "@/lib/utils";
 export interface LogoPlaceholderProps {
   size?: number;
   className?: string;
+  /** Decorative by default: every usage sits next to the "equadoc" wordmark or a labelled link. */
+  alt?: string;
 }
 
 /**
@@ -13,11 +15,12 @@ export interface LogoPlaceholderProps {
 export function LogoPlaceholder({
   size = 32,
   className,
+  alt = "",
 }: LogoPlaceholderProps) {
   return (
     <Image
       src="/equadoc-logo.png"
-      alt="Equadoc"
+      alt={alt}
       width={size}
       height={size}
       priority

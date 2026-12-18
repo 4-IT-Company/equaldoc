@@ -1089,12 +1089,12 @@ function RoleGuidebookDialog({
               <BookMarked aria-hidden="true" className="h-4.5 w-4.5" />
             </span>
             <div className="min-w-0">
-              <h1
+              <h2
                 id="eq-guidebook-title"
                 className="truncate text-[1rem] font-bold tracking-[-0.015em] text-[#16181A]"
               >
                 User Guidebook
-              </h1>
+              </h2>
               <p className="truncate font-mono text-[0.6875rem] font-medium text-[#5C646D]">
                 {pageMeta.title}
               </p>
