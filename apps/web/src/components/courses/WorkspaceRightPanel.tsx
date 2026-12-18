@@ -190,7 +190,7 @@ export function WorkspaceRightPanel({
                   onClick={onResetWorkspace}
                   aria-label="Reset workspace to empty"
                   title="Reset workspace to empty"
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
+                  className="inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
                 >
                   <RotateCcw aria-hidden="true" className="h-3 w-3" />
                   <span>Reset</span>

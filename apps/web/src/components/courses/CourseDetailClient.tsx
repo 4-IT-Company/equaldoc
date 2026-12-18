@@ -253,7 +253,7 @@ export function CourseDetailClient({
   return (
     <>
       {/* Sticky Top Header with Semantic Breadcrumbs & Role Context */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
+      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
         <div className="flex items-center gap-3">
           <button
             type="button"

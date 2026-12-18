@@ -247,6 +247,8 @@ export function CourseActionModals({
                 setCourseCode(e.target.value);
                 if (createError) setCreateError(null);
               }}
+              aria-invalid={createError ? true : undefined}
+              aria-describedby={createError ? "create-course-error" : undefined}
               placeholder="e.g., IF2110"
               className="min-h-[2.875rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3.5 py-2 text-[1rem] text-[#16181A] placeholder:text-[#767D86] focus:border-[#0B5D6B]"
             />
@@ -269,6 +271,8 @@ export function CourseActionModals({
                 setCourseName(e.target.value);
                 if (createError) setCreateError(null);
               }}
+              aria-invalid={createError ? true : undefined}
+              aria-describedby={createError ? "create-course-error" : undefined}
               placeholder="e.g., Algorithms & Data Structures"
               className="min-h-[2.875rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3.5 py-2 text-[1rem] text-[#16181A] placeholder:text-[#767D86] focus:border-[#0B5D6B]"
             />
@@ -337,6 +341,7 @@ export function CourseActionModals({
 
           {createError && (
             <p
+              id="create-course-error"
               role="alert"
               className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-[#DC2626]"
             >
@@ -420,7 +425,10 @@ export function CourseActionModals({
                 setInviteCode(e.target.value);
                 if (joinError) setJoinError(null);
               }}
-              aria-describedby="join-code-hint"
+              aria-invalid={joinError ? true : undefined}
+              aria-describedby={
+                joinError ? "join-code-error join-code-hint" : "join-code-hint"
+              }
               placeholder="e.g., CALC26"
               className="min-h-[2.875rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3.5 py-2 font-mono text-[1rem] tracking-wider text-[#16181A] uppercase placeholder:text-[#767D86] focus:border-[#0B5D6B]"
             />
@@ -437,7 +445,7 @@ export function CourseActionModals({
                     setInviteCode(code);
                     if (joinError) setJoinError(null);
                   }}
-                  className="cursor-pointer rounded-[6px] border border-[#D4D1C9] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]"
+                  className="inline-flex min-h-6 cursor-pointer items-center rounded-[6px] border border-[#D4D1C9] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]"
                 >
                   {code}
                 </button>
@@ -447,6 +455,7 @@ export function CourseActionModals({
 
           {joinError && (
             <p
+              id="join-code-error"
               role="alert"
               className="flex items-center gap-1.5 text-[0.8125rem] font-medium text-[#DC2626]"
             >

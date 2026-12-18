@@ -917,7 +917,7 @@ export function DocumentReviewClient({
   return (
     <>
       {/* Sticky Top Header: 4-Level Breadcrumbs + Progress + WCAG 2.1.4 Hotkeys Toggle + Publish Gate */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
+      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -1091,6 +1091,8 @@ export function DocumentReviewClient({
         {/* Compact Queue Control Strip */}
         <div
           data-tour="review-queue-strip"
+          role="region"
+          aria-label="Review queue"
           className="border-b border-[#E4E2DC] bg-[#FAF9F5] px-4 py-2.5 lg:px-6"
         >
           <div className="mx-auto flex w-full max-w-[76rem] flex-col gap-2.5 md:flex-row md:items-center md:justify-between">
@@ -1220,7 +1222,7 @@ export function DocumentReviewClient({
 
             <Link
               href={ROUTES.documentOverview(course.id, doc.id)}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[0.8125rem] font-semibold text-[#0B5D6B] underline-offset-4 hover:underline"
+              className="inline-flex min-h-6 shrink-0 items-center gap-1 whitespace-nowrap text-[0.8125rem] font-semibold text-[#0B5D6B] underline-offset-4 hover:underline"
             >
               <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
               <span>Back to Document Overview</span>

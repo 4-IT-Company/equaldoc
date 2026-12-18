@@ -395,7 +395,7 @@ export function DocumentOverviewClient({
   return (
     <>
       {/* Sticky Top Header with 3-Level Semantic Breadcrumbs */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
+      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-7">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"

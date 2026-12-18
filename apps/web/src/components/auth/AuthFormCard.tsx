@@ -630,7 +630,7 @@ export function AuthFormCard() {
                 <button
                   type="button"
                   onClick={handleForgotPassword}
-                  className="cursor-pointer rounded px-1 text-[0.75rem] font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
+                  className="inline-flex min-h-6 cursor-pointer items-center rounded px-1 text-[0.75rem] font-medium text-[#5C646D] underline-offset-4 hover:text-[#0B5D6B] hover:underline"
                 >
                   Forgot password?
                 </button>
