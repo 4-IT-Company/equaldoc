@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T01:31:55.161Z",
+  "generatedAt": "2026-12-18T04:55:52.131Z",
   "standard": "WCAG 2.2 Level AA (axe-core tags: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa)",
   "baseUrl": "http://127.0.0.1:3000",
   "routesAudited": 9,
@@ -10,7 +10,7 @@
       "routeLabel": "Landing Page (/)",
       "url": "/",
       "title": "Equadoc — Accessible STEM Courseware Remediation",
-      "passes": 23,
+      "passes": 22,
       "incomplete": 1,
       "violations": [],
       "criticalOrSeriousCount": 0,
@@ -80,8 +80,8 @@
       "routeLabel": "Student Flags Queue (/courses/calc-2/flags)",
       "url": "/courses/calc-2/flags",
       "title": "Student Flags — MA1201 | Equadoc",
-      "passes": 28,
-      "incomplete": 0,
+      "passes": 30,
+      "incomplete": 1,
       "violations": [],
       "criticalOrSeriousCount": 0,
       "totalViolations": 0
