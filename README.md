@@ -1,83 +1,77 @@
 # EqualDoc
 
-> **Slides and PDFs, equal for every student.**
->
-> EqualDoc turns inaccessible lecture slides and PDFs into HTML5 and MathML that blind and low-vision students can read.
+**Slides and PDFs, equal for every student.**
 
-[![Standard](https://img.shields.io/badge/WCAG-2.2%20Level%20AA-0A7A5B.svg)](https://www.w3.org/WAI/standards-guidelines/wcag/)
-[![Format](https://img.shields.io/badge/Format-HTML5%20%2B%20MathML-16181A.svg)](https://www.w3.org/Math/)
+[Live site](https://equaldoc.vercel.app) · [Sample lesson, no login](https://equaldoc.vercel.app/courses/calc-2/read/bab-4-integral) · [Demo accounts](https://equaldoc.vercel.app/login)
 
----
+Picture a blind student opening this week's calculus slides. Classmates see an integral with its limits, its area and its reasoning. Their screen reader says "image", or reads out a broken character. They can ask a friend for the answer, but they cannot explore how it was reached.
+
+EqualDoc turns PowerPoint and PDF lectures into web pages with headings, described figures and real MathML equations, which screen readers can explore piece by piece. **A person checks every equation before students see it.**
+
+## The problem
+
+- **In Indonesia:** 3,128 students with disabilities study at 282 campuses. Visual disability is the largest recorded group, at 1,727 (June 2025 data).
+- **Worldwide:** at least 2.2 billion people have a near or distance vision impairment (WHO).
+- **In our own lectures:** we audited 22 real PowerPoint decks (834 slides) from our courses.
+
+| Found in the audit | Count |
+| --- | ---: |
+| Images with no alt text | 400 of 457 (87.5%) |
+| Slides with no title to navigate by | 237 of 834 (28.4%) |
+| Decks with at least one undescribed image | 20 of 22 |
+
+The decks are private, so [the script](./evidence/audit/audit_pptx.py) saves totals only. External figures are listed in [sources](./evidence/sources.md).
+
+## How it works
+
+1. **Upload** a `.pptx` or `.pdf`. PowerPoint equations are read directly from the file. AI drafts only what is missing, such as image descriptions and equations trapped in pictures.
+2. **Review** each item beside the original. Symbols that are easy to misread are highlighted. There is no "approve all" for equations.
+3. **Publish.** The database itself refuses to publish while any equation is unchecked.
+4. **Read** in the browser, or download one HTML file that works offline.
+5. **Report.** A student can send any element back to the reviewers, and the fix ships as a new version.
+
+## How it compares
+
+| | Equations in PowerPoint | A person must approve each equation | Students can send one element back |
+| --- | --- | --- | --- |
+| **EqualDoc** | Converted to MathML | Yes, enforced by the database | Yes |
+| **Anthology Ally** | Docs describe Word equations only | Not described | Not described |
+| **Mathpix** | Accepts PowerPoint, returns MathML | No built-in verification step | Not described |
+
+Based on their public pages in December 2026; see [sources](./evidence/sources.md).
+
+## What we have measured
+
+| Test | Result |
+| --- | --- |
+| [Equation conversion](./evidence/pilot-formula/), 55 synthetic equations | 55 compiled to valid MathML on the first try |
+| [PDF parser](./evidence/pilot-pdf-accuracy/RESULTS.md), 27 synthetic pages | Equations found: 6 of 15 before our changes, 15 of 15 after |
+| [Real course files](./evidence/pilot-pdf-accuracy/REAL_CORPUS.md), 48 files | 0 crashes |
+| [Automated accessibility check](./evidence/a11y-audit/AXE_AUDIT_REPORT.md), 9 screens | 0 WCAG 2.2 AA violations found by axe-core |
+
+**Not measured yet:** how many planted mistakes reviewers catch ([test kit](./evidence/seeded-errors/)), and sessions with blind students. Valid MathML is not proof that an equation is *right*, which is why a person checks each one.
+
+## Known limits
+
+- Our audit covers one campus, and template images not marked decorative count as missing alt text.
+- Scanned PDFs and complex charts depend on AI drafts and need more reviewer work.
+- The readout shown on screen is an approximation. Real speech comes from the student's own screen reader.
 
 ## ConstructEd 2026
 
-This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). It continues Equadoc, an earlier project by the same team, now renamed EqualDoc. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equaldoc/tree/pre-constructed-2026) tag existed before this entry.
+EqualDoc began as [Equadoc](https://github.com/Rkaaaa404/equadoc), built by the same team for STACK 2026, where it was a Top 10 finalist. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equaldoc/tree/pre-constructed-2026) tag existed before this entry.
 
 **New for ConstructEd:**
 
-- Renamed from Equadoc to EqualDoc, with new landing page, sign-in and page metadata copy.
+- A new audit of 22 decks with a script anyone can run on their own slides.
+- Plain-English equation summaries and review guidance, previously in Indonesian.
+- A fully reviewed public sample lesson with accurate counts and a corrected integral.
+- The review screen now keeps each PowerPoint equation as first read from the file, so a wrong draft can be seen beside it.
+- A test kit that plants mistakes to measure how well reviewers catch them.
+- A complete database setup, so the project can be deployed from scratch.
+- The EqualDoc name and new landing page copy.
 
----
-
-## Overview
-
-**EqualDoc** aims to make slide and PDF documents equal for every student. It enables course lecturers, teaching assistants (TAs), peer volunteers, and blind or low-vision students to collaboratively remediate inaccessible STEM lecture slides (`.pptx`) and PDF exports (`.pdf`) into semantic **HTML5**, native W3C **MathML**, and accessible HTML data tables (`<table class="equadoc-data-table">`).
-
-### Empirical Problem & Evidence
-- **3,128 active university students with disabilities** across 282 Indonesian institutions, with **visual impairments ranking highest (1,727 entries)** (PDDikti Kemdiktisaintek, June 2026).
-- Reproducible computational audit across **11 real engineering lecture decks (299 slides)** (`./evidence/audit/`): **216 of 248 images (87.1%)** lacked alt-text (`F-06`), **196 of 299 slides (65.6%)** lacked semantic title placeholders (`F-07`), and **831 `<m:oMath>` equations** were locked inside visual slides (`F-09`).
-- Standard PowerPoint *Save As PDF* export across 82 math slides triggered **67 Sinhala `න` (`U+0DB1`) symbol corruptions** for integral glyphs and **839 linear `/Alt` strings** (up to 403 characters; **149** exceeding 100 chars) (`F-10`).
-
----
-
-## Key Features & Architecture
-
-1. **Dual-Input Structural & Diagnostic Ingestion (`.pptx` + `.pdf`):**
-   - **Native `.pptx`:** Deterministic XML extraction (`python-pptx` + `lxml`) preserves headings, alt-text gaps, native tables, and `<m:oMath>` equation trees cleanly before PDF export corruption occurs.
-   - **Legacy `.pdf`:** `PyMuPDF` inspection detects corrupted glyphs (`U+0DB1` Sinhala `න`, `U+FFFD`, Private Use Area glyphs), `image_only_slide` scans, and crops high-DPI regions for selective Multimodal Vision LLM drafting with **Corrupted / Needs Fix / Clean** diagnostic triage (`diagnostics.ts`).
-2. **Deterministic MathML Validation & Indonesian Structure Aid (`P1-02`):**
-   - Server-side **Temml** compilation (`POST /api/math/validate`) validates every LaTeX formula (max 1x `/worker/retry-formula` self-correction on failure).
-   - **Formula Risk Highlighter & Indonesian Summary (`formula-risk.ts`):** Highlights high-risk LaTeX tokens (`-`, `^`, `_`, `\le`, `\frac`) with click-to-select editor focus alongside an Indonesian structural preview (*"Persamaan memuat integral tentu batas a sampai b..."*) to speed verification.
-3. **Strict Side-by-Side Verification & Publish Gate (`ADR-004`):**
-   - Reviewers compare original cropped slide regions against live MathML & spoken screen-reader previews (`Alt+Shift+A` / `E` / `N` / `P`). **No bulk approvals exist for math.**
-   - **`POST /api/documents/publish`** re-checks PostgreSQL `issues` + `fixes` (plus Supabase Row Level Security) before publishing versioned HTML5 editions (`v1 -> v2 -> ...`).
-4. **Semantic Chart Data Tables (`P1-01`) & Standalone HTML5 Export:**
-   - **Chart Table Editor (`ChartTableEditorCard.tsx` + `POST /api/documents/extract-chart`):** Extracts or edits structured chart rows/columns into `<table class="equadoc-data-table">` with `<caption>` and `<th scope="col">`.
-   - **Standalone Bundle Download (`GET /api/documents/export`):** Exports a self-contained WCAG 2.2 AA HTML5 + native MathML document (`X-Robots-Tag: noindex, nofollow`) ready for local browsers with NVDA 2025.1+ / MathCAT.
-5. **RBAC, RLS Security & Privacy Compliance (`ADR-005`):**
-   - Distinguishes `classroom_official` vs `private_accommodation` (`UU No. 28/2014 Art. 44` & `Marrakesh Treaty / Perpres No. 1/2020`).
-   - Stores **zero student disability/medical status fields** (`UU PDP No. 27/2022`).
-   - Enforces PostgreSQL RLS + `SECURITY DEFINER` helpers (`./supabase/migrations/20261212_000001_rls_and_publish_gate.sql`) and strictly blocks personal self-registered accounts from the demo role switcher (`HTTP 403`).
-
----
-
-## Team: `4 IT OTW Big Tech`
-
-| Member | Role | Primary Ownership |
-|---|---|---|
-| **Evan Christian Nainggolan** | Team Leader, Full-Stack Web, Security & Demo Lead | Next.js App Router, RBAC/Demo Guard, Supabase RLS & Publish Gate, `P1-01`/`P1-02` UI, Docker & Vercel setup |
-| **Rayhan Agnan Kusuma** | Design & Disability Partner/Survey Lead | Visual design, partner outreach & disability user validation (`evidence/user-validation/`), live E2E QA |
-| **Rayka Dharma Pranandita** | PDF Accuracy, Backend Parser & Worker Deploy Lead | Python FastAPI worker, OpenXML & PyMuPDF parser upgrades, `POST /worker/extract-chart`, free worker deployment |
-| **Naufal Ardhana** | Validation QA, Accessibility Testing & Docs Lead | NVDA 2025.1+ / MathCAT verification, human remediation benchmarks, `axe-core` audit, documentation & EN proofread |
-
----
-
-## Development Progress
-
-- **Plan 1 — Canonical RBAC & Demo Role Guard:** Extracted unified `src/lib/rbac.ts`, enforced server `HTTP 403` across workspace mutations/upload/publish, restricted 1-Click Role Switcher strictly to demo sessions, and removed legacy `.skill/anti-slop.md`.
-- **Plan 2 — Supabase RLS, Private Storage Scoping & Authoritative Publish Gate:** Authored idempotent PostgreSQL + Storage RLS migration (`supabase/migrations/20261212_000001_rls_and_publish_gate.sql`), migrated user queries/Signed URLs to `createSupabaseServerClient()`, isolated `notFound()` private UUID SSR pages, and added DB re-verification + `v1 -> v2` versioning on publish.
-- **Plan 3 — SSOT `P1-01`, `P1-02` & PDF Diagnostic Triage:** Implemented `formula-risk.ts` (`P1-02`), `diagnostics.ts` (`Corrupted` / `Needs Fix` / `Clean / Verified`), `semantic-html.ts` + `ChartTableEditorCard.tsx` + `POST /api/documents/extract-chart` (`P1-01` with graceful `manual_template` fallback), `<figure class="equadoc-math-block">`, High Contrast legibility, and `X-Robots-Tag: noindex, nofollow`.
-- **Plan 4 — Production Hardening, HTML5 Export, Docker Offline Stack & WCAG Audit:** Added `GET /api/documents/export` + `Export HTML5` UI actions, `GET /api/health`, `maxDuration = 60` + `AbortController` timeouts, bundled `apps/web/samples/` binaries for Vercel Root Directory builds, added zero-conflict `docker-compose.yml` offline stack, and ran automated `axe-core` WCAG 2.2 AA auditing (`./evidence/a11y-audit/`).
-- **Plan 5 — Full-Flow Bugfix & Supabase E2E Hardening:** Fixed course-creation/reset server validation, Postgres RLS `.insert()` creator enrollment, publish-gate mutation flush ordering, member 404 dialog retention, and `"student"` default auth parity.
-- **Plan 6 — PDF Accuracy Worker Integration & Full-Slide Semantic Reader:** Merged `feat/pdf-accuracy` (`pdf_parser.py` block merging & false-positive reduction, `pymupdf-layout` table recovery, `draft_page_ocr` for scanned pages, live `/worker/extract-chart`, and `evidence/pilot-pdf-accuracy/` benchmarks) and unified `/read` + `GET /api/documents/export` via `slide-reader.ts` to render full slides in original reading order.
-
-### Verified PDF & Formula Benchmarks
-- **Formula Temml Pipeline (`./evidence/pilot-formula/`):** **55/55 (100%)** synthetic STEM expressions passed deterministic Temml compilation on 1st attempt (`0` retries needed).
-- **PDF Accuracy Upgrade (`./evidence/pilot-pdf-accuracy/RESULTS.md`):**
-  - **Synthetic Corpus (3 decks, 27 pages):** Formula recall improved `6/15 (40%) -> 15/15 (100%)`, precision `6/50 (12%) -> 15/15 (100%)`, false-positive prose formulas dropped `29/33 (88%) -> 0/33 (0%)`, and tables recovered rose `0/3 -> 3/3 (100%)`.
-  - **Real Smart-City Deck (33 OCR'd slides):** Review issues dropped `63 -> 16`, false `formula_bitmap` issues dropped `30 -> 0`, and semantic tables recovered rose `0 -> 12` (`REAL_CORPUS.md` additionally stress-tested 48 real lecture files with `0` crashes).
-
----
+**Next (not built):** Equation Walkthrough, where a student steps through a solution one line at a time and hears what changed and why.
 
 ## Quick Start & Setup
 
@@ -90,7 +84,7 @@ Open `/login` and click any of the **4 1-Click Demo Login** cards, or switch per
 
 *(Note: Personal accounts created via normal sign-up are isolated with a static role badge and blocked from switching into demo personas via `HTTP 403`.)*
 
-### Option A: 1-Command Offline Stack (Docker — Zero Internet Required)
+### Option A: Offline Stack (Docker)
 
 ```bash
 docker compose up --build -d
@@ -123,72 +117,37 @@ See [./docker/README-OFFLINE.md](./docker/README-OFFLINE.md) for offline verific
    ```
    Open `http://localhost:3000` (or try the no-login showcase directly at `/courses/calc-2/read/bab-4-integral`).
 
-### Verification & Accessibility Audit Commands
+### Checks
 
 ```bash
 cd apps/web
-npm run typecheck    # TypeScript strict check
-npm run lint         # ESLint check
-npm run build        # Next.js production standalone build
-npm run audit:a11y   # Automated Chrome/Edge CDP axe-core audit -> ../../evidence/a11y-audit/
+npm run typecheck && npm run lint && npm run build
+npm run audit:a11y   # needs the app running
 ```
 
----
+## Built with
 
-## Core API Endpoints
-
-| Endpoint | Purpose |
-| :--- | :--- |
-| `POST /api/documents/inspect` | Auth/RBAC check $\to$ forwards `.pptx`/`.pdf` to `/worker/inspect`, validates formulas via Temml (+ 1x retry), persists to Supabase or JSON fallback |
-| `POST /api/math/validate` | Server-side deterministic Temml LaTeX-to-MathML compilation + optional worker retry |
-| `POST /api/documents/extract-chart` | Auth/RBAC + SSRF guard $\to$ proxies `/worker/extract-chart` (`live_worker` or `manual_template` fallback) |
-| `POST /api/documents/publish` | Authoritative server DB re-verification of all equations + MathML $\to$ publishes `accessible-v{N}.html` |
-| `GET /api/documents/export` | Streams standalone WCAG 2.2 AA HTML5 + MathML file download (`noindex, nofollow`) |
-| `POST /api/workspace` | Role-gated workspace mutations (courses, invite join, issue review, member access, student flags) |
-| `GET /api/health` | Non-secret operational readiness check (`web`, `worker`, `supabase` status) |
-
----
-
-## Repository Structure
+Next.js, Temml, Supabase (Postgres, Auth, Storage), a Python FastAPI worker with PyMuPDF and python-pptx, and Gemini for drafts.
 
 ```text
-equaldoc/
-├── apps/
-│   ├── web/                    # Next.js App Router frontend, Temml APIs & standalone exporter
-│   └── worker/                 # Python FastAPI OpenXML, PyMuPDF & Vision LLM microservice
-├── docker/                     # worker.Dockerfile, web.Dockerfile & offline docs
-├── docs/
-│   └── ssot/                   # Single Source of Truth specs (EqualDoc.md, FLOW.md)
-├── evidence/
-│   ├── audit/                  # Reproducible slide & PDF corruption audit CSVs/scripts
-│   ├── a11y-audit/             # Automated axe-core WCAG 2.2 AA reports
-│   ├── pilot-formula/          # 50+ synthetic & OMML formula benchmark suite
-│   └── pilot-pdf-accuracy/     # Before/after PDF accuracy & real-corpus benchmarks
-├── supabase/migrations/        # Idempotent PostgreSQL & Storage RLS + Publish Gate SQL
-└── docker-compose.yml          # Offline fallback stack
+apps/web        Next.js app, equation checks and HTML export
+apps/worker     PowerPoint and PDF parsing, AI drafts
+supabase        Tables, access rules and the publish gate
+evidence        Audits, benchmarks and sources
+docs            Project spec, user flows and NVDA testing guide
 ```
 
----
+**AI use:** in the product, AI writes drafts that a person must approve. During development, we used AI coding assistants for code, tests and documentation.
 
-## Honest Known Limitations & AI Disclosure
+**Privacy:** EqualDoc never asks for or stores a student's disability status. Course files stay in private storage, visible only to course members.
 
-### Known Limitations
-- **Complex Chart / Diagram Extraction:** `POST /worker/extract-chart` uses Multimodal Vision LLM extraction paired with deterministic table validation (`needs_manual_edit` flags estimated `~` values or incomplete cells); when offline or rate-limited, `/api/documents/extract-chart` falls back gracefully to `manual_template` so reviewers can verify/enter exact rows manually.
-- **Vision API Rate Limits & Offline Mode:** Legacy scanned PDFs depend on external Vision LLM credentials when online; in air-gapped Docker offline mode, Vision falls back cleanly to `VISION_PROVIDER=mock` placeholder drafts alongside deterministic OpenXML & Temml parsing.
-- **Browser Preview vs Desktop Assistive Technology:** In-browser readout previews approximate spoken phrasing deterministically; official accessibility validation for blind learners uses standalone HTML5 + MathML opened in desktop browsers paired with **NVDA 2025.1+ and MathCAT**.
-- **Cloud Serverless Payload Cap:** Vercel Hobby caps request bodies at ~4.5 MB, whereas local/Docker runs support lecture files up to 50 MB.
+## Team: 4 IT OTW Big Tech
 
-### Material AI Assistance Disclosure
-- **Runtime (Optional Selective Drafting):** Multimodal Vision LLM API drafts descriptions for image regions missing alt-text and LaTeX drafts for PDF bitmap equation crops. Every generated draft is checked deterministically by **Temml** and requires explicit per-item human approval before publication (`No Bulk Approve`).
-- **Development:** AI coding assistants (Antigravity IDE) were used for documentation cross-referencing, UI/test scaffolding, and code audits; all architecture decisions, security policies, benchmarks, and human validation remain verified by team `4 IT OTW Big Tech`.
+| Member | Focus |
+| --- | --- |
+| Evan Christian Nainggolan | Team lead, web app and security |
+| Rayhan Agnan Kusuma | Design and disability outreach |
+| Rayka Dharma Pranandita | Parsing, backend and deployment |
+| Naufal Ardhana | Testing, accessibility and documentation |
 
----
-
-## Essential Documentation
-
-- [Single Source of Truth (`EqualDoc.md`)](./docs/ssot/EqualDoc.md)
-- [Routes, API Contracts & User Flows (`FLOW.md`)](./docs/ssot/FLOW.md)
-
-## Legal & Privacy Compliance
-- **Indonesian Copyright Law (UU No. 28/2014 Art. 44) & Marrakesh Treaty (Perpres No. 1/2020):** Non-commercial accessible-format adaptation restricted to authorized classroom and private accommodation rooms (`noindex, nofollow`).
-- **Indonesian Personal Data Protection Law (UU PDP No. 27/2022):** Zero student medical records or disability diagnosis flags are stored.
+More detail: [project spec](./docs/ssot/EqualDoc.md) and [user flows](./docs/ssot/FLOW.md), both in Indonesian.

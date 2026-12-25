@@ -352,6 +352,7 @@ function mapIssueRowToInspectionItem(
       : undefined,
     rawTextPreview:
       typeof meta.raw_text_preview === "string" ? meta.raw_text_preview : null,
+    sourceLatex: typeof meta.source_latex === "string" ? meta.source_latex : null,
     diagnosticTier:
       meta.diagnostic_tier === "corrupted" ||
       meta.diagnostic_tier === "needs_fix"
@@ -1249,6 +1250,7 @@ export async function saveInspectedDocumentToSupabase(params: {
         retried_via_worker: item.retriedViaWorker ?? false,
         corrupted_glyphs: item.corruptedGlyphs ?? null,
         raw_text_preview: item.rawTextPreview ?? null,
+        source_latex: item.sourceLatex ?? null,
         diagnostic_tier: item.diagnosticTier ?? null,
         chart_table: item.chartTable ?? null,
         chart_table_note: item.chartTableNote ?? null,

@@ -300,8 +300,13 @@ export function summarizeFormulaStructure(latex: string): string {
   if (hasVector) parts.push("vectors or derivatives");
 
   const hasNeg = /(?:^|[^\\])-(?!>)/.test(trimmed);
-  const hasPow = /\^/.test(trimmed);
-  const hasSub = /_/.test(trimmed);
+  // Limits of integrals, sums and products are not exponents or subscripts.
+  const withoutLimits = trimmed.replace(
+    /(\\(?:iiint|iint|oint|int|sum|prod))\s*(?:\\limits)?(?:\s*[_^]\s*(?:\{[^{}]*\}|\\[a-zA-Z]+|\w)){1,2}/g,
+    "$1"
+  );
+  const hasPow = /\^/.test(withoutLimits);
+  const hasSub = /_/.test(withoutLimits);
   if (parts.length === 0) {
     if (hasPow) parts.push("exponents");
     if (hasSub) parts.push("subscripts");

@@ -666,6 +666,8 @@ export interface DocumentInspectionItem {
   /** PDF glyph anomalies reported by PyMuPDF inspector */
   corruptedGlyphs?: string[];
   rawTextPreview?: string | null;
+  /** Equation as first read from the slide file. Reviewer edits never change it. */
+  sourceLatex?: string | null;
   diagnosticTier?: "corrupted" | "needs_fix" | null;
   /** Worker fields (feat/pdf-accuracy) for 1:1 full-slide reader & Vision metadata */
   workerElementId?: string;

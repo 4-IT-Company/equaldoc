@@ -488,6 +488,7 @@ export function mapWorkerIssueToItem(params: {
       typeof issue.region_meta.raw_text_preview === "string"
         ? issue.region_meta.raw_text_preview
         : null,
+    sourceLatex: issue.issue_type === "formula_omml" ? issue.draft_latex : null,
     diagnosticTier,
     chartTable: normalizeChartTable(issue.region_meta.chart_table),
     chartTableNote,

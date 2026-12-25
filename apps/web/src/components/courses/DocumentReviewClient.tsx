@@ -460,7 +460,7 @@ export function DocumentReviewClient({
 
   const sourceCompile = useMemo(() => {
     if (!activeItem || !isFormulaIssue(activeItem.issueType)) return null;
-    return compileLatexToMathML(activeItem.latexOrText, {
+    return compileLatexToMathML(activeItem.sourceLatex ?? activeItem.latexOrText, {
       displayMode: true,
       annotate: true,
     });
@@ -1380,7 +1380,11 @@ export function DocumentReviewClient({
                   {/* Visual Slide Frame & Dashed Extracted Bounding Box */}
                   <div className="mt-4 rounded-[14px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
                     <div className="mb-3 flex items-center justify-between font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                      <span>ORIGINAL SLIDE REGION</span>
+                      <span>
+                        {isFormula && !activeItem.cropImageBase64
+                          ? "EQUATION IN THE SLIDE FILE"
+                          : "ORIGINAL SLIDE REGION"}
+                      </span>
                       <span>
                         {course.courseCode} • #{activeItem.slideNumber}
                       </span>
@@ -1391,7 +1395,9 @@ export function DocumentReviewClient({
                         <span className="inline-block rounded-[5px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.625rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                           {activeItem.cropImageBase64
                             ? "Original Slide Crop"
-                            : "Extracted Bounding Box"}
+                            : isFormula
+                              ? "Read from PowerPoint, before edits"
+                              : "Extracted From Slide"}
                         </span>
                         {activeItem.suggestedDecorative && (
                           <span className="inline-block rounded-[5px] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.625rem] font-bold uppercase text-[#92400E]">
@@ -1421,7 +1427,7 @@ export function DocumentReviewClient({
                           </div>
                         ) : (
                           <code className="block py-3 font-mono text-[0.8125rem] text-[#16181A]">
-                            {activeItem.latexOrText}
+                            {activeItem.sourceLatex ?? activeItem.latexOrText}
                           </code>
                         )
                       ) : activeItem.issueType === "missing_title" ? (
@@ -1915,7 +1921,7 @@ export function DocumentReviewClient({
                               className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/50"
                             >
                               <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
-                              <span>Attach Semantic Data Table (P1-01)</span>
+                              <span>Attach Semantic Data Table</span>
                             </button>
                           </div>
                         )

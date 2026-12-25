@@ -160,7 +160,7 @@ export function ChartTableEditorCard({
           </span>
           <div>
             <div className="text-[0.8125rem] font-bold text-[#16181A]">
-              Semantic Chart Data Table (P1-01 • WCAG 1.3.1)
+              Semantic Chart Data Table (WCAG 1.3.1)
             </div>
             <p className="text-[0.75rem] text-[#5C646D]">
               Pairs an accessible HTML table below the figure so screen-reader learners inspect exact numeric values.

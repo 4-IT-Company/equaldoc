@@ -80,22 +80,22 @@ Seluruh angka dan klaim utama EqualDoc dikunci pada tabel ini:
 
 | Fact ID | Kategori | Pernyataan / Nilai Terkunci | Sumber / Artefak Bukti | Status |
 |---|---|---|---|---|
-| `F-01` | Demografi Nasional | Terdapat **3.128 mahasiswa penyandang disabilitas aktif** yang tersebar di **282 perguruan tinggi** di Indonesia berdasarkan data PDDikti Kemdiktisaintek (Juni 2026). | Paparan Direktur Belmawa Kemdiktisaintek, Benny Bandanadjaja (`evidence/sources.md` `S-01`) | `VERIFIED` |
+| `F-01` | Demografi Nasional | Terdapat **3.128 mahasiswa penyandang disabilitas aktif** yang tersebar di **282 perguruan tinggi** di Indonesia berdasarkan data PDDikti Kemdiktisaintek (data per Juni 2025, dipaparkan Juni 2026). | Paparan Direktur Belmawa Kemdiktisaintek, Benny Bandanadjaja (`evidence/sources.md` `S-01`) | `VERIFIED` |
 | `F-02` | Ragam Disabilitas | Pada pencatatan atribut ragam disabilitas PDDikti, **disabilitas netra menempati peringkat pertama (1.727 tercatat)**, diikuti disabilitas rungu (1.656) dan fisik (1.532). *(Catatan metodologis: total per kategori melampaui 3.128 individu karena satu mahasiswa dapat memiliki pencatatan disabilitas ganda/majemuk di PDDikti).* | `evidence/sources.md` `S-01` | `VERIFIED` |
 | `F-03` | Mandat Regulasi | **Permendikbudristek No. 48 Tahun 2023**, **UU No. 8 Tahun 2016 (Pasal 40 & 42)**, dan **PP No. 13 Tahun 2020** mewajibkan perguruan tinggi memfasilitasi Unit Layanan Disabilitas (ULD) serta menyediakan Akomodasi yang Layak (termasuk format materi belajar aksesibel) dengan ancaman **sanksi administratif**. | `evidence/sources.md` `S-02`, `S-03` | `VERIFIED` |
 | `F-04` | Kepatuhan Hak Cipta | **UU Hak Cipta No. 28 Tahun 2014 (Pasal 44)**, **PP No. 27 Tahun 2019**, dan ratifikasi **Traktat Marrakesh (Perpres No. 1 Tahun 2020)** mengizinkan adaptasi karya non-komersial ke format aksesibel bagi penyandang disabilitas hambatan baca cetak dengan penyebutan sumber dan perlindungan distribusi. | `evidence/sources.md` `S-04` | `VERIFIED` |
 | `F-05` | Privasi Data | Status kesehatan/disabilitas merupakan Data Pribadi Spesifik menurut **UU PDP No. 27 Tahun 2022**; EqualDoc tidak menyimpan kolom status disabilitas pengguna. | `evidence/sources.md` `S-05` | `VERIFIED` |
-| `F-06` | Audit Lokal — Sampel & Alt-Text | Audit komputasional OpenXML terhadap **11 deck slide kuliah nyata (299 slide)** lintas 4 rumpun mata kuliah teknik/informatika menemukan **248 elemen gambar pada 127 slide**, di mana **216 gambar (87,1%) tidak memiliki atribut deskripsi alt-text** dan tidak ditandai dekoratif. | `evidence/audit/audit_pptx.py`, `evidence/audit/audit_results.csv` | `VERIFIED` |
-| `F-07` | Audit Lokal — Struktur Navigasi | Dari **299 slide** yang diaudit, **196 slide (65,6%) tidak memiliki placeholder judul semantik (`title`/`ctrTitle`)**, sehingga melumpuhkan navigasi kerangka judul pada pembaca layar. | `evidence/audit/audit_results.csv` | `VERIFIED` |
-| `F-08` | Audit Lokal — Slide Tanpa Teks Isi | Terdapat **7 slide bermuatan gambar yang sama sekali tidak memiliki teks isi (*zero body text*)**, termasuk **5 dari 23 slide (21,7%)** pada modul praktikum IoT Arduino (serta 2 slide dengan nol karakter teks sama sekali). | `evidence/audit/audit_results.csv` | `VERIFIED` |
-| `F-09` | Audit Lokal — Populasi Rumus OMML | Terdapat **831 ekspresi persamaan matematika OpenXML (`<m:oMath>`) dalam 568 blok formula (`<m:oMathPara>`)** pada 3 deck bermuatan matematis (533 pada Kalkulus Aplikasi Integral, 295 pada Kalkulus Koordinat Kutub, dan 3 pada Kriptografi AES). | `evidence/audit/audit_results.csv` | `VERIFIED` |
-| `F-10` | Audit Lokal — Degradasi Ekspor PDF | Saat ke-3 deck bermuatan rumus (82 halaman) diekspor melalui fungsi *Save As PDF* bawaan PowerPoint, lapisan teks mengalami **67 insiden korupsi simbol integral menjadi karakter aksara Sinhala `න` (`U+0DB1`)**, sementara pohon tag menghasilkan **839 teks `/Alt` linear berbahasa Inggris** (rata-rata **61,6 karakter**, maksimum **403 karakter**, dengan **149 entri melebihi 100 karakter**) yang tidak dapat dinavigasi per suku. | `evidence/audit/audit_pdf.py`, `evidence/audit/pdf_audit_results.csv`, `evidence/audit/pdf_degradation_samples.txt` | `VERIFIED` |
+| `F-06` | Audit Lokal — Alt-Text | Audit OpenXML terhadap **22 deck kuliah nyata (834 slide)** menemukan **457 gambar**, dan **400 gambar (87,5%) tidak memiliki alt-text** serta tidak ditandai dekoratif. | `evidence/audit/audit_pptx.py`, `evidence/audit/audit_results.json` | `VERIFIED` |
+| `F-07` | Audit Lokal — Struktur Navigasi | Dari **834 slide**, **237 slide (28,4%) tidak memiliki judul semantik (`title`/`ctrTitle`)**, sehingga navigasi judul pada pembaca layar terputus. | `evidence/audit/audit_results.json` | `VERIFIED` |
+| `F-08` | Audit Lokal — Sebaran | **20 dari 22 deck** memuat sedikitnya satu gambar tanpa alt-text; gambar tersebut tersebar pada **207 slide**. | `evidence/audit/audit_results.json` | `VERIFIED` |
+| `F-09` | Audit Lokal — Populasi Rumus OMML | Terdapat **243 persamaan `<m:oMath>`** pada **3 dari 22 deck**. | `evidence/audit/audit_results.json` | `VERIFIED` |
+| `F-10` | Degradasi Ekspor PDF | Simbol integral dapat rusak menjadi aksara Sinhala `න` (`U+0DB1`) pada lapisan teks PDF. Pada korpus sintetis tim, **3 dari 3 rumus korup** ditemukan dan dilabeli `corrupted`. | `evidence/pilot-pdf-accuracy/RESULTS.md` | `VERIFIED` |
 | `F-11` | Tolok Ukur Remediasi PDF Manual | Studi CHI '25 (Schmitt-Koopmann et al., 2025; `arXiv:2503.22216`) membuktikan bahwa pengguna pemula yang meremediasi PDF ilmiah dengan **Adobe Acrobat Pro** hanya mencapai akurasi penandaan tag **39,2%** (pengguna mahir **42,0%**), dan **14 dari 19 partisipan gagal menuntaskan tugas dalam batas 20 menit**. | `evidence/sources.md` `S-06` | `VERIFIED` |
 | `F-12` | Bukti Alur Kerja Relawan Kampus | Literatur pendidikan inklusi Indonesia (Jurnal Inklusi UNESA, 2021; studi PSLD UB & PLD UIN Sunan Kalijaga) membuktikan bahwa adaptasi bahan ajar dan pendampingan baca secara operasional dijalankan oleh **relawan mahasiswa sebaya (*peer volunteers*)** dan asisten kelas, bukan dosen sendirian. | `evidence/sources.md` `S-07` | `VERIFIED` |
 | `F-13` | Kompatibilitas MathML & MathCAT | Standar web **HTML5 + MathML** didukung secara native oleh peramban modern dan pustaka open-source **MathCAT** (terintegrasi bawaan sejak **NVDA 2025.1+**), yang mendukung aturan pembacaan matematika interaktif dalam **Bahasa Indonesia** dan **Bahasa Inggris**, berbeda dengan penampil PDF peramban yang gagal meneruskan semantik MathML. | `evidence/sources.md` `S-08`, `S-09` | `VERIFIED` |
 | `F-14` | Risiko Akurasi AI pada STEM | Panduan aksesibilitas STEM Johns Hopkins University WSE (2025) menegaskan bahwa deskripsi otomatis AI murni rentan menghasilkan kekeliruan konsep teknis sehingga wajib melalui verifikasi manusia (*human-in-the-loop*). | `evidence/sources.md` `S-10` | `VERIFIED` |
 | `F-15` | Batas Teknis Whisper (Roadmap P2) | Parameter `initial_prompt` pada OpenAI Whisper API memproses maksimal **224 token terakhir** (acuan desain fitur masa depan P2). | `evidence/sources.md` `S-11` | `VERIFIED` |
-| `F-16` | Kapabilitas Faktual Kompetitor | Anthology Ally telah mendukung Bahasa Indonesia dan AI Alt Text Assistant namun memerlukan lisensi institusi terikat LMS; Mathpix unggul pada OCR matematika namun merupakan utilitas individual/API berbayar tanpa ruang kolaborasi kelas. | `evidence/sources.md` `S-12` | `VERIFIED` |
+| `F-16` | Kapabilitas Faktual Kompetitor | Dokumentasi Anthology Ally (November 2026) hanya menyebut konversi Office Math dari **Microsoft Word** ke MathML, belum dari PowerPoint. Mathpix menerima PPTX dan menghasilkan MathML, tetapi Miami University mencatat tidak ada langkah verifikasi bawaan. | `evidence/sources.md` `S-12`, `S-13` | `VERIFIED` |
 | `F-17` | Target Efisiensi Waktu Remediasi | **Target desain MVP:** Menurunkan durasi peninjauan dan penerbitan 1 deck kuliah ukuran standar ($\sim 30$ slide) menjadi **$\le 5$ menit** oleh asisten praktikum atau relawan. | Akan diuji terukur (Bagian 14.2) | `TARGET` |
 | `F-18` | Target Validitas Sintaks Rumus | **Target desain MVP:** Mencapai **$\ge 95\%$ tingkat kelolosan kompilasi MathML deterministik** (Temml) pada dataset uji $N \ge 50$ persamaan STEM setelah mekanisme *1x self-correction retry*. | `evidence/pilot-formula/` | `TARGET` |
 | `F-19` | Target Navigasi Pengguna Asistif | **Target pengujian kegunaan:** Pengguna pembaca layar mampu menavigasi struktur judul slide dan menemukan serta menelusuri suku pembilang/penyebut persamaan sasaran dalam waktu **$< 60$ detik**. | Protokol uji aksesibilitas Bagian 14.2 | `TARGET` |
@@ -108,40 +108,26 @@ Seluruh angka dan klaim utama EqualDoc dikunci pada tabel ini:
 Mahasiswa penyandang disabilitas sensorik penglihatan (tunanetra dan *low vision*) menghadapi hambatan struktural berat saat menempuh program studi Sains, Teknologi, Rekayasa, dan Matematika (STEM). Materi perkuliahan harian hampir selalu dibagikan dalam bentuk salindia PowerPoint (`.pptx`) atau ekspor dokumen portabel (`.pdf`) tanpa struktur semantik aksesibel: diagram rangkaian atau grafik dipublikasikan tanpa teks alternatif (*alt-text*), urutan baca terpecah, dan persamaan matematika berubah menjadi karakter rusak atau rentetan teks panjang yang mustahil ditelusuri per suku menggunakan pembaca layar (*screen reader*).
 
 ### 3.2 Data Urgensi Nasional dan Landasan Regulasi
-- **Skala Populasi Terdampak (`F-01`, `F-02`):** Data PDDikti Kemdiktisaintek per Juni 2026 mencatat **3.128 mahasiswa penyandang disabilitas di 282 perguruan tinggi Indonesia**, dengan kelompok **disabilitas netra sebagai kategori tercatat terbesar (1.727 catatan atribut)**.
+- **Skala Populasi Terdampak (`F-01`, `F-02`):** Data PDDikti Kemdiktisaintek per Juni 2025 mencatat **3.128 mahasiswa penyandang disabilitas di 282 perguruan tinggi Indonesia**, dengan kelompok **disabilitas netra sebagai kategori tercatat terbesar (1.727 catatan atribut)**.
 - **Kewajiban Hukum & Ancaman Sanksi (`F-03`):** Melalui **Permendikbudristek No. 48 Tahun 2023** (turunan **UU No. 8 Tahun 2016 Pasal 40 & 42** serta **PP No. 13 Tahun 2020**), pemerintah mewajibkan perguruan tinggi menyediakan Akomodasi yang Layak—termasuk penyesuaian format materi pembelajaran—di bawah ancaman sanksi administratif bertingkat mulai dari teguran tertulis hingga pembekuan izin. Namun, sebagian besar program studi tidak memiliki perkakas teknis yang terjangkau dan praktis di tingkat kelas untuk memenuhi mandat tersebut.
 
-### 3.3 Hasil Audit Komputasional pada 11 Deck Kuliah Nyata (`F-06` – `F-09`)
-Tim mengeksekusi skrip audit deterministik (`evidence/audit/audit_pptx.py`) terhadap **11 berkas `.pptx` perkuliahan aktif (total 299 slide)** lintas empat rumpun mata kuliah teknik dan informatika. Berikut adalah rincian faktual per berkas sesuai `evidence/audit/audit_results.csv`:
+### 3.3 Hasil Audit Komputasional pada 22 Deck Kuliah Nyata (`F-06` – `F-09`)
+Skrip `evidence/audit/audit_pptx.py` dijalankan secara lokal pada **22 deck `.pptx` perkuliahan (834 slide)**. Materi bersifat internal, sehingga hanya total yang disimpan: tanpa nama berkas, teks, atau gambar.
 
-| Berkas Materi Kuliah (`.pptx`) | Rumpun Mata Kuliah | Slide | Tanpa Judul Semantik | Gambar | Tanpa Alt-Text | % Tanpa Alt | Slide Gambar Tanpa Teks Isi | Ekspresi `<m:oMath>` |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| `Bab 4 Aplikasi Integral Tertentu 1 2024.pptx` | Kalkulus & Matematika | 38 | 37 | 89 | 85 | 95,5% | 0 | 533 |
-| `Bab 5 Koord Kutub 1 2024.pptx` | Kalkulus & Matematika | 34 | 33 | 92 | 89 | 96,7% | 0 | 295 |
-| `IoT-3_21_ARDUINO_English.pptx` | IoT & Sistem Tertanam | 23 | 4 | 12 | 3 | 25,0% | 5 | 0 |
-| `Kriptografi Part 2 - ... Cipher.pptx` | Kriptografi & Keamanan Siber | 27 | 0 | 11 | 11 | 100,0% | 1 | 0 |
-| `Kriptografi Part 3 - ... (DES).pptx` | Kriptografi & Keamanan Siber | 24 | 0 | 18 | 15 | 83,3% | 0 | 0 |
-| `Kriptografi Part 4 - ... (AES).pptx` | Kriptografi & Keamanan Siber | 10 | 1 | 1 | 1 | 100,0% | 0 | 3 |
-| `Post-Exploitation.pptx` | Kriptografi & Keamanan Siber | 22 | 0 | 1 | 1 | 100,0% | 1 | 0 |
-| `[3] 6 pilar (1).pptx` | Smart City, AI & Tata Kelola Data | 31 | 31 | 6 | 3 | 50,0% | 0 | 0 |
-| `[4] Infrastruktur Smart City (1).pptx` | Smart City, AI & Tata Kelola Data | 37 | 37 | 4 | 2 | 50,0% | 0 | 0 |
-| `[6] Infrastruktur dan Penerapan AI ... .pptx` | Smart City, AI & Tata Kelola Data | 37 | 37 | 12 | 5 | 41,7% | 0 | 0 |
-| `[7] Regulasi, Tata Kelola, dan Big Data.pptx` | Smart City, AI & Tata Kelola Data | 16 | 16 | 2 | 1 | 50,0% | 0 | 0 |
-| **TOTAL AGREGAT (11 DECK)** | **4 Rumpun STEM/Informatika** | **299** | **196 (65,6%)** | **248** | **216** | **87,1%** | **7** | **831** |
+| Metrik | Total |
+|---|---:|
+| Deck / slide | 22 / 834 |
+| Gambar tanpa alt-text | 400 dari 457 (87,5%) |
+| Slide tanpa judul semantik | 237 dari 834 (28,4%) |
+| Deck dengan sedikitnya satu gambar tanpa alt-text | 20 dari 22 |
+| Persamaan `<m:oMath>` | 243, pada 3 deck |
 
-**Batasan Metodologis Sampel Awal:** Sampel awal berjumlah 11 deck dari lingkungan perkuliahan sarjana informatika dan matematika dasar; meskipun belum mewakili seluruh disiplin universitas nasional, konsistensi kegagalan aksesibilitas lintas keempat rumpun menunjukkan pola sistemik pada alur pembuatan materi dosen.
+**Batasan:** sampel berasal dari satu lingkungan kampus dan tidak mewakili seluruh perguruan tinggi. Gambar dekoratif yang tidak ditandai dekoratif ikut terhitung. Angka ini menggantikan audit awal 11 deck, yang berkas mentahnya tidak lagi tersedia untuk diperiksa ulang.
 
-### 3.4 Kegagalan Ekspor PDF Bawaan pada Materi Bermuatan Rumus (`F-10`, `F-13`)
-Audit kedua menggunakan `PyMuPDF` (`evidence/audit/audit_pdf.py`) mengevaluasi apa yang terjadi ketika ke-3 deck bermuatan rumus matematika (**82 halaman**, memuat **831 ekspresi `<m:oMath>`**) diekspor ke PDF melalui fitur *Save As PDF* bawaan PowerPoint (`evidence/audit/pdf_audit_results.csv`):
+### 3.4 Kerusakan Rumus pada PDF (`F-10`, `F-13`)
 
-1. **Korupsi Simbol Matematika pada Lapisan Teks (*Glyph Substitution Corruption*):**
-   Tercatat **67 kemunculan** di mana simbol integral ($\int$) rusak menjadi karakter aksara Sinhala `න` (`U+0DB1`) dan struktur pecahan bertumpuk kehilangan garis pembagi. Contoh faktual pada Slide 8 *Bab 4 Aplikasi Integral Tertentu*:
-   $$\int_0^1 3x \, dx + \int_1^3 (4 - x^2) \, dx = \frac{19}{6} \text{ sat luas}$$
-   (dikutip apa adanya dari slide; batas atas kedua seharusnya 2 agar hasilnya $\frac{19}{6}$)
-   terekstraksi sebagai teks rusak:
-   `𝐿= 𝐿1 + 𝐿2 = න 0 1 3𝑥𝑑𝑥+ න 1 3 4 −𝑥2 𝑑𝑥= 19 6 𝑠𝑎𝑡𝑙𝑢𝑎𝑠`
-2. **Deskripsi `/Alt` Linear Panjang yang Mustahil Dinavigasi Suku-demi-Suku:**
-   Pohon tag PDF menyisipkan **839 entri `/Alt` linear berbahasa Inggris** dengan panjang rata-rata **61,6 karakter**, panjang maksimum **403 karakter**, dan **149 rumus melebihi 100 karakter** (contoh nyata 378 karakter pada Bab 4: *"cap V equals pi integral from minus 1 to 0 of , superscript base , open paren 2 x close paren , end base , squared minus open paren minus square root of..."*). Mahasiswa tunanetra dipaksa mendengarkan ratusan kata bahasa Inggris secara sekuensial tanpa bisa melompat ke batas atas integral, pembilang, atau penyebut.
+1. **Korupsi simbol:** ekspor PDF dapat mengubah simbol integral menjadi aksara Sinhala `න` (`U+0DB1`) pada lapisan teks. Korpus sintetis tim mereproduksi kerusakan ini agar dapat diuji.
+2. **Teks linear:** rumus yang disimpan sebagai satu kalimat `/Alt` panjang tidak dapat ditelusuri per suku.
 3. **Kegagalan Penampil PDF Peramban vs Keunggulan Native HTML5 + MathML (`F-13`):**
    Dokumentasi konsorsium DAISY dan Ordecto (2026) mengonfirmasi bahwa penampil PDF bawaan peramban modern tetap gagal meneruskan pohon semantik MathML ke pembaca layar. Sebaliknya, dokumen **HTML5 + MathML** didukung secara native oleh mesin peramban dan dibaca secara interaktif dalam **Bahasa Indonesia maupun Bahasa Inggris** oleh pustaka **MathCAT** yang terintegrasi bawaan sejak **NVDA 2025.1+**.
 
@@ -208,7 +194,7 @@ flowchart LR
 ### 6.2 Keberlanjutan dan Transparansi Struktur Biaya (*Cost Realism*)
 EqualDoc **tidak mengklaim tanpa biaya server sama sekali**, melainkan dirancang agar biaya operasional per kelas sangat rendah dan transparan:
 1. **Jalur Deterministik Gratis untuk `.pptx`:** Ekstraksi teks, hierarki slide, dan rumus OpenXML (`<m:oMath>`) berjalan murni menggunakan pemrosesan XML deterministik tanpa memanggil API AI berbayar.
-2. **Pemanggilan AI Multimodal Selektif (*Pay-Only-for-Gaps*):** Model Vision LLM hanya dipanggil untuk elemen gambar yang belum memiliki alt-text (`87,1%` gambar pada audit) dan potongan rumus *bitmap* dari berkas PDF warisan. Dengan rata-rata ~22,5 gambar per deck (`F-06`), biaya inferensi API per deck salindia berada pada kisaran fraksi sen dolar AS menggunakan model multimodal kelas efisien.
+2. **Pemanggilan AI Multimodal Selektif (*Pay-Only-for-Gaps*):** Model Vision LLM hanya dipanggil untuk elemen gambar yang belum memiliki alt-text (`87,5%` gambar pada audit) dan potongan rumus *bitmap* dari berkas PDF warisan. Dengan rata-rata ~22,5 gambar per deck (`F-06`), biaya inferensi API per deck salindia berada pada kisaran fraksi sen dolar AS menggunakan model multimodal kelas efisien.
 3. **Model Adopsi:** Perangkat lunak inti bersifat terbuka untuk penggunaan kelas akademik dan komunitas relawan mahasiswa, dengan opsi dukungan terkelola (*managed institutional hosting & laporan kepatuhan ULD*) pada peta jalan jangka panjang bagi pimpinan fakultas/universitas.
 
 ### 6.3 Empat Pilar Diferensiasi Utama EqualDoc
@@ -321,7 +307,7 @@ flowchart TB
 |---|---|---|
 | `ADR-001` | **Keluaran Utama Berupa HTML5 + MathML, Bukan Tagged PDF** | Remediasi Tagged PDF sulit dilakukan pengguna non-ahli (`F-11`: akurasi pemula 39,2%) dan penampil PDF peramban gagal meneruskan MathML ke pembaca layar (`F-13`). HTML5 + MathML kompatibel langsung dengan NVDA 2025.1+ (MathCAT) dan responsif di perangkat seluler. |
 | `ADR-002` | **Eksekusi Validator Temml di Lapisan Node.js (Next.js), Bukan di Python Worker** | **Temml** adalah pustaka JavaScript/TypeScript murni. Menjalankannya secara native di lapisan server Node.js (dan berbagi paket yang sama untuk *live preview* di sisi klien) menghilangkan overhead *subprocess* lintas-bahasa di dalam kontainer Python FastAPI serta menjamin kesamaan hasil render 100% antara server dan panel tinjauan asisten. |
-| `ADR-003` | **Dukungan Langsung `.pptx` (OpenXML) Sejak P0 Bersama `.pdf`** | Audit kami membuktikan berkas `.pptx` menyimpan 831 rumus secara terstruktur dalam `<m:oMath>` (`F-09`) sebelum dirusak oleh ekspor PDF (`F-10`). Memproses `.pptx` langsung di P0 membuat konversi rumus Office bersifat deterministik, cepat, dan hemat biaya API, sementara jalur `.pdf` menangani materi warisan. |
+| `ADR-003` | **Dukungan Langsung `.pptx` (OpenXML) Sejak P0 Bersama `.pdf`** | Audit kami membuktikan berkas `.pptx` menyimpan rumus secara terstruktur dalam `<m:oMath>` (`F-09`) sebelum dirusak oleh ekspor PDF (`F-10`). Memproses `.pptx` langsung di P0 membuat konversi rumus Office bersifat deterministik, cepat, dan hemat biaya API, sementara jalur `.pdf` menangani materi warisan. |
 | `ADR-004` | **Larangan *Bulk Approval* Rumus & Pintasan Keyboard Ber-Modifier** | Skor keyakinan (*confidence*) LLM tidak terkalibrasi untuk menjamin kebenaran tanda matematika (`F-14`). Setiap rumus wajib diverifikasi manusia satu per satu. Untuk menjaga kecepatan kerja tanpa melanggar **WCAG 2.1.4 (Character Key Shortcuts)**, seluruh pintasan cepat menggunakan kombinasi modifier (`Alt+Shift+Key`) dan dapat dinonaktifkan. |
 | `ADR-005` | **Tanpa Kolom Status Disabilitas & Ruang Kelas Berbasis RLS** | Mematuhi UU PDP No. 27/2022 (`F-05`) dengan tidak menyimpan data sensitif disabilitas, serta mematuhi pembatasan distribusi karya cipta (`F-04`) melalui *Row Level Security* ketat dan *Signed URLs* berumur pendek. |
 
@@ -509,7 +495,7 @@ Setiap persamaan yang telah disetujui disuntikkan ke dalam templat HTML5 menggun
 EqualDoc memisahkan secara transparan bukti yang **sudah terverifikasi saat ini** dan protokol pengujian yang **masih direncanakan**:
 
 ### 14.1 Bukti Dasar yang Telah Terverifikasi Saat Ini (`VERIFIED`)
-- **Audit Kebutuhan Empiris Terukur:** Eksekusi skrip reproduksibel pada 11 deck kuliah STEM (299 slide) membuktikan **87,1% gambar tanpa alt-text (`F-06`)**, **65,6% slide tanpa judul semantik (`F-07`)**, **831 ekspresi rumus `<m:oMath>` (`F-09`)**, serta **67 insiden korupsi simbol integral menjadi `න` dan 149 deskripsi linear >100 karakter saat diekspor ke PDF (`F-10`)**.
+- **Audit Kebutuhan Empiris Terukur:** Skrip reproduksibel pada 22 deck kuliah (834 slide) menemukan **87,5% gambar tanpa alt-text (`F-06`)**, **28,4% slide tanpa judul semantik (`F-07`)**, dan **243 persamaan `<m:oMath>` (`F-09`)**.
 - **Validasi Literatur & Tolok Ukur Industri:** Kegagalan alur remediasi PDF manual tervalidasi melalui studi `arXiv:2503.22216` (`F-11`: skor pemula 39,2% di Adobe Acrobat Pro), dan kelayakan alur kerja relawan mahasiswa tervalidasi melalui studi kampus inklusi nasional (`F-12`).
 
 ### 14.2 Rencana Pengujian Terukur (`TARGET` / `PLANNED`)
