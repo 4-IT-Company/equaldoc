@@ -1,5 +1,5 @@
 ﻿---
-title: Equadoc Worker
+title: EqualDoc Worker
 emoji: 📄
 colorFrom: green
 colorTo: blue
@@ -9,9 +9,9 @@ pinned: false
 short_description: Accessibility inspection API for slide decks and PDFs
 ---
 
-# Equadoc Worker
+# EqualDoc Worker
 
-FastAPI service behind Equadoc. It inspects `.pptx` and `.pdf` files for
+FastAPI service behind EqualDoc. It inspects `.pptx` and `.pdf` files for
 accessibility gaps (missing titles, missing alt text, formulas as images, corrupted math text,
 charts without data tables) and drafts fixes with Gemini Vision.
 

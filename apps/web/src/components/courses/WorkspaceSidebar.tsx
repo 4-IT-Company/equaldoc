@@ -209,7 +209,7 @@ function SidebarInnerContent({
         <div className="flex items-center justify-between">
           <Link
             href={ROUTES.home}
-            aria-label="Equadoc home"
+            aria-label="EqualDoc home"
             className="inline-flex min-w-0 items-center rounded-[10px] py-1 transition-opacity hover:opacity-85"
           >
             <span className="flex w-12 shrink-0 items-center justify-center">
@@ -236,7 +236,7 @@ function SidebarInnerContent({
               aria-hidden={!isExpanded ? true : undefined}
               className="overflow-hidden text-[1.25rem] font-bold tracking-[-0.03em] whitespace-nowrap text-[#16181A]"
             >
-              equadoc
+              EqualDoc
             </motion.span>
           </Link>
 

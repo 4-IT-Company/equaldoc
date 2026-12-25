@@ -21,9 +21,9 @@ const fontPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Equadoc — Accessible STEM Courseware Remediation",
+  title: "EqualDoc — Slides and PDFs, equal for every student",
   description:
-    "Collaborative STEM courseware remediation into WCAG 2.2 AA-compliant HTML5 and navigable MathML for visually impaired university students.",
+    "EqualDoc turns lecture slides and PDFs into accessible web pages with readable math, so blind and low-vision students can study from the same material as everyone else.",
   robots: {
     index: false,
     follow: false,

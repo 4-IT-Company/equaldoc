@@ -1,6 +1,6 @@
-# Equadoc Offline Fallback Stack (Bandung Final Stage Backup)
+# EqualDoc Offline Fallback Stack (Bandung Final Stage Backup)
 
-Runs the full Equadoc stack (`apps/web` Next.js + Node.js Temml on `:3000` and `apps/worker` FastAPI + OpenXML + PyMuPDF on `:8000`) **100% locally without internet or Supabase**.
+Runs the full EqualDoc stack (`apps/web` Next.js + Node.js Temml on `:3000` and `apps/worker` FastAPI + OpenXML + PyMuPDF on `:8000`) **100% locally without internet or Supabase**.
 
 ## Start Offline Stack
 

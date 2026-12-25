@@ -117,7 +117,7 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
 
 /**
  * Bottom Center 2x2 Course Grid — 1:1 layout match to "Recommended Courses For You",
- * adapted to Equadoc STEM courses with MathML/diagram previews and WCAG readiness badges.
+ * adapted to EqualDoc STEM courses with MathML/diagram previews and WCAG readiness badges.
  */
 export function CourseCardGrid({
   courses,

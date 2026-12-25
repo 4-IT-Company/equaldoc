@@ -351,7 +351,7 @@ function GuidebookIntroOverlay({
   useEffect(() => {
     if (!cutout) return;
     onAnnounce(
-      "Welcome to Equadoc. Spotlight opened on the top-right Guidebook icon with two help modes: Interactive Page Tour or Written Guide."
+      "Welcome to EqualDoc. Spotlight opened on the top-right Guidebook icon with two help modes: Interactive Page Tour or Written Guide."
     );
     const rafId = window.requestAnimationFrame(() => {
       primaryButtonRef.current?.focus();
@@ -1164,7 +1164,7 @@ function RoleGuidebookDialog({
             </button>
           </section>
 
-          {/* 2. Role Switcher Tabs (All 4 Equadoc Roles) */}
+          {/* 2. Role Switcher Tabs (All 4 EqualDoc Roles) */}
           <section aria-labelledby="guide-role-heading">
             <div className="flex items-center justify-between gap-2">
               <h2

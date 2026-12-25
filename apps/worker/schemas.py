@@ -1,5 +1,5 @@
 """
-Pydantic v2 contracts aligned with Equadoc SSOT (Equadoc.md Section 10) and FLOW.md.
+Pydantic v2 contracts aligned with EqualDoc SSOT (Equadoc.md Section 10) and FLOW.md.
 """
 
 from typing import Any, Dict, List, Literal, Optional

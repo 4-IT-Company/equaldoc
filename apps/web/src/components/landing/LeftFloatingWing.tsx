@@ -12,7 +12,7 @@ export interface FloatingWingProps {
 }
 
 /**
- * Left Floating Flank (1:1 Equadoc visual hierarchy & tilt geometry,
+ * Left Floating Flank (1:1 EqualDoc visual hierarchy & tilt geometry,
  * upgraded with Tactile Editorial spring entrance, asynchronous idle float,
  * and 1:1 draggable physics).
  *

@@ -181,7 +181,7 @@ async function main() {
   const healthRes = await fetch(`${BASE_URL}/api/health`).catch(() => null);
   if (!healthRes || !healthRes.ok) {
     throw new Error(
-      `Equadoc server is not reachable at ${BASE_URL}. Start Next.js first.`
+      `EqualDoc server is not reachable at ${BASE_URL}. Start Next.js first.`
     );
   }
 
@@ -332,7 +332,7 @@ async function main() {
     );
 
     const mdLines = [
-      "# Equadoc Automated Accessibility Audit Report (`axe-core`)",
+      "# EqualDoc Automated Accessibility Audit Report (`axe-core`)",
       "",
       `- **Generated:** ${jsonOutput.generatedAt}`,
       `- **Standard:** WCAG 2.0 / 2.1 / 2.2 Level A & AA`,

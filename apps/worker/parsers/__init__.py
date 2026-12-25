@@ -1,1 +1,1 @@
-"""Document parsers package for Equadoc Worker."""
+"""Document parsers package for EqualDoc Worker."""

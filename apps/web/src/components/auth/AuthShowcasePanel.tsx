@@ -14,13 +14,13 @@ const PREVIEW_CIPHER = compileLatexToMathML(
 /**
  * Left Split-Screen Editorial Showcase Panel (`rounded-[22px]`, full viewport height)
  * Mirrors the split-screen left hero framing of the reference layout while
- * showcasing Equadoc's interactive 3-card proofreading desk carousel with
+ * showcasing EqualDoc's interactive 3-card proofreading desk carousel with
  * live Temml-compiled MathML (Anti-Slop & GSM compliant).
  */
 export function AuthShowcasePanel() {
   return (
     <aside
-      aria-label="Equadoc platform overview"
+      aria-label="EqualDoc platform overview"
       className="relative hidden h-full w-full flex-col justify-between overflow-hidden rounded-[22px] bg-[#0B5D6B] p-7 text-white shadow-[0_24px_48px_-16px_rgba(11,93,107,0.32)] lg:flex xl:p-10"
     >
       {/* Subtle 64px architectural grid & soft teal depth light */}
@@ -40,14 +40,14 @@ export function AuthShowcasePanel() {
       {/* Top Tag */}
       <div className="relative z-10 flex items-center justify-between gap-4">
         <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-[0.6875rem] font-medium tracking-[0.02em] text-white/95">
-          ACCESSIBLE STEM COURSEWARE
+          EQUAL ACCESS TO COURSE MATERIALS
         </span>
         <span className="font-mono text-[0.75rem] text-white/80">
           WCAG 2.2 AA
         </span>
       </div>
 
-      {/* Middle Interactive Stacked Card Carousel (3 Equadoc Proofreading Previews) */}
+      {/* Middle Interactive Stacked Card Carousel (3 EqualDoc Proofreading Previews) */}
       <AuthPreviewCarousel
         integralMathMl={PREVIEW_INTEGRAL.mathml ?? null}
         cipherMathMl={PREVIEW_CIPHER.mathml ?? null}
@@ -56,8 +56,7 @@ export function AuthShowcasePanel() {
       {/* Bottom-Left Editorial Copy Block (1:1 placement with reference image) */}
       <div className="relative z-10 max-w-[29rem]">
         <h2 className="text-balance text-[clamp(1.5rem,1.05rem+1.15vw,2.125rem)] font-bold leading-[1.15] tracking-[-0.03em] text-white">
-          Your campus remediates and publishes accessible STEM courseware on
-          Equadoc
+          Slides and PDFs, equal for every student
         </h2>
         <p className="mt-2.5 text-pretty text-[0.875rem] font-normal leading-[1.5] text-white/85">
           Empowering teaching assistants, peer volunteers, and screen-reader

@@ -1,4 +1,4 @@
-# Equadoc Worker Service (FastAPI)
+# EqualDoc Worker Service (FastAPI)
 
 > **Lead Engineer:** Rayka Dharma Pranandita (Document Parser & Vision Pipeline Engineer)
 

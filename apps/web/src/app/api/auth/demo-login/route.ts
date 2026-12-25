@@ -21,7 +21,7 @@ const VALID_ROLES = new Set<CourseRole>([
 /**
  * POST /api/auth/demo-login
  * Provisions/authenticates a real Supabase Auth user for the selected
- * Equadoc demo persona (`TA`, `ULD`, `Reader`, `Lecturer`) so judges get
+ * EqualDoc demo persona (`TA`, `ULD`, `Reader`, `Lecturer`) so judges get
  * 1-click sign-in backed by genuine Supabase JWT cookies & `auth.uid()`.
  */
 export async function POST(request: Request) {

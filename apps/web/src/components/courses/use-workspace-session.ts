@@ -13,7 +13,7 @@ import {
 } from "@/lib/demo-auth";
 
 /**
- * Resolves the active Equadoc session cleanly across SSR, initial hydration, and
+ * Resolves the active EqualDoc session cleanly across SSR, initial hydration, and
  * client navigation without flashing a default role badge during hard reloads.
  */
 export function useWorkspaceSession(params: {

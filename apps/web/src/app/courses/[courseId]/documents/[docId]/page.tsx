@@ -25,11 +25,11 @@ export async function generateMetadata({
     findServerDocumentOrNull(courseId, docId),
   ]);
   if (!course || !document) {
-    return { title: "Document Not Found | Equadoc" };
+    return { title: "Document Not Found | EqualDoc" };
   }
 
   return {
-    title: `${document.title} — ${course.courseCode} | Equadoc`,
+    title: `${document.title} — ${course.courseCode} | EqualDoc`,
     description: `Accessibility inspection overview, MathML verification gate, and slide audit queue for ${document.fileName}.`,
   };
 }
