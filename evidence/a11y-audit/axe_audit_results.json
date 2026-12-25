@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-25T16:44:24.830Z",
+  "generatedAt": "2026-12-25T16:54:41.579Z",
   "standard": "WCAG 2.2 Level AA (axe-core tags: wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa)",
-  "baseUrl": "http://localhost:3111",
+  "baseUrl": "https://equaldoc.vercel.app",
   "routesAudited": 9,
   "totalCriticalSerious": 0,
   "totalViolations": 0,

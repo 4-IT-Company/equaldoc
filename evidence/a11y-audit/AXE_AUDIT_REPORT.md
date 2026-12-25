@@ -1,6 +1,6 @@
 # EqualDoc Automated Accessibility Audit Report (`axe-core`)
 
-- **Generated:** 2026-12-25T16:44:24.830Z
+- **Generated:** 2026-12-25T16:54:41.579Z
 - **Standard:** WCAG 2.0 / 2.1 / 2.2 Level A & AA
 - **Routes Audited:** 9
 - **Critical + Serious Violations:** **0**
