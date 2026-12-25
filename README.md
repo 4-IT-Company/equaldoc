@@ -8,6 +8,16 @@
 
 ---
 
+## ConstructEd 2026
+
+This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). The same team originally built Equadoc for STACK 2026. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equadoc-constructed/tree/pre-constructed-2026) tag existed before this entry.
+
+**New for ConstructEd:**
+
+- Nothing yet. Changes made for this entry will be listed here.
+
+---
+
 ## Overview
 
 **Equadoc** (*Equal & Accessible STEM Documents*) enables course lecturers, teaching assistants (TAs), peer volunteers, and blind or low-vision students to collaboratively remediate inaccessible STEM lecture slides (`.pptx`) and PDF exports (`.pdf`) into semantic **HTML5**, native W3C **MathML**, and accessible HTML data tables (`<table class="equadoc-data-table">`).
