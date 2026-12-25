@@ -1,6 +1,8 @@
-# Equadoc
+# EqualDoc
 
-> **Collaborative STEM Learning Content Remediation into Accessible HTML5 & MathML for Visually Impaired University Students**
+> **Slides and PDFs, equal for every student.**
+>
+> EqualDoc turns inaccessible lecture slides and PDFs into HTML5 and MathML that blind and low-vision students can read.
 
 [![STACK 2026 Finalist](https://img.shields.io/badge/STACK%202026-Top%2010%20Finalist-0B5D6B.svg)](https://instagram.com/gdgocitb)
 [![Standard](https://img.shields.io/badge/WCAG-2.2%20Level%20AA-0A7A5B.svg)](https://www.w3.org/WAI/standards-guidelines/wcag/)
@@ -10,17 +12,17 @@
 
 ## ConstructEd 2026
 
-This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). The same team originally built Equadoc for STACK 2026. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equadoc-constructed/tree/pre-constructed-2026) tag existed before this entry.
+This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). The same team originally built it as Equadoc for STACK 2026, where it was a Top 10 finalist. For ConstructEd it is renamed EqualDoc. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equaldoc/tree/pre-constructed-2026) tag existed before this entry.
 
 **New for ConstructEd:**
 
-- Nothing yet. Changes made for this entry will be listed here.
+- Renamed from Equadoc to EqualDoc, with new landing page, sign-in and page metadata copy.
 
 ---
 
 ## Overview
 
-**Equadoc** (*Equal & Accessible STEM Documents*) enables course lecturers, teaching assistants (TAs), peer volunteers, and blind or low-vision students to collaboratively remediate inaccessible STEM lecture slides (`.pptx`) and PDF exports (`.pdf`) into semantic **HTML5**, native W3C **MathML**, and accessible HTML data tables (`<table class="equadoc-data-table">`).
+**EqualDoc** aims to make slide and PDF documents equal for every student. It enables course lecturers, teaching assistants (TAs), peer volunteers, and blind or low-vision students to collaboratively remediate inaccessible STEM lecture slides (`.pptx`) and PDF exports (`.pdf`) into semantic **HTML5**, native W3C **MathML**, and accessible HTML data tables (`<table class="equadoc-data-table">`).
 
 Built for **STACK 2026** by Google Developer Groups on Campus (GDGoC) ITB under **Case 1: Smarter Campus and Learning** by team **`4 IT OTW Big Tech`**.
 

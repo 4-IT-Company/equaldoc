@@ -101,14 +101,14 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
             animate={heroVisible(0.08)}
             className="block"
           >
-            Slides your students&apos; screen readers{" "}
+            Slides and PDFs,{" "}
           </motion.span>
           <motion.span
             initial={heroInitial}
             animate={heroVisible(0.18)}
             className="block"
           >
-            can <span className="text-[#0B5D6B]">actually</span> read
+            <span className="text-[#0B5D6B]">equal</span> for every student
           </motion.span>
         </h1>
 
@@ -118,9 +118,9 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
           animate={heroVisible(0.28)}
           className="mt-3.5 mb-6 max-w-[38rem] text-pretty text-[clamp(0.9375rem,0.88rem+0.25vw,1.0625rem)] font-medium leading-[1.55] tracking-[-0.01em] text-[#5C646D] sm:mt-5 sm:mb-9"
         >
-          Equadoc helps teaching assistants and peer volunteers turn lecture
-          slides into screen-reader-friendly web pages, with every equation
-          checked by a person before it reaches students.
+          EqualDoc helps teaching assistants and peer volunteers turn lecture
+          slides and PDFs into web pages that screen readers can read, with
+          every equation checked by a person before it reaches students.
         </motion.p>
 
         {/* 4. Dual CTA Button Row with Tactile Spring Hover/Tap (0.36s) */}

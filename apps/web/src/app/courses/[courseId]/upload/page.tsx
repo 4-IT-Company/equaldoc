@@ -21,11 +21,11 @@ export async function generateMetadata({
   const { courseId } = await params;
   const course = await findServerCourseOrNull(courseId);
   if (!course) {
-    return { title: "Workspace Not Found | Equadoc" };
+    return { title: "Workspace Not Found | EqualDoc" };
   }
 
   return {
-    title: `Upload Lecture Deck — ${course.courseCode} | Equadoc`,
+    title: `Upload Lecture Deck — ${course.courseCode} | EqualDoc`,
     description: `Upload .pptx or .pdf lecture slides for deterministic OpenXML and PyMuPDF inspection in ${course.courseCode}.`,
   };
 }

@@ -1,4 +1,4 @@
-# Equadoc worker: FastAPI + PyMuPDF (+ layout model) + Gemini Vision.
+# EqualDoc worker: FastAPI + PyMuPDF (+ layout model) + Gemini Vision.
 # Runs on Hugging Face Spaces (Docker SDK, port 7860) or any container host that sets $PORT.
 FROM python:3.12-slim
 

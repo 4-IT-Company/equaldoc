@@ -328,7 +328,7 @@ export function AuthFormCard() {
               <LogoPlaceholder size={22} />
             </span>
             <span className="text-[1.25rem] font-bold tracking-[-0.03em] text-[#16181A]">
-              equadoc
+              EqualDoc
             </span>
           </Link>
         </div>

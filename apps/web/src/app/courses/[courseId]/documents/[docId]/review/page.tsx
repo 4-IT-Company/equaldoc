@@ -26,11 +26,11 @@ export async function generateMetadata({
     findServerDocumentOrNull(courseId, docId),
   ]);
   if (!course || !document) {
-    return { title: "Review Workspace Not Found | Equadoc" };
+    return { title: "Review Workspace Not Found | EqualDoc" };
   }
 
   return {
-    title: `Review: ${document.title} — ${course.courseCode} | Equadoc`,
+    title: `Review: ${document.title} — ${course.courseCode} | EqualDoc`,
     description: `Side-by-side visual crop and live Temml MathML verification workspace for ${document.fileName}.`,
   };
 }

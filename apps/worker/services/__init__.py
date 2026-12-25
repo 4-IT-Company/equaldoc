@@ -1,1 +1,1 @@
-"""Services package for Equadoc Worker."""
+"""Services package for EqualDoc Worker."""

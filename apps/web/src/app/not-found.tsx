@@ -14,7 +14,7 @@ export default function GlobalNotFound() {
           <BookOpenCheck aria-hidden="true" className="h-6 w-6" />
         </div>
         <p className="mt-4 font-mono text-[0.75rem] font-semibold uppercase tracking-[0.06em] text-[#0B5D6B]">
-          Equadoc • 404
+          EqualDoc • 404
         </p>
         <h1 className="mt-1.5 text-[1.5rem] font-bold tracking-[-0.025em] text-[#16181A]">
           Page Not Found

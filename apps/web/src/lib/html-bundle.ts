@@ -59,7 +59,7 @@ function extractNativeSlideTables(
 /**
  * Generates a self-contained, WCAG 2.2 AA standalone HTML5 + W3C MathML
  * document ready to open directly in browsers paired with NVDA 2025.1+ / MathCAT
- * even completely offline without Equadoc server dependencies.
+ * even completely offline without EqualDoc server dependencies.
  */
 function renderFormulaBundleHtml(latex: string, headingId: string): string {
   const compiled = compileLatexToMathML(latex, {
@@ -320,7 +320,7 @@ export function buildAccessibleHtmlBundle(
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>${escapeHtml(params.docTitle)} — Equadoc Accessible Edition</title>
+  <title>${escapeHtml(params.docTitle)} — EqualDoc Accessible Edition</title>
   <style>
     :root {
       color-scheme: light;

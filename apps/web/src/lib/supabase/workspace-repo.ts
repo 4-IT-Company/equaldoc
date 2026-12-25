@@ -2536,7 +2536,7 @@ export async function applySupabaseWorkspaceMutation(
       if (!addedRes?.found) {
         return rejectWith(
           404,
-          `No registered Equadoc account matches ${cleanEmail}. Ask them to sign in at /login or join with the course invite code.`
+          `No registered EqualDoc account matches ${cleanEmail}. Ask them to sign in at /login or join with the course invite code.`
         );
       }
       break;

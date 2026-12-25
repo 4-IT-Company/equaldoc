@@ -26,11 +26,11 @@ export async function generateMetadata({
     findServerDocumentOrNull(courseId, docId),
   ]);
   if (!course || !document) {
-    return { title: "Accessible Reader Not Found | Equadoc" };
+    return { title: "Accessible Reader Not Found | EqualDoc" };
   }
 
   return {
-    title: `Reader: ${document.title} — ${course.courseCode} | Equadoc`,
+    title: `Reader: ${document.title} — ${course.courseCode} | EqualDoc`,
     description: `Accessible HTML5 and native W3C MathML lecture reader for ${document.title} (${course.courseCode}).`,
   };
 }

@@ -3,7 +3,7 @@ import { AuthFormCard } from "@/components/auth/AuthFormCard";
 import { AuthShowcasePanel } from "@/components/auth/AuthShowcasePanel";
 
 export const metadata: Metadata = {
-  title: "Sign In | Equadoc",
+  title: "Sign In | EqualDoc",
   description:
     "Sign in or create an account to remediate STEM lecture slides into accessible HTML5 and MathML.",
 };

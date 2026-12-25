@@ -7,7 +7,7 @@ import { getServerInitialSession } from "@/lib/supabase/server-session";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Courses | Equadoc",
+  title: "Courses | EqualDoc",
   description:
     "Manage STEM classroom workspaces, track accessibility remediation progress, and launch side-by-side verification.",
 };

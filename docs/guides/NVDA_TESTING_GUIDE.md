@@ -1,6 +1,6 @@
-# Panduan Menguji Equadoc dengan NVDA
+# Panduan Menguji EqualDoc dengan NVDA
 
-Panduan ini untuk anggota tim yang belum pernah memakai screen reader. Isinya: cara menyiapkan NVDA, menjalankan Equadoc, lalu membaca Reader di aplikasi dan file HTML5 hasil export seperti yang dilakukan pengguna tunanetra.
+Panduan ini untuk anggota tim yang belum pernah memakai screen reader. Isinya: cara menyiapkan NVDA, menjalankan EqualDoc, lalu membaca Reader di aplikasi dan file HTML5 hasil export seperti yang dilakukan pengguna tunanetra.
 
 ## 1. Persiapan (sekali saja)
 
@@ -12,7 +12,7 @@ Panduan ini untuk anggota tim yang belum pernah memakai screen reader. Isinya: c
 4. **Untuk penguji yang bisa melihat:** buka NVDA menu → *Tools* → **Speech Viewer**. Semua yang diucapkan NVDA tampil sebagai teks, jadi mudah dicatat dan di-screenshot untuk laporan bug.
 5. **Atur kecepatan bicara** supaya nyaman: NVDA menu → *Preferences* → *Settings* → *Speech* → *Rate*. Pengguna berpengalaman biasanya memakai kecepatan jauh lebih tinggi daripada default.
 
-## 2. Menjalankan Equadoc
+## 2. Menjalankan EqualDoc
 
 Pilih salah satu cara:
 
@@ -65,7 +65,7 @@ Untuk masuk, pakai tombol akun demo di halaman `/login`. Pilih peran **Student**
 | Tombol | Lompat ke |
 |---|---|
 | `H` | Heading berikutnya |
-| `1`–`6` | Heading level 1–6 (di Equadoc: `2` = per slide) |
+| `1`–`6` | Heading level 1–6 (di EqualDoc: `2` = per slide) |
 | `D` | Landmark berikutnya (header, nav, main) |
 | `K` | Link berikutnya |
 | `B` | Tombol berikutnya |
@@ -96,7 +96,7 @@ Untuk masuk, pakai tombol akun demo di halaman `/login`. Pilih peran **Student**
 
 `Enter` atau `Space` pada "Speaker Notes", "LaTeX Source", atau "Detailed Visual Breakdown" untuk membuka atau menutup isinya.
 
-## 5. Shortcut bawaan Equadoc
+## 5. Shortcut bawaan EqualDoc
 
 | Shortcut | Halaman | Fungsi |
 |---|---|---|

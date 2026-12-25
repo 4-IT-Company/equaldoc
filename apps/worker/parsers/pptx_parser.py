@@ -1,7 +1,7 @@
 """
 Deterministic OpenXML (.pptx) Structural Inspector & AST Extractor.
 
-Implements Equadoc SSOT Section 11.1 & ADR-003:
+Implements EqualDoc SSOT Section 11.1 & ADR-003:
 - Parses presentation.xml for canonical slide order & canvas dimensions.
 - Strictly excludes <mc:Fallback> to prevent duplicate equations/text.
 - Traverses <p:grpSp> recursively in visual reading order.

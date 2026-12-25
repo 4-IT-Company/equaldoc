@@ -1,5 +1,5 @@
 /**
- * Centralized typed route map for Equadoc's 10 MVP routes.
+ * Centralized typed route map for EqualDoc's 10 MVP routes.
  */
 export const ROUTES = {
   home: "/",

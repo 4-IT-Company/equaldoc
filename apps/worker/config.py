@@ -1,5 +1,5 @@
 """
-Configuration settings for Equadoc Worker Service.
+Configuration settings for EqualDoc Worker Service.
 """
 
 from pathlib import Path

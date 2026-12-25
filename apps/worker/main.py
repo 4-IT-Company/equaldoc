@@ -1,5 +1,5 @@
 """
-Equadoc Worker Service
+EqualDoc Worker Service
 ----------------------
 FastAPI microservice for document inspection, OpenXML formula extraction,
 PyMuPDF visual inspection, and selective Gemini vision drafting.
@@ -32,7 +32,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("equadoc-worker")
 
 app = FastAPI(
-    title="Equadoc Document Parser & Vision Worker",
+    title="EqualDoc Document Parser & Vision Worker",
     version="1.0.0",
     description="Inspects PPTX/PDF documents, extracts OMML/MathML, and drafts alt-text.",
 )

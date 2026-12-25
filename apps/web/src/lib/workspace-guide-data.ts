@@ -44,7 +44,7 @@ export interface PageGuideMeta {
 }
 
 /**
- * Tailored quick-start handbooks for all 4 Equadoc roles (synced with demo-auth.ts).
+ * Tailored quick-start handbooks for all 4 EqualDoc roles (synced with demo-auth.ts).
  */
 export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
   assistant: {
@@ -64,7 +64,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Upload & Inspect Slides",
         detail:
-          "Add .pptx or .pdf decks inside any course so Equadoc extracts equations, diagrams, and slide headings cleanly.",
+          "Add .pptx or .pdf decks inside any course so EqualDoc extracts equations, diagrams, and slide headings cleanly.",
       },
       {
         title: "Verify Side-by-Side",

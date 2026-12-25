@@ -10,7 +10,7 @@ export interface RightFloatingWingProps extends FloatingWingProps {
 }
 
 /**
- * Right Floating Flank (1:1 Equadoc visual hierarchy, deterministic Temml MathML
+ * Right Floating Flank (1:1 EqualDoc visual hierarchy, deterministic Temml MathML
  * flashcard stack, and tilt geometry, upgraded with Tactile Editorial spring
  * entrance, asynchronous idle float, and 1:1 draggable physics).
  *

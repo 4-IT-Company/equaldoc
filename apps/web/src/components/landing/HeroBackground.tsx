@@ -2,7 +2,7 @@ import type { CSSProperties } from "react";
 
 /**
  * Subtle structural grid, warm paper-to-white radial spotlight,
- * and left-flank concentric halftone dot cluster in Equadoc Ocean Teal (#0B5D6B)
+ * and left-flank concentric halftone dot cluster in EqualDoc Ocean Teal (#0B5D6B)
  * with a Radial Soundwave Ripple animation (inner-to-outer acoustic pulse).
  */
 

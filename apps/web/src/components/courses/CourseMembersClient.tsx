@@ -900,7 +900,7 @@ export function CourseMembersClient({
               </div>
               <p className="mt-2 text-pretty text-[0.8125rem] leading-[1.5] text-[#5C646D]">
                 Aligned with UU PDP No. 27/2022. Access is governed strictly by
-                functional classroom roles—Equadoc stores zero medical records
+                functional classroom roles—EqualDoc stores zero medical records
                 or disability status flags.
               </p>
 

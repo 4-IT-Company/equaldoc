@@ -21,11 +21,11 @@ export async function generateMetadata({
   const { courseId } = await params;
   const course = await findServerCourseOrNull(courseId);
   if (!course) {
-    return { title: "Workspace Not Found | Equadoc" };
+    return { title: "Workspace Not Found | EqualDoc" };
   }
 
   return {
-    title: `${course.courseCode}: ${course.courseName} | Equadoc`,
+    title: `${course.courseCode}: ${course.courseName} | EqualDoc`,
     description: `Manage lecture decks, WCAG 2.2 AA readiness, and accessibility remediation for ${course.courseCode}.`,
   };
 }
