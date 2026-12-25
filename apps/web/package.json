@@ -2,7 +2,7 @@
   "name": "equadoc-frontend",
   "version": "0.1.0",
   "private": true,
-  "description": "EqualDoc Frontend & Node.js MathML Validation Layer (STACK 2026 by GDGoC ITB)",
+  "description": "EqualDoc Frontend & Node.js MathML Validation Layer",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

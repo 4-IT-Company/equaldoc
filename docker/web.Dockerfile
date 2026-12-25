@@ -14,7 +14,7 @@ COPY apps/web/ ./
 COPY evidence/pilot-formula/artifacts/synthetic_stem_demo.pptx ./samples/synthetic_stem_demo.pptx
 COPY evidence/pilot-formula/artifacts/synthetic_stem_demo.pdf ./samples/synthetic_stem_demo.pdf
 
-# Ensure offline stage defaults baked into client build (no Supabase URL leaked/inlined)
+# Ensure offline defaults baked into client build (no Supabase URL leaked/inlined)
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_ENABLE_DEMO_SWITCHER=true \
     NEXT_PUBLIC_DEMO_FALLBACK_MODE=true \

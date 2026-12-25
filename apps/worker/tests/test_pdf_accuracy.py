@@ -1,4 +1,4 @@
-"""Accuracy tests for the document-first PDF parser (FINAL_READINESS Section B)."""
+"""Accuracy tests for the document-first PDF parser."""
 
 import io
 

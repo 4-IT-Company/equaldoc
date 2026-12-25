@@ -1,5 +1,5 @@
 """
-Generates 100% original, copyright-safe synthetic STEM assets for Equadoc Semifinal:
+Generates 100% original, copyright-safe synthetic STEM assets for EqualDoc:
 1. evidence/pilot-formula/artifacts/synthetic_stem_demo.pptx (10 slides)
 2. evidence/pilot-formula/artifacts/synthetic_stem_demo.pdf (counterpart with bitmap/corrupted math)
 3. evidence/pilot-formula/benchmark_50_equations.json (55 diverse STEM OMML equations for F-18)

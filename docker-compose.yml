@@ -51,7 +51,7 @@ services:
       DEMO_LOGIN_ENABLED: "true"
       NEXT_PUBLIC_ENABLE_DEMO_SWITCHER: "true"
       NEXT_PUBLIC_DEMO_FALLBACK_MODE: "true"
-      # Explicitly unset Supabase in offline stage mode so JSON persistence activates cleanly
+      # Explicitly unset Supabase in offline mode so JSON persistence activates cleanly
       NEXT_PUBLIC_SUPABASE_URL: ""
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ""
       SUPABASE_SERVICE_ROLE_KEY: ""

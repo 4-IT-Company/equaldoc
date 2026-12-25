@@ -2,8 +2,8 @@
 
 > **Dari:** Rayka Dharma Pranandita (Role 4 — MVP Dev B: Document Parser & Vision Pipeline)  
 > **Untuk:** Rayhan Agnan Kusuma (Role 3 — MVP Dev A: Next.js Frontend, Supabase Auth/DB, & Node.js Temml Validator)  
-> **Tanggal:** 21 November 2026 *(Siap integrasi menuju MVP Freeze 23 Nov 2026)*  
-> **Acuan:** [Equadoc.md](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/docs/ssot/Equadoc.md) | [FLOW.md](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/docs/ssot/FLOW.md) | [JOBDESK.md](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/docs/ssot/JOBDESK.md)
+> **Tanggal:** 21 November 2026  
+> **Acuan:** [EqualDoc.md](../../docs/ssot/EqualDoc.md) | [FLOW.md](../../docs/ssot/FLOW.md)
 
 ---
 
@@ -16,10 +16,10 @@ Seluruh layanan backend Python FastAPI di `apps/worker/` beserta korpus uji sint
 - **Vision LLM Selektif (`gemini-2.5-flash` + Cache `SHA-256`):** Prinsip *Pay-Only-for-Gaps* (hanya dipanggil untuk `missing_alt` non-dekoratif dan `formula_bitmap`), dilengkapi **persistent disk cache** (`apps/worker/.cache/vision_cache.json`) serta mode **`mock`** otomatis jika `GEMINI_API_KEY` kosong agar UI dapat dibangun gratis dan deterministik.
 - **Hasil Pengujian Terverifikasi:**
   - `17 / 17` unit & API integration tests lulus (`pytest apps/worker/tests -v`).
-  - `55 / 55 (100%)` persamaan uji sintetis (`N >= 50` untuk `F-18`) lolos kompilasi `temml@^0.11.0` di Node.js ([benchmark_results.json](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/evidence/pilot-formula/benchmark_results.json)).
+  - `55 / 55 (100%)` persamaan uji sintetis (`N >= 50` untuk `F-18`) lolos kompilasi `temml@^0.11.0` di Node.js ([benchmark_results.json](../../evidence/pilot-formula/benchmark_results.json)).
   - `20` deck kuliah nyata (`772` slide, `243` rumus `<m:oMath>`) ter-parse dengan **0 crash** dan **243 / 243 (100%)** lolos kompilasi Temml.
 
-Referensi detail worker: [apps/worker/README.md](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/apps/worker/README.md) & [apps/worker/schemas.py](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/apps/worker/schemas.py).
+Referensi detail worker: [apps/worker/README.md](../../apps/worker/README.md) & [apps/worker/schemas.py](../../apps/worker/schemas.py).
 
 ---
 
@@ -163,7 +163,7 @@ Cek kesiapan service dan provider Vision yang aktif (`"mock"` atau `"gemini"`):
 ```
 
 ### 3) `POST /worker/retry-formula` (`application/json`)
-Dipanggil oleh Next.js (`POST /api/math/validate`) ketika `Temml.renderToString()` gagal pada percobaan pertama (**maks. 1× retry** sesuai `Equadoc.md` §11.2):
+Dipanggil oleh Next.js (`POST /api/math/validate`) ketika `Temml.renderToString()` gagal pada percobaan pertama (**maks. 1× retry** sesuai `EqualDoc.md` §11.2):
 - **Request:**
 ```json
 {
@@ -185,9 +185,9 @@ Dipanggil oleh Next.js (`POST /api/math/validate`) ketika `Temml.renderToString(
 }
 ```
 
-### 4) `POST /worker/extract-chart` (`multipart/form-data`) — *Final Day Stub (`P1-01`)*
+### 4) `POST /worker/extract-chart` (`multipart/form-data`) — *Stub (`P1-01`)*
 - Form fields: `document_id`, `slide_index`, `chart_image`.
-- Saat ini mengembalikan stub `{"document_id", "slide_index", "caption", "headers", "rows", "status": "stub_p1_01"}` untuk diimplementasikan saat **Final Day Build Session (16 Des 2026)**.
+- Saat ini mengembalikan stub `{"document_id", "slide_index", "caption", "headers", "rows", "status": "stub_p1_01"}` untuk diimplementasikan kemudian.
 
 ---
 
@@ -356,7 +356,7 @@ export interface RetryFormulaResponse {
    - Lakukan *hydration* dari `slides[]` AST + seluruh `fixes` terverifikasi:
      - `block_type === "heading"` → `<h2 id="slide-{slide_index}">` (pakai `draft_heading` terverifikasi jika dulunya `missing_title`).
      - `block_type === "paragraph"` → ganti setiap token `{{math:<element_id>}}` dengan inline `<math>` MathML tervalidasi (atau tombol `Copy LaTeX` bila perlu).
-     - `block_type === "math_block"` → bungkus `<figure class="equadoc-math-block">` + `<math display="block">` + tombol aksesibel `Copy LaTeX` (`Equadoc.md` §11.3).
+     - `block_type === "math_block"` → bungkus `<figure class="equadoc-math-block">` + `<math display="block">` + tombol aksesibel `Copy LaTeX` (`EqualDoc.md` §11.3).
      - `block_type === "image"` → lewati jika `is_decorative === true` (atau ditandai dekoratif saat review); selain itu render `<figure><img src="..." alt="{verified_alt_text}" /></figure>`.
      - `block_type === "table"` → render langsung `<table class="equadoc-data-table"><thead><tr><th scope="col">...` dari `headers` dan `rows`.
 
@@ -364,12 +364,12 @@ export interface RetryFormulaResponse {
 
 ## 6. File Demo Sintetis Siap Pakai (Aman Hak Cipta)
 
-Gunakan dua file sintetis berikut untuk menguji alur Upload → Review → Read serta rekaman Video Semifinal (jangan gunakan berkas kuliah nyata untuk demo publik):
+Gunakan dua file sintetis berikut untuk menguji alur Upload → Review → Read serta rekaman video demo (jangan gunakan berkas kuliah nyata untuk demo publik):
 
-1. [synthetic_stem_demo.pptx](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/evidence/pilot-formula/artifacts/synthetic_stem_demo.pptx)
+1. [synthetic_stem_demo.pptx](../../evidence/pilot-formula/artifacts/synthetic_stem_demo.pptx)
    - **10 slide** (Kalkulus Integral, Kriptografi RSA/Diffie-Hellman, Aljabar Linear, Probabilitas, IoT Telemetry, & Tabel Perbandingan).
    - Mencakup **11 persamaan `<m:oMath>` native**, **1 slide tanpa judul semantik** (Slide 6), **3 diagram STEM unik** tanpa alt-text, **10 logo berulang** (otomatis `suggested_decorative: true`), **1 slide gambar tanpa teks isi** (Slide 9), dan **1 tabel native** (Slide 10).
-2. [synthetic_stem_demo.pdf](file:///d:/main/Documents/explore/competitions/ongoing/hackathons/stack/evidence/pilot-formula/artifacts/synthetic_stem_demo.pdf)
+2. [synthetic_stem_demo.pdf](../../evidence/pilot-formula/artifacts/synthetic_stem_demo.pdf)
    - **3 halaman** PDF warisan: Halaman 1 mengandung simulasi korupsi glyph `U+0DB1` (`න`) pada integral tentu, Halaman 2 mengandung rumus modular RSA + diagram, Halaman 3 berupa halaman gambar penuh (`image_only_slide`).
 
 ---
@@ -378,5 +378,5 @@ Gunakan dua file sintetis berikut untuk menguji alur Upload → Review → Read 
 
 - **`crop_image_base64` bernilai `null` pada `formula_omml`:** Untuk rumus `.pptx` native, tidak ada crop gambar dari PowerPoint; tampilkan `context_text` (kalimat/judul slide) di panel kiri `/review` dan editor LaTeX + live render Temml di panel kanan.
 - **Gambar `.wmf` / `.emf` tidak terdekode:** Pada kasus langka gambar vektor lama di `.pptx`, `crop_image_base64` bernilai `null` dengan `needs_manual_edit: true` dan `quality_note: "unsupported_vector_format:.wmf"`. Pastikan komponen `<img>` di `/review` memiliki fallback UI yang rapi saat `crop_image_base64` kosong.
-- **Endpoint Chart (`P1-01`):** `/worker/extract-chart` sengaja masih berstatus stub (`stub_p1_01`) dan baru dikerjakan saat **Final Day Build Session (16 Des 2026)**.
+- **Endpoint Chart (`P1-01`):** `/worker/extract-chart` sengaja masih berstatus stub (`stub_p1_01`) dan dikerjakan pada tahap berikutnya.
 - **Perbedaan versi minor `image` di demo vs produksi:** Saat ini `crop_image_base64` dikirim langsung dalam JSON `/worker/inspect` agar worker tetap *stateless*. Jika payload deck sangat besar nanti, upload crop ke Supabase Storage cukup dilakukan sekali oleh API route Next.js sebelum menyimpan row `issues`.

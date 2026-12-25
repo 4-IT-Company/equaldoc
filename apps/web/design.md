@@ -1,19 +1,19 @@
-# Equadoc Frontend Design System & Landing Page Blueprint (`design.md`)
+# EqualDoc Frontend Design System & Landing Page Blueprint (`design.md`)
 
-> **Dokumen Acuan Desain UI/UX Equadoc (STACK 2026)**  
-> Mengadopsi **100% tipografi, komposisi spasial, dan tata letak** dari gambar referensi landing page pilihan, yang dipadukan dengan **skema warna identitas Equadoc (Editorial Ocean Teal & Warm Paper)** serta standar aksesibilitas **WCAG 2.2 Level AA**.
+> **Dokumen Acuan Desain UI/UX EqualDoc**  
+> Mengadopsi **100% tipografi, komposisi spasial, dan tata letak** dari gambar referensi landing page pilihan, yang dipadukan dengan **skema warna identitas EqualDoc (Editorial Ocean Teal & Warm Paper)** serta standar aksesibilitas **WCAG 2.2 Level AA**.
 
 ---
 
 ## 1. Analisis Forensik Referensi & Prinsip Adaptasi
 
-| Aspek Visual | Di Gambar Referensi | Adaptasi di Equadoc (1:1 Layout & Font, Warna Equadoc) |
+| Aspek Visual | Di Gambar Referensi | Adaptasi di EqualDoc (1:1 Layout & Font, Warna EqualDoc) |
 |---|---|---|
 | **Font Utama** | **Plus Jakarta Sans** *(Geometric-Humanist Sans dengan ciri khas huruf `a` dua tingkat dan huruf `g` satu tingkat terbuka, x-height tinggi, tracking rapat)* | **Plus Jakarta Sans** (`700 Bold` untuk Headline, `600 SemiBold` untuk Tombol/Label, `500 Medium` untuk Subheadline). Ditambah **IBM Plex Mono** khusus untuk blok sintaks LaTeX di dalam aplikasi. |
 | **Tata Letak Hero** | **3-Zone Symmetrical Framing:** Kolom tengah terpusat (Logo bulat melayang → Headline 2 baris → Subheadline 1 baris → 2 Tombol CTA) diapit oleh **3 kartu melayang miring di kiri** dan **3 kartu melayang miring di kanan**. | **100% Identik.** Posisi koordinat, kemiringan derajat rotasi (`rotate`), ukuran kartu, bayangan (*elevation shadow*), pola *halftone dots* kiri bawah, dan garis grid latar belakang dipertahankan persis sama. |
 | **Warna Aksen Utama** | Ungu elektrik (`#6E3FF3`) | **Deep Ocean Teal (`#0B5D6B`)** untuk tombol utama, kata kunci headline kedua, kartu kiri-bawah, pola *halftone dots*, dan aksen ikon vektor. |
 | **Latar Belakang** | Putih terang dengan grid tipis (`1px`) yang memudar secara radial di bagian tengah. | **Warm Alabaster / Paper (`#F7F5F0` menuju `#FFFFFF` di pusat hero)** dengan garis grid struktural tipis (`1px solid rgba(22, 24, 26, 0.04)`). |
-| **Logo Tengah Atas** | Lencana lingkaran putih melayang (`68px × 68px`) dengan ikon heksagonal ungu di tengah. | **Logo Placeholder Equadoc (`68px × 68px`)** dengan bayangan lembut bertinta teal dan komponen `<LogoPlaceholder />` yang siap diganti 1-klik saat logo final selesai. |
+| **Logo Tengah Atas** | Lencana lingkaran putih melayang (`68px × 68px`) dengan ikon heksagonal ungu di tengah. | **Logo Placeholder EqualDoc (`68px × 68px`)** dengan bayangan lembut bertinta teal dan komponen `<LogoPlaceholder />` yang siap diganti 1-klik saat logo final selesai. |
 
 ---
 
@@ -53,9 +53,9 @@ export const fontMono = IBM_Plex_Mono({
 
 ---
 
-## 3. Skema Warna Equadoc (Color Tokens)
+## 3. Skema Warna EqualDoc (Color Tokens)
 
-Menggantikan warna ungu pada gambar referensi dengan palet **Equadoc Proofreading & Ocean Teal** yang memenuhi kontras **WCAG 2.2 Level AA**:
+Menggantikan warna ungu pada gambar referensi dengan palet **EqualDoc Proofreading & Ocean Teal** yang memenuhi kontras **WCAG 2.2 Level AA**:
 
 ### 3.1. Warna Permukaan & Tinta (Surfaces & Ink)
 * `--bg-canvas`: `#F7F5F0` *(Warm Paper — latar dasar aplikasi & tepi luar hero)*
@@ -134,8 +134,8 @@ Menggantikan warna ungu pada gambar referensi dengan palet **Equadoc Proofreadin
 
 ## 5. Spesifikasi Detail Setiap Elemen Hero
 
-### 5.1. Placeholder Logo Equadoc (Top-Center)
-Sesuai catatan Anda, logo dibuat sebagai komponen placeholder terisolasi (`components/brand/LogoPlaceholder.tsx`) agar mudah diganti ketika logo final Equadoc selesai:
+### 5.1. Placeholder Logo EqualDoc (Top-Center)
+Sesuai catatan Anda, logo dibuat sebagai komponen placeholder terisolasi (`components/brand/LogoPlaceholder.tsx`) agar mudah diganti ketika logo final EqualDoc selesai:
 * **Wadah Lingkaran (Outer Orb):**
   * Ukuran: `68px × 68px`, `border-radius: 9999px`
   * Background: `#FFFFFF`
@@ -246,7 +246,7 @@ Agar tampilan selalu rapi dan tidak bertabrakan di layar kecil:
 
 ---
 
-## 7. Kesinambungan ke 10 Route Aplikasi Equadoc
+## 7. Kesinambungan ke 10 Route Aplikasi EqualDoc
 
 Bahasa desain dari landing page ini diteruskan secara konsisten ke seluruh route aplikasi yang telah dikunci:
 
@@ -254,5 +254,5 @@ Bahasa desain dari landing page ini diteruskan secara konsisten ke seluruh route
 2. **Konsistensi Kartu & Border:** Sudut membulat `12px–16px`, border `1px solid #E4E2DC`, dan permukaan putih `#FFFFFF` di atas kanvas `#F7F5F0` dipakai pada panel **Side-by-Side Review** (`/courses/[courseId]/documents/[docId]/review`).
 3. **Konsistensi Chip Status:** Ketiga chip di Kartu Kanan-Bawah (`Flagged`, `Pending`, `Verified`) menjadi komponen badge status standar di halaman **Document Overview** (`/documents/[docId]`) dan **Student Flags Queue** (`/flags`).
 4. **Kepatuhan Aksesibilitas (WCAG 2.2 AA):**
-   * Seluruh kartu dekoratif melayang di landing page diberi atribut `aria-hidden="true"` agar pembaca layar (NVDA) langsung fokus membacakan judul utama, penjelasan Equadoc, dan kedua tombol CTA tanpa terganggu teks dekoratif miring.
+   * Seluruh kartu dekoratif melayang di landing page diberi atribut `aria-hidden="true"` agar pembaca layar (NVDA) langsung fokus membacakan judul utama, penjelasan EqualDoc, dan kedua tombol CTA tanpa terganggu teks dekoratif miring.
    * Mendukung `@media (prefers-reduced-motion: reduce)` untuk mematikan efek *floating animation* bagi pengguna sensitif gerak.
