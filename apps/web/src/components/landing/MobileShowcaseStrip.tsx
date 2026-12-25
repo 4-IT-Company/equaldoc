@@ -18,10 +18,10 @@ export function MobileShowcaseStrip() {
           </span>
           <div className="leading-none">
             <div className="text-[1.25rem] font-bold tracking-[-0.03em] text-[#16181A]">
-              831
+              87.5%
             </div>
             <div className="mt-1 text-[0.6875rem] font-medium text-[#5C646D]">
-              Equations in our audit
+              of audited images had no alt text
             </div>
           </div>
         </div>

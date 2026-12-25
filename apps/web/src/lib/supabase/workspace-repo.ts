@@ -509,7 +509,7 @@ function mapCourseRowToCard(
     }
   }
   if (!previewLatex && row.course_code.toUpperCase().startsWith("MA12")) {
-    previewLatex = String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{3} (4 - x^2)\,dx = \frac{19}{6}`;
+    previewLatex = String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{2} (4 - x^2)\,dx = \frac{19}{6}`;
   }
 
   return {
@@ -1379,11 +1379,21 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
     { onConflict: "id" }
   );
 
-  // 2. Check existing workspace snapshot once to avoid duplicate seeding
+  // 2. Check for existing demo courses. A demo persona may not belong to both
+  // (the lecturer is kept out of the private workspace), so look across all personas.
+  const allDemoEmails = params.demoAccounts.map((a) => a.email.trim().toLowerCase());
+  const lookupUserIds = [params.userId];
+  if (allDemoEmails.includes(cleanUserEmail)) {
+    const { data: personas } = await admin
+      .from("users")
+      .select("id")
+      .in("email", allDemoEmails);
+    for (const p of personas ?? []) lookupUserIds.push(String(p.id));
+  }
   const { data: memberLinks } = await admin
     .from("course_members")
     .select("course_id, courses(id, course_code)")
-    .eq("user_id", params.userId);
+    .in("user_id", lookupUserIds);
 
   let calcCourseId: string | null = null;
   let crypCourseId: string | null = null;

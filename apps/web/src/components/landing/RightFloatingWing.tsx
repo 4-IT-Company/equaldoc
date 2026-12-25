@@ -44,10 +44,10 @@ export function RightFloatingWing({
             </span>
             <div className="leading-none">
               <div className="text-[1.625rem] font-bold tracking-[-0.03em] text-[#16181A]">
-                831
+                87.5%
               </div>
               <div className="mt-1 text-[0.625rem] font-medium text-[#5C646D]">
-                Equations in our audit
+                of audited images had no alt text
               </div>
             </div>
           </div>
@@ -109,14 +109,14 @@ export function RightFloatingWing({
                   />
                 ) : (
                   <span className="font-mono text-xs">
-                    &int; 3x dx = 19/6
+                    A = 19/6
                   </span>
                 )}
               </div>
 
               <div className="flex w-full items-center justify-between text-[0.5625rem] font-medium text-[#5C646D]">
                 <span>Term-by-term speech</span>
-                <span className="font-semibold text-[#0A7A5B]">ID &bull; EN</span>
+                <span className="font-semibold text-[#0A7A5B]">MathML</span>
               </div>
             </div>
 

@@ -29,7 +29,7 @@ export const SAMPLE_STARTER_COURSE_TEMPLATE: CourseCardItem = {
   readinessScore: 0,
   status: "reviewing",
   previewKind: "calculus",
-  previewLatex: String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{3} (4 - x^2)\,dx = \frac{19}{6}`,
+  previewLatex: String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{2} (4 - x^2)\,dx = \frac{19}{6}`,
   featuredDocId: "",
 };
 

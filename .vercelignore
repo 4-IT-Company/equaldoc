@@ -1,0 +1,6 @@
+demo-out
+evidence
+docs
+apps/worker
+.env*
+**/.env*

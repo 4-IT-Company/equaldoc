@@ -1,8 +1,8 @@
 /**
- * P1-02: Deterministic Formula Risk Highlighter & Indonesian Structural Summarizer.
+ * P1-02: Deterministic Formula Risk Highlighter & Structural Summarizer.
  * Zero LLM calls — inspects LaTeX tokens instantaneously in browser and server
  * to alert assistants to visually confusable operators (-, ^, _, \le, \frac)
- * and generate concise Bahasa Indonesia mathematical structure previews.
+ * and generate concise plain-English structure previews.
  */
 
 export type FormulaRiskCategory =
@@ -20,7 +20,7 @@ export interface FormulaRiskToken {
   start: number;
   end: number;
   shortLabel: string;
-  guidanceId: string;
+  guidance: string;
 }
 
 export interface HighlightSegment {
@@ -29,7 +29,7 @@ export interface HighlightSegment {
 }
 
 export interface FormulaRiskAnalysis {
-  summaryId: string;
+  summary: string;
   tokens: FormulaRiskToken[];
   riskCount: number;
   countsByCategory: Record<FormulaRiskCategory, number>;
@@ -37,37 +37,37 @@ export interface FormulaRiskAnalysis {
 
 const RISK_META: Record<
   FormulaRiskCategory,
-  { shortLabel: string; guidanceId: string }
+  { shortLabel: string; guidance: string }
 > = {
   corrupted_glyph: {
-    shortLabel: "Glyph Korup",
-    guidanceId:
-      "Terdapat karakter PDF korup (mis. U+0DB1 න / U+FFFD) yang wajib diganti perintah LaTeX valid.",
+    shortLabel: "Corrupted glyph",
+    guidance:
+      "Contains a corrupted PDF character (such as U+0DB1 න or U+FFFD) that must be replaced with valid LaTeX.",
   },
   inequality: {
-    shortLabel: "Pertidaksamaan",
-    guidanceId:
-      "Operator \\le, \\ge, atau relasi rawan kehilangan garis bawah di scan PDF sehingga terbaca < / >.",
+    shortLabel: "Relation",
+    guidance:
+      "Symbols such as \\le and \\ge can lose their lower bar in a scanned PDF and read as < or >.",
   },
   fraction: {
-    shortLabel: "Pecahan",
-    guidanceId:
-      "Struktur pecahan (\\frac) rawan terpotong atau tertukar batas pembilang dan penyebutnya.",
+    shortLabel: "Fraction",
+    guidance:
+      "Check that the numerator and denominator are complete and not swapped.",
   },
   superscript: {
-    shortLabel: "Pangkat (^)",
-    guidanceId:
-      "Superskrip / pangkat (^) rawan turun sejajar atau terpotong angka eksponennya.",
+    shortLabel: "Superscript (^)",
+    guidance:
+      "Exponents and upper limits can drop to the baseline or lose digits.",
   },
   subscript: {
-    shortLabel: "Subskrip (_)",
-    guidanceId:
-      "Subskrip / indeks (_) atau batas bawah integral/sigma rawan tertukar.",
+    shortLabel: "Subscript (_)",
+    guidance:
+      "Indices and lower limits of integrals or sums can be swapped.",
   },
   minus_sign: {
     shortLabel: "Minus (-)",
-    guidanceId:
-      "Tanda minus (-) berukuran kecil pada scan sering hilang atau tertukar tanda tambah (+).",
+    guidance:
+      "Small minus signs in scans can disappear or be read as plus.",
   },
 };
 
@@ -94,7 +94,7 @@ function scanFormulaRiskTokens(latex: string): FormulaRiskToken[] {
       start,
       end,
       shortLabel: meta.shortLabel,
-      guidanceId: meta.guidanceId,
+      guidance: meta.guidance,
     });
   };
 
@@ -182,14 +182,14 @@ function skipWhitespace(str: string, idx: number): number {
 
 function cleanBoundLabel(raw: string): string {
   return raw
-    .replace(/\\infty/g, "tak hingga")
-    .replace(/\\alpha/g, "alfa")
+    .replace(/\\infty/g, "infinity")
+    .replace(/\\alpha/g, "alpha")
     .replace(/\\beta/g, "beta")
-    .replace(/\\theta/g, "teta")
+    .replace(/\\theta/g, "theta")
     .replace(/\\pi/g, "pi")
     .replace(/\\sigma/g, "sigma")
     .replace(/\\mu/g, "mu")
-    .replace(/\\to/g, " menuju ")
+    .replace(/\\to/g, " to ")
     .replace(/[{}\\]/g, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -210,24 +210,24 @@ function extractFirstFractionArgs(
 }
 
 /**
- * Produces a deterministic, concise Indonesian summary of a LaTeX expression's
+ * Produces a deterministic, concise plain-English summary of a LaTeX expression's
  * mathematical structure for quick human visual inspection & screen-reader fallback.
  */
-export function summarizeFormulaStructureId(latex: string): string {
+export function summarizeFormulaStructure(latex: string): string {
   const trimmed = latex.trim();
   if (!trimmed) {
-    return "Ekspresi LaTeX kosong.";
+    return "Empty LaTeX expression.";
   }
 
-  let kind = "Ekspresi matematika";
+  let kind = "Math expression";
   if (/\\equiv(?![a-zA-Z])/.test(trimmed) || /\\pmod(?![a-zA-Z])/.test(trimmed)) {
-    kind = "Kongruensi modulo";
+    kind = "Modular congruence";
   } else if (
     /\\(?:leq?|geq?|neq)(?![a-zA-Z])|[<>≤≥≠]/.test(trimmed)
   ) {
-    kind = "Pertidaksamaan";
+    kind = "Inequality";
   } else if (trimmed.includes("=")) {
-    kind = "Persamaan";
+    kind = "Equation";
   }
 
   const parts: string[] = [];
@@ -248,15 +248,15 @@ export function summarizeFormulaStructureId(latex: string): string {
     const numHasSum = /\\sum(?![a-zA-Z])/.test(firstFrac.numerator);
     const denHasSqrt = /\\sqrt(?![a-zA-Z])/.test(firstFrac.denominator);
     if (numHasInt) {
-      parts.push("pecahan dengan integral pada pembilang");
+      parts.push("a fraction with an integral in the numerator");
     } else if (numHasSum) {
-      parts.push("pecahan dengan notasi sigma pada pembilang");
+      parts.push("a fraction with a sum in the numerator");
     } else if (denHasSqrt) {
-      parts.push("pecahan dengan akar kuadrat pada penyebut");
+      parts.push("a fraction with a square root in the denominator");
     } else if (fracCount > 1) {
-      parts.push(`${fracCount} pecahan`);
+      parts.push(`${fracCount} fractions`);
     } else {
-      parts.push("pecahan");
+      parts.push("a fraction");
     }
   }
 
@@ -266,68 +266,68 @@ export function summarizeFormulaStructureId(latex: string): string {
   );
   if (intCount > 0) {
     if (hasDoubleInt) {
-      parts.push("integral lipat dua");
+      parts.push("a double integral");
     } else if (definiteIntMatch && intCount === 1) {
       const low = cleanBoundLabel(definiteIntMatch[1]);
       const high = cleanBoundLabel(definiteIntMatch[2]);
       if (low && high && low.length <= 14 && high.length <= 14) {
-        parts.push(`integral tentu batas ${low} sampai ${high}`);
+        parts.push(`a definite integral from ${low} to ${high}`);
       } else {
-        parts.push("integral tentu");
+        parts.push("a definite integral");
       }
     } else if (intCount > 1) {
-      parts.push(`${intCount} integral tentu`);
+      parts.push(`${intCount} integrals`);
     } else if (/\\int_/.test(trimmed)) {
-      parts.push("integral tentu");
+      parts.push("a definite integral");
     } else {
-      parts.push("integral tak tentu");
+      parts.push("an indefinite integral");
     }
   }
 
-  if (hasSum) parts.push("notasi sigma");
-  if (hasLim) parts.push("limit fungsi");
+  if (hasSum) parts.push("a sum");
+  if (hasLim) parts.push("a limit");
   if (hasSqrt && !(firstFrac && /\\sqrt/.test(firstFrac.denominator))) {
-    parts.push("akar kuadrat");
+    parts.push("a square root");
   }
   if (hasExp) {
     if (/\\exp.*?-|\^\{-[^}]*\}|\^-[a-zA-Z0-9]/.test(trimmed)) {
-      parts.push("fungsi eksponensial pangkat negatif");
+      parts.push("an exponential with a negative exponent");
     } else {
-      parts.push("fungsi eksponensial");
+      parts.push("an exponential");
     }
   }
-  if (hasTrig) parts.push("fungsi trigonometri");
-  if (hasVector) parts.push("operator vektor/turunan");
+  if (hasTrig) parts.push("a trigonometric function");
+  if (hasVector) parts.push("vectors or derivatives");
 
   const hasNeg = /(?:^|[^\\])-(?!>)/.test(trimmed);
   const hasPow = /\^/.test(trimmed);
   const hasSub = /_/.test(trimmed);
   if (parts.length === 0) {
-    if (hasPow) parts.push("ekspresi berpangkat");
-    if (hasSub) parts.push("variabel berindeks subskrip");
-    if (hasNeg) parts.push("operator pengurangan/negatif");
+    if (hasPow) parts.push("exponents");
+    if (hasSub) parts.push("subscripts");
+    if (hasNeg) parts.push("a minus sign");
   } else {
     const extras: string[] = [];
-    if (hasPow && !parts.some((p) => p.includes("pangkat"))) {
-      extras.push("pangkat");
+    if (hasPow && !parts.some((p) => p.includes("exponent"))) {
+      extras.push("exponents");
     }
-    if (hasSub && intCount === 0 && !hasSum) extras.push("subskrip");
-    if (hasNeg && !parts.some((p) => p.includes("negatif"))) {
-      extras.push("tanda minus");
+    if (hasSub && intCount === 0 && !hasSum) extras.push("subscripts");
+    if (hasNeg && !parts.some((p) => p.includes("negative"))) {
+      extras.push("a minus sign");
     }
     if (extras.length > 0 && parts.length <= 2) {
-      parts.push(extras.join(" & "));
+      parts.push(extras.join(" and "));
     }
   }
 
   const hasCorrupt = /[\u0DB1\uFFFD\uE000-\uF8FF]/.test(trimmed);
   const body =
     parts.length > 0
-      ? `${kind} memuat ${parts.join(", ")}`
-      : `${kind} aljabar standar`;
+      ? `${kind} with ${parts.join(", ")}`
+      : `${kind} with no special structure`;
 
   return hasCorrupt
-    ? `${body} (Peringatan: masih mengandung glyph PDF korup — wajib diperbaiki)`
+    ? `${body} (Warning: still contains corrupted PDF characters that must be fixed)`
     : body;
 }
 
@@ -382,7 +382,7 @@ export function analyzeFormulaRisk(latex: string): FormulaRiskAnalysis {
   }
 
   return {
-    summaryId: summarizeFormulaStructureId(latex),
+    summary: summarizeFormulaStructure(latex),
     tokens,
     riskCount: tokens.length,
     countsByCategory,

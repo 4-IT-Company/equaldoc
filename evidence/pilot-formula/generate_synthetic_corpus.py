@@ -62,7 +62,7 @@ def build_benchmark_equations() -> list[dict]:
     specs = [
         # Calculus & Analysis (12)
         ("calc_01", "Calculus", r"<m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>0</m:t></m:r></m:sub><m:sup><m:r><m:t>1</m:t></m:r></m:sup><m:e><m:r><m:t>3x dx</m:t></m:r></m:e></m:nary><m:r><m:t>=</m:t></m:r><m:f><m:num><m:r><m:t>3</m:t></m:r></m:num><m:den><m:r><m:t>2</m:t></m:r></m:den></m:f>"),
-        ("calc_02", "Calculus", r"<m:r><m:t>L=</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>1</m:t></m:r></m:sub><m:sup><m:r><m:t>3</m:t></m:r></m:sup><m:e><m:d><m:e><m:r><m:t>4-</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:d><m:r><m:t>dx=</m:t></m:r><m:f><m:num><m:r><m:t>19</m:t></m:r></m:num><m:den><m:r><m:t>6</m:t></m:r></m:den></m:f></m:e></m:nary>"),
+        ("calc_02", "Calculus", r"<m:r><m:t>L=</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>1</m:t></m:r></m:sub><m:sup><m:r><m:t>2</m:t></m:r></m:sup><m:e><m:d><m:e><m:r><m:t>4-</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup></m:e></m:d><m:r><m:t>dx=</m:t></m:r><m:f><m:num><m:r><m:t>5</m:t></m:r></m:num><m:den><m:r><m:t>3</m:t></m:r></m:den></m:f></m:e></m:nary>"),
         ("calc_03", "Calculus", r"<m:r><m:t>V=π</m:t></m:r><m:nary><m:naryPr><m:chr m:val='∫'/></m:naryPr><m:sub><m:r><m:t>-1</m:t></m:r></m:sub><m:sup><m:r><m:t>0</m:t></m:r></m:sup><m:e><m:sSup><m:e><m:d><m:e><m:r><m:t>2x</m:t></m:r></m:e></m:d></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>dx</m:t></m:r></m:e></m:nary>"),
         ("calc_04", "Calculus", r"<m:limLow><m:e><m:r><m:t>lim</m:t></m:r></m:e><m:lim><m:r><m:t>x→0</m:t></m:r></m:lim></m:limLow><m:f><m:num><m:func><m:fName><m:r><m:t>sin</m:t></m:r></m:fName><m:e><m:r><m:t>x</m:t></m:r></m:e></m:func></m:num><m:den><m:r><m:t>x</m:t></m:r></m:den></m:f><m:r><m:t>=1</m:t></m:r>"),
         ("calc_05", "Calculus", r"<m:f><m:num><m:r><m:t>dy</m:t></m:r></m:num><m:den><m:r><m:t>dx</m:t></m:r></m:den></m:f><m:r><m:t>=3</m:t></m:r><m:sSup><m:e><m:r><m:t>x</m:t></m:r></m:e><m:sup><m:r><m:t>2</m:t></m:r></m:sup></m:sSup><m:r><m:t>+2x-1</m:t></m:r>"),
@@ -143,7 +143,7 @@ def build_synthetic_pptx(out_path: Path, eq_specs: list[dict]) -> None:
 
     # 10 synthetic slides
     slides_meta = [
-        ("Equadoc STEM Accessibility Demo", "Original synthetic courseware covering Calculus, Cryptography, and Embedded Systems.", None),
+        ("EqualDoc STEM Accessibility Demo", "Original synthetic courseware covering Calculus, Cryptography, and Embedded Systems.", None),
         ("Calculus: Definite Integral Area", "Computing bounded region area between two curves:", calc_diag),
         ("Calculus: Volume of Revolution", "Disk and washer integration formulas:", None),
         ("Cryptography: Euler's Theorem & RSA", "Modular exponentiation foundations:", rsa_diag),
@@ -239,7 +239,7 @@ def build_synthetic_pdf(out_path: Path) -> None:
     p1.insert_text((48, 105), "Consider the total bounded area L = L1 + L2:", fontsize=13)
     p1.insert_htmlbox(
         pymupdf.Rect(64, 125, 660, 170),
-        '<p style="font-size:15px;">L = L1 + L2 = &#x0DB1; 0 1 3x dx + &#x0DB1; 1 3 (4 - x&#x00B2;) dx = 19/6</p>',
+        '<p style="font-size:15px;">L = L1 + L2 = &#x0DB1; 0 1 3x dx + &#x0DB1; 1 2 (4 - x&#x00B2;) dx = 19/6</p>',
     )
     p1.insert_image(pymupdf.Rect(48, 190, 520, 440), stream=calc_diag)
 

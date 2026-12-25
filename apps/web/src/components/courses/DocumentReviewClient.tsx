@@ -1663,20 +1663,20 @@ export function DocumentReviewClient({
                         </p>
                       </div>
 
-                      {/* P1-02 Indonesian Formula Structure Summary & Risk Token Highlighter */}
+                      {/* Formula Structure Summary & Risk Token Highlighter */}
                       {formulaRisk && (
                         <div className="rounded-[10px] border border-[#0B5D6B]/20 bg-[#FAF9F5] px-3.5 py-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                               <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
-                              <span>Ringkasan Struktur &amp; Token Rawan (P1-02)</span>
+                              <span>Structure &amp; Easy-to-Misread Symbols</span>
                             </span>
                             <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                              {formulaRisk.riskCount} token rawan
+                              {formulaRisk.riskCount} to check
                             </span>
                           </div>
                           <p className="mt-1 text-[0.8125rem] font-semibold leading-[1.45] text-[#16181A]">
-                            {formulaRisk.summaryId}
+                            {formulaRisk.summary}
                           </p>
 
                           {formulaRisk.tokens.length > 0 && (
@@ -1692,7 +1692,7 @@ export function DocumentReviewClient({
                                           seg.riskToken!.end
                                         )
                                       }
-                                      title={seg.riskToken.guidanceId}
+                                      title={seg.riskToken.guidance}
                                       className={cn(
                                         "mx-0.5 inline-block cursor-pointer rounded px-1 py-0.5 font-bold underline decoration-dotted underline-offset-2",
                                         seg.riskToken.category === "corrupted_glyph"
@@ -1720,7 +1720,7 @@ export function DocumentReviewClient({
                                     onClick={() =>
                                       handleSelectRiskRange(tok.start, tok.end)
                                     }
-                                    title={tok.guidanceId}
+                                    title={tok.guidance}
                                     className={cn(
                                       "inline-flex min-h-[1.75rem] cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[0.6875rem] font-semibold transition-colors disabled:cursor-default",
                                       tok.category === "corrupted_glyph"

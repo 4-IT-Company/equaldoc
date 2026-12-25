@@ -1,5 +1,5 @@
 import type { DocumentInspectionItem } from "@/lib/mock-data";
-import { summarizeFormulaStructureId } from "@/lib/formula-risk";
+import { summarizeFormulaStructure } from "@/lib/formula-risk";
 import {
   buildSemanticTableHtml,
   escapeHtml,
@@ -67,12 +67,12 @@ function renderFormulaBundleHtml(latex: string, headingId: string): string {
     annotate: true,
   });
   const spokenPreview = buildMathCatSpeechPreview(latex);
-  const structureId = summarizeFormulaStructureId(latex);
+  const structureId = summarizeFormulaStructure(latex);
   return `<figure class="equadoc-math-block" aria-labelledby="${headingId}">
     <div class="eq-math-render">${compiled.mathml || `<code>${escapeHtml(latex)}</code>`}</div>
     <figcaption class="eq-spoken">
       <p aria-hidden="true"><strong>Spoken Readout Preview:</strong> &ldquo;${escapeHtml(spokenPreview)}&rdquo;</p>
-      <p class="eq-structure" lang="id"><strong>Ringkasan struktur:</strong> ${escapeHtml(structureId)}</p>
+      <p class="eq-structure"><strong>Structure:</strong> ${escapeHtml(structureId)}</p>
     </figcaption>
   </figure>
   <details class="eq-latex-details">

@@ -1323,7 +1323,7 @@ export function buildFallbackSamplePptxInspection(
       slide: 2,
       title: "Definite Integral & Fundamental Theorem of Calculus",
       id: "s2-omml-2",
-      latex: String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{3} (4 - x^2)\,dx = \frac{19}{6}`,
+      latex: String.raw`\int_{0}^{1} 3x\,dx + \int_{1}^{2} (4 - x^2)\,dx = \frac{19}{6}`,
       context: "Piecewise definite integral example from Week 1 lecture.",
     },
     {

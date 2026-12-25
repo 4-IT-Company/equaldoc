@@ -137,6 +137,7 @@ Audit kedua menggunakan `PyMuPDF` (`evidence/audit/audit_pdf.py`) mengevaluasi a
 1. **Korupsi Simbol Matematika pada Lapisan Teks (*Glyph Substitution Corruption*):**
    Tercatat **67 kemunculan** di mana simbol integral ($\int$) rusak menjadi karakter aksara Sinhala `න` (`U+0DB1`) dan struktur pecahan bertumpuk kehilangan garis pembagi. Contoh faktual pada Slide 8 *Bab 4 Aplikasi Integral Tertentu*:
    $$\int_0^1 3x \, dx + \int_1^3 (4 - x^2) \, dx = \frac{19}{6} \text{ sat luas}$$
+   (dikutip apa adanya dari slide; batas atas kedua seharusnya 2 agar hasilnya $\frac{19}{6}$)
    terekstraksi sebagai teks rusak:
    `𝐿= 𝐿1 + 𝐿2 = න 0 1 3𝑥𝑑𝑥+ න 1 3 4 −𝑥2 𝑑𝑥= 19 6 𝑠𝑎𝑡𝑙𝑢𝑎𝑠`
 2. **Deskripsi `/Alt` Linear Panjang yang Mustahil Dinavigasi Suku-demi-Suku:**
@@ -467,7 +468,7 @@ Setiap persamaan yang telah disetujui disuntikkan ke dalam templat HTML5 menggun
       <!-- Pohon Presentation MathML hasil kompilasi deterministik Temml -->
       <mrow><!-- ... elemen mrow, mfrac, munderover ... --></mrow>
       <annotation encoding="application/x-tex">
-        L = L_1 + L_2 = \int_0^1 3x\,dx + \int_1^3 (4 - x^2)\,dx = \frac{19}{6}\text{ sat luas}
+        L = L_1 + L_2 = \int_0^1 3x\,dx + \int_1^2 (4 - x^2)\,dx = \frac{19}{6}\text{ sat luas}
       </annotation>
     </semantics>
   </math>

@@ -70,7 +70,7 @@ import {
   useSyncedCourseWorkspace,
 } from "@/lib/demo-store";
 import { ROUTES } from "@/lib/routes";
-import { summarizeFormulaStructureId } from "@/lib/formula-risk";
+import { summarizeFormulaStructure } from "@/lib/formula-risk";
 import { ReaderReportRequestSchema } from "@/lib/schemas";
 import {
   buildUnifiedSlideReaderModel,
@@ -1145,7 +1145,8 @@ export function AccessibleReaderClient({
                 </h1>
 
                 <p className="mt-2 font-mono text-[0.75rem] text-[#5C646D]">
-                  {doc.fileName} &bull; {doc.slideCount} Slides &bull;{" "}
+                  {doc.fileName} &bull; {doc.slideCount}{" "}
+                  {readerModel.mode === "full_slides" ? "Slides" : "Excerpted Slides"} &bull;{" "}
                   {doc.equationsTotal} MathML Equations &bull; {doc.imagesTotal}{" "}
                   Described Figures
                 </p>
@@ -1318,7 +1319,6 @@ export function AccessibleReaderClient({
                               &ldquo;{buildMathCatSpeechPreview(opts.latex)}&rdquo;
                             </p>
                             <p
-                              lang="id"
                               className={cn(
                                 "mt-1.5 border-t pt-1.5 text-[0.75rem]",
                                 highContrast
@@ -1327,9 +1327,9 @@ export function AccessibleReaderClient({
                               )}
                             >
                               <span className="font-semibold text-[#16181A]">
-                                Ringkasan struktur:{" "}
+                                Structure:{" "}
                               </span>
-                              <span>{summarizeFormulaStructureId(opts.latex)}</span>
+                              <span>{summarizeFormulaStructure(opts.latex)}</span>
                             </p>
                           </div>
                         </figure>
@@ -2106,7 +2106,6 @@ export function AccessibleReaderClient({
                                 &rdquo;
                               </p>
                               <p
-                                lang="id"
                                 className={cn(
                                   "mt-1.5 border-t pt-1.5 text-[0.75rem]",
                                   highContrast
@@ -2115,9 +2114,9 @@ export function AccessibleReaderClient({
                                 )}
                               >
                                 <span className="font-semibold text-[#16181A]">
-                                  Ringkasan struktur:{" "}
+                                  Structure:{" "}
                                 </span>
-                                <span>{summarizeFormulaStructureId(item.latexOrText)}</span>
+                                <span>{summarizeFormulaStructure(item.latexOrText)}</span>
                               </p>
                             </div>
                           </figure>

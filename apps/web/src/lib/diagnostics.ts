@@ -24,10 +24,10 @@ const CORRUPTED_NOTE_PATTERN =
   /u\+0db1|න|sinhala|u\+fffd|replacement_char|private_use_area|linear_alt|linearized_alt|corrupted/i;
 
 const CORRUPTED_GLYPH_TAG_LABELS: Record<string, string> = {
-  "sinhala_integral_corruption_U+0DB1": "Simbol integral korup menjadi Sinhala 'න' (U+0DB1)",
-  "replacement_char_U+FFFD": "Karakter tak terbaca U+FFFD pada lapisan teks PDF",
-  private_use_area_glyph: "Glyph matematika Private Use Area (U+E000..F8FF) rusak",
-  linearized_long_alt: "/Alt linear tak bisa dinavigasi per suku di pembaca layar",
+  "sinhala_integral_corruption_U+0DB1": "Integral sign corrupted into Sinhala 'න' (U+0DB1)",
+  "replacement_char_U+FFFD": "Unreadable character U+FFFD in the PDF text layer",
+  private_use_area_glyph: "Broken Private Use Area math glyph (U+E000..F8FF)",
+  linearized_long_alt: "Long linear /Alt text cannot be explored term by term in a screen reader",
 };
 
 function describeCorruptedGlyphs(glyphs: readonly string[]): string {
@@ -47,7 +47,7 @@ export function classifyIssueDiagnostic(
     return {
       tier: "verified",
       badgeLabel: "Clean",
-      reasonSummary: "Terverifikasi & siap baca di HTML5 Reader.",
+      reasonSummary: "Verified and ready in the accessible reader.",
     };
   }
 
@@ -68,13 +68,13 @@ export function classifyIssueDiagnostic(
         reasonSummary = describeCorruptedGlyphs(glyphs);
       } else if (item.issueType === "image_only_slide") {
         reasonSummary =
-          "Halaman scan/gambar utuh tanpa teks semantik sehingga tidak bisa dibaca screen reader.";
+          "Full-page scan with no text, so a screen reader cannot read it.";
       } else if (!item.temmlCompilePassed) {
         reasonSummary =
-          "Draft LaTeX gagal kompilasi deterministik Temml dan wajib disunting.";
+          "The draft LaTeX does not compile and must be edited.";
       } else {
         reasonSummary =
-          "Elemen sumber terdeteksi rusak dan wajib diperbaiki sebelum publikasi.";
+          "The source element is corrupted and must be fixed before publishing.";
       }
     }
 
@@ -89,16 +89,16 @@ export function classifyIssueDiagnostic(
   if (!needsFixReason) {
     if (item.issueType === "chart_image") {
       needsFixReason =
-        "Grafik data belum memiliki tabel HTML semantik dan alt-text terverifikasi.";
+        "This chart has no verified data table and alt text yet.";
     } else if (isFormulaIssue(item.issueType)) {
       needsFixReason =
-        "Persamaan matematika memerlukan verifikasi side-by-side per item.";
+        "This equation must be checked side by side with the original.";
     } else if (item.issueType === "missing_title") {
       needsFixReason =
-        "Slide belum memiliki landmark heading (<h2>) terverifikasi.";
+        "This slide has no verified heading yet.";
     } else {
       needsFixReason =
-        "Gambar/figur belum memiliki deskripsi alt-text terverifikasi.";
+        "This figure has no verified alt text yet.";
     }
   }
 

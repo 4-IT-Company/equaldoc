@@ -364,7 +364,7 @@ class VisionService:
         if prov == "mock":
             ctx_low = (context_text or "").lower()
             if "integral" in ctx_low or "luas" in ctx_low or "calculus" in ctx_low:
-                latex = r"\int_{0}^{1} 3x\,dx + \int_{1}^{3} (4 - x^{2})\,dx = \frac{19}{6}"
+                latex = r"\int_{0}^{1} 3x\,dx + \int_{1}^{2} (4 - x^{2})\,dx = \frac{19}{6}"
             elif "rsa" in ctx_low or "mod" in ctx_low or "kripto" in ctx_low:
                 latex = r"c_{i} \equiv m_{i}^{e} \pmod{n}"
             else:

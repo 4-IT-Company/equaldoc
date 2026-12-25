@@ -1,0 +1,13 @@
+{
+  "decks": 22,
+  "slides": 834,
+  "slides_without_title": 237,
+  "images": 457,
+  "images_without_alt": 400,
+  "slides_with_images_without_alt": 207,
+  "equations": 243,
+  "decks_with_equations": 3,
+  "decks_with_images_without_alt": 20,
+  "percent_images_without_alt": 87.5,
+  "percent_slides_without_title": 28.4
+}

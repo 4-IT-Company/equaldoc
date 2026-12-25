@@ -65,3 +65,5 @@ evidence/pilot-formula/artifacts/*.pptx
 
 # Supabase CLI state
 supabase/.temp/
+
+.vercel
