@@ -1417,7 +1417,7 @@ export function getMembersByCourseId(
     .replace(/[^a-z\s]/g, "")
     .trim()
     .split(/\s+/)
-    .slice(-1)[0] ?? "coordinator"}@itb.ac.id`;
+    .slice(-1)[0] ?? "coordinator"}@equaldoc.example`;
   const coordInitials = course.coordinator
     .replace(/^(Dr\.|Prof\.|Ir\.)\s*/i, "")
     .split(/\s+/)
@@ -1441,7 +1441,7 @@ export function getMembersByCourseId(
       id: `${courseId}-mem-evan`,
       courseId,
       fullName: "Evan Christian Nainggolan",
-      email: "evan.ta@itb.ac.id",
+      email: "evan.ta@equaldoc.example",
       initials: "EN",
       role: "assistant",
       permissionSummary: getRolePermissionSummary("assistant"),
@@ -1455,7 +1455,7 @@ export function getMembersByCourseId(
       id: `${courseId}-mem-rayhan`,
       courseId,
       fullName: "Rayhan Agnan Kusuma",
-      email: "rayhan.uld@itb.ac.id",
+      email: "rayhan.uld@equaldoc.example",
       initials: "RK",
       role: "volunteer",
       permissionSummary: getRolePermissionSummary("volunteer"),
@@ -1469,7 +1469,7 @@ export function getMembersByCourseId(
       id: `${courseId}-mem-naufal`,
       courseId,
       fullName: "Naufal Ardhana",
-      email: "naufal.lecturer@itb.ac.id",
+      email: "naufal.lecturer@equaldoc.example",
       initials: "NA",
       role: "lecturer",
       permissionSummary: getRolePermissionSummary("lecturer"),
@@ -1480,7 +1480,7 @@ export function getMembersByCourseId(
       id: `${courseId}-mem-rayka`,
       courseId,
       fullName: "Rayka Dharma Pranandita",
-      email: "rayka.student@itb.ac.id",
+      email: "rayka.student@equaldoc.example",
       initials: "RP",
       role: "student",
       permissionSummary: getRolePermissionSummary("student"),

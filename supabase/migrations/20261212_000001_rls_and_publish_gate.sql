@@ -55,13 +55,13 @@ BEGIN
   END IF;
 
   user_email := LOWER(TRIM(COALESCE(claims ->> 'email', '')));
-  IF user_email = 'naufal.lecturer@itb.ac.id' THEN
+  IF user_email = 'naufal.lecturer@equaldoc.example' THEN
     RETURN 'lecturer';
-  ELSIF user_email = 'evan.ta@itb.ac.id' THEN
+  ELSIF user_email = 'evan.ta@equaldoc.example' THEN
     RETURN 'assistant';
-  ELSIF user_email = 'rayhan.uld@itb.ac.id' THEN
+  ELSIF user_email = 'rayhan.uld@equaldoc.example' THEN
     RETURN 'volunteer';
-  ELSIF user_email = 'rayka.student@itb.ac.id' THEN
+  ELSIF user_email = 'rayka.student@equaldoc.example' THEN
     RETURN 'student';
   END IF;
 
@@ -574,7 +574,7 @@ BEGIN
       USING ERRCODE = 'P0002';
   END IF;
 
-  v_email := LOWER(TRIM(COALESCE(auth.jwt() ->> 'email', 'member@itb.ac.id')));
+  v_email := LOWER(TRIM(COALESCE(auth.jwt() ->> 'email', 'member@equaldoc.example')));
   v_full_name := COALESCE(
     NULLIF(TRIM(auth.jwt() -> 'user_metadata' ->> 'full_name'), ''),
     split_part(v_email, '@', 1),
@@ -851,6 +851,31 @@ GRANT EXECUTE ON FUNCTION public.has_unverified_blocking_formulas(uuid) TO authe
 GRANT EXECUTE ON FUNCTION public.join_course_by_invite_code(text, text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.submit_reader_flag(uuid, text, text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_course_member_by_email(uuid, text, text) TO authenticated;
+
+-- Trigger functions still fire without EXECUTE, so nobody needs to call them directly.
+REVOKE ALL ON FUNCTION public.enforce_course_workspace_mode_guard() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.enforce_document_publish_gate() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.enforce_accessible_output_publish_gate() FROM PUBLIC, anon, authenticated;
+
+-- RLS policies run these helpers as the caller, so `authenticated` needs EXECUTE.
+-- Stated explicitly: new Supabase projects may not grant it by default.
+GRANT EXECUTE ON FUNCTION public.get_jwt_global_role() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_course_workspace_mode(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_course_creator_self(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_manage_course_in_db(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_upload_to_course(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_review_in_course(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_publish_to_course(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_document_course_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_upload_for_document(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_review_for_document(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_publish_for_document(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_course_role_for_document(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_issue_course_member(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_upload_for_issue(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_review_for_issue(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.is_storage_path_course_member(text) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_write_storage_path(text) TO authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 4. Clean Out Legacy Permissive Policies & Enable RLS on All 8 Public Tables

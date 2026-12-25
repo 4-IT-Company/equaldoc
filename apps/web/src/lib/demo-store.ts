@@ -673,7 +673,7 @@ export function selectMembersByCourseId(
         id: `member-owner-${courseId}`,
         courseId,
         fullName: customCourse.coordinator,
-        email: "coordinator@itb.ac.id",
+        email: "coordinator@equaldoc.example",
         initials,
         role: "lecturer",
         permissionSummary: getRolePermissionSummary("lecturer"),

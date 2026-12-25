@@ -83,10 +83,10 @@ This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/eq
 
 ### Demo Accounts
 Open `/login` and click any of the **4 1-Click Demo Login** cards, or switch personas via the topbar demo switcher inside the workspace:
-- **Course Lecturer:** `naufal.lecturer@itb.ac.id`
-- **Teaching Assistant (TA):** `evan.ta@itb.ac.id`
-- **Peer Volunteer:** `rayhan.uld@itb.ac.id`
-- **Student Reader:** `rayka.student@itb.ac.id`
+- **Course Lecturer:** `naufal.lecturer@equaldoc.example`
+- **Teaching Assistant (TA):** `evan.ta@equaldoc.example`
+- **Peer Volunteer:** `rayhan.uld@equaldoc.example`
+- **Student Reader:** `rayka.student@equaldoc.example`
 
 *(Note: Personal accounts created via normal sign-up are isolated with a static role badge and blocked from switching into demo personas via `HTTP 403`.)*
 
@@ -104,7 +104,7 @@ See [./docker/README-OFFLINE.md](./docker/README-OFFLINE.md) for offline verific
 
 ### Option B: Local Development (Next.js + FastAPI + Supabase)
 
-1. **Database (Supabase Free Tier):** Execute [./supabase/migrations/20261212_000001_rls_and_publish_gate.sql](./supabase/migrations/20261212_000001_rls_and_publish_gate.sql) once in **Supabase Dashboard -> SQL Editor**, and ensure private Storage bucket `equadoc-slides` exists.
+1. **Database (Supabase Free Tier):** Run the files in [./supabase/migrations](./supabase/migrations) in filename order in **Supabase Dashboard -> SQL Editor**. The first creates the tables and the private `equadoc-slides` Storage bucket; the second adds the access rules and publish gate.
 2. **Python Worker (`apps/worker`):**
    ```bash
    cd apps/worker

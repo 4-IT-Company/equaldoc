@@ -1011,7 +1011,7 @@ export function CourseMembersClient({
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                placeholder="Filter name or @itb.ac.id..."
+                placeholder="Filter by name or email..."
                 className="min-h-[2.5rem] w-full rounded-[10px] border border-[#D4D1C9] bg-white py-1.5 pr-3 pl-9 text-[1rem] text-[#16181A] placeholder:text-[#5C646D] transition-colors focus:border-[#0B5D6B] sm:text-[0.875rem]"
               />
             </search>
@@ -1333,7 +1333,7 @@ export function CourseMembersClient({
                 }}
                 aria-invalid={inviteErrorField === "email" ? true : undefined}
                 aria-describedby={inviteError ? "invite-member-error" : undefined}
-                placeholder="e.g., dina.ta@itb.ac.id"
+                placeholder="e.g., dina.ta@equaldoc.example"
                 className="mt-1.5 min-h-[2.75rem] w-full rounded-[10px] border border-[#8A8882] bg-white px-3 py-2 text-[1rem] text-[#16181A] placeholder:text-[#5C646D] focus:border-[#0B5D6B] sm:text-[0.875rem]"
               />
             </div>

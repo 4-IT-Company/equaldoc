@@ -773,7 +773,7 @@ export async function loadSupabaseWorkspaceState(
   for (const m of typedMembers) {
     const u = unwrapSingle(m.users);
     const fullName = u?.full_name || "Campus Member";
-    const email = u?.email || "member@itb.ac.id";
+    const email = u?.email || "member@equaldoc.example";
     if (!membersByCourseId[m.course_id]) membersByCourseId[m.course_id] = [];
     membersByCourseId[m.course_id].push({
       id: m.user_id,
@@ -957,7 +957,7 @@ export async function getSupabaseCourseBundle(
       id: m.user_id,
       courseId,
       fullName,
-      email: u?.email || "member@itb.ac.id",
+      email: u?.email || "member@equaldoc.example",
       initials: deriveInitials(fullName),
       role: m.role,
       permissionSummary: getRolePermissionSummary(m.role),
@@ -2102,7 +2102,7 @@ export async function applySupabaseWorkspaceMutation(
         await supabase.from("users").upsert(
           {
             id: userId,
-            email: authRes?.user?.email || "member@itb.ac.id",
+            email: authRes?.user?.email || "member@equaldoc.example",
             full_name:
               mutation.course.coordinator ||
               String(authRes?.user?.user_metadata?.full_name || "Campus Member"),
