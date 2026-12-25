@@ -1,7 +1,7 @@
 """
 PDF Structural Inspector, Diagnostic Classifier & Math Region Cropper (PyMuPDF).
 
-Implements EqualDoc SSOT Section 11.1, Fact F-10 and FINAL_READINESS Section B:
+Implements EqualDoc SSOT Section 11.1 and Fact F-10:
 - Builds a document-first AST per page: title, sub-headings, paragraphs, semantic
   tables (``page.find_tables``), math blocks and figures, in reading order.
 - Labels every audited element ``corrupted`` / ``needs_fix`` / ``clean``:

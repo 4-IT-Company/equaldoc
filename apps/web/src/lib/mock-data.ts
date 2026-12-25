@@ -82,7 +82,7 @@ export interface CourseDocumentItem {
 
 /**
  * Seeded courses aligned 1:1 with the 4 STEM clusters (11 decks, 299 slides,
- * 831 OMML equations) verified in SSOT Section 3.3 (important/Equadoc.md).
+ * 831 OMML equations) verified in SSOT Section 3.3 (docs/ssot/EqualDoc.md).
  */
 export const INITIAL_COURSES: readonly CourseCardItem[] = [
   {

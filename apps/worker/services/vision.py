@@ -2,7 +2,7 @@
 Selective Multimodal Vision LLM Service & Persistent SHA-256 Disk Cache.
 
 Implements:
-- Pay-Only-for-Gaps (Equadoc.md Section 6.2): called ONLY for non-decorative
+- Pay-Only-for-Gaps (EqualDoc.md Section 6.2): called ONLY for non-decorative
   missing_alt and formula_bitmap gaps (never for PPTX native <m:oMath>).
 - SHA-256 Deduplication & Disk Cache (Risk R-05 & Offline Fallback R-03).
 - Gemini REST client (Google AI Studio Pay-As-You-Go) with structured JSON.
@@ -398,7 +398,7 @@ class VisionService:
         self, page_data_uri: str, image_sha256: Optional[str], context_text: str
     ) -> Tuple[Dict[str, Any], bool]:
         """
-        OCR + structure draft for scanned / image-only pages (FINAL_READINESS B).
+        OCR + structure draft for scanned / image-only pages.
         Returns ({text_blocks, alt_text, has_formula, latex, confidence}, was_cache_hit).
         """
         prov = self.provider

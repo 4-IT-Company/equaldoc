@@ -1,4 +1,4 @@
-# Frozen copy of apps/worker/parsers/pdf_parser.py at commit c5f8519 (Semifinal).
+# Frozen copy of apps/worker/parsers/pdf_parser.py at commit c5f8519.
 # Used only as the "Before" side of run_benchmark.py. Do not edit.
 """
 PDF Structural Inspector & Corrupted Math / Bitmap Cropper (PyMuPDF).

@@ -1,5 +1,5 @@
 """
-Pydantic v2 contracts aligned with EqualDoc SSOT (Equadoc.md Section 10) and FLOW.md.
+Pydantic v2 contracts aligned with EqualDoc SSOT (EqualDoc.md Section 10) and FLOW.md.
 """
 
 from typing import Any, Dict, List, Literal, Optional
@@ -22,7 +22,7 @@ ExtractionOrigin = Literal[
 
 WcagRef = Literal["1.1.1", "1.3.1", "2.4.2", "2.4.6"]
 
-# FINAL_READINESS Section B: per-element diagnostic class.
+# Per-element diagnostic class.
 DiagnosticStatus = Literal["corrupted", "needs_fix", "clean"]
 
 BlockType = Literal[

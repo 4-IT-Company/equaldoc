@@ -50,7 +50,7 @@ Form fields: `document_id` (string), `file_type` (`"pptx"` | `"pdf"`), `file` (b
 
 Returns `InspectionResult`:
 - `slides[]`: Ordered semantic slide AST (`heading`, `paragraph` with `{{math:element_id}}` inline tokens, `math_block`, `image`, `table`, `chart`) so `/api/documents/[docId]/publish` can assemble HTML5 + MathML directly without re-parsing the original file.
-- `issues[]`: Review queue items matching `Equadoc.md` §10 (`element_id`, `page_number`, `issue_type`, `wcag_ref`, `extraction_origin`, `region_meta` including `is_inline`/`complexity`/`paragraph_id`, `crop_image_base64` data URI, `draft_latex`, `draft_alt_text`, `draft_heading`, `suggested_decorative`, `needs_manual_edit`).
+- `issues[]`: Review queue items matching `EqualDoc.md` §10 (`element_id`, `page_number`, `issue_type`, `wcag_ref`, `extraction_origin`, `region_meta` including `is_inline`/`complexity`/`paragraph_id`, `crop_image_base64` data URI, `draft_latex`, `draft_alt_text`, `draft_heading`, `suggested_decorative`, `needs_manual_edit`).
 
 ### 3. `POST /worker/retry-formula` (`application/json`)
 Request:
@@ -149,5 +149,5 @@ Space's `README.md`. Set `GEMINI_API_KEY` as a Space **secret** and `VISION_PROV
 as variables. Never commit `.env`.
 
 ## Benchmarks
-- `evidence/pilot-pdf-accuracy/`: PDF parser Before (Semifinal) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`). `run_real_corpus.py` stress-tests a folder of real lecture files and records totals only, no file names (`REAL_CORPUS.md`: 48 files, 0 crashes; on the Word-exported modules, 32/32 typed equation lines found and 30/30 formula crops are real math, with the limits listed there).
+- `evidence/pilot-pdf-accuracy/`: PDF parser Before (`c5f8519`) vs After on a synthetic corpus with ground truth, plus aggregate numbers for one real deck (`RESULTS.md`). `run_real_corpus.py` stress-tests a folder of real lecture files and records totals only, no file names (`REAL_CORPUS.md`: 48 files, 0 crashes; on the Word-exported modules, 32/32 typed equation lines found and 30/30 formula crops are real math, with the limits listed there).
 - `evidence/pilot-formula/`: OMML → LaTeX → Temml, first attempt vs after one retry.

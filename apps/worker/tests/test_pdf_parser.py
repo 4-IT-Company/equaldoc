@@ -19,7 +19,7 @@ def test_inspect_pdf_corrupted_glyph_and_images():
     p1 = doc.new_page(width=612, height=792)
     p1.insert_text((50, 70), "Integral Calculus Lecture", fontsize=20)
     p1.insert_text((50, 130), "The area under the curve is computed below.", fontsize=12)
-    # Replicates F-10 corruption from Equadoc.md Slide 8 via insert_htmlbox (embeds U+0DB1 cleanly)
+    # Replicates F-10 corruption from EqualDoc.md Slide 8 via insert_htmlbox (embeds U+0DB1 cleanly)
     p1.insert_htmlbox(
         pymupdf.Rect(50, 165, 500, 215),
         '<p style="font-size:14px;">L = L1 + L2 = &#x0DB1; 0 1 3x dx = 19/6</p>',

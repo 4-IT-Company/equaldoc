@@ -28,7 +28,7 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# Environment Variables (Handbook Rule: Never commit secrets)
+# Environment Variables (never commit secrets)
 .env
 .env.*
 !.env.example

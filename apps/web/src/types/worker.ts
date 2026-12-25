@@ -1,6 +1,6 @@
 /**
  * TypeScript contracts aligned 1:1 with equadoc/apps/worker/schemas.py
- * (See equadoc/docs/handoff/DEV_B_TO_DEV_A.md Section 4).
+ * (See docs/handoff/DEV_B_TO_DEV_A.md Section 4).
  */
 
 import type { ChartTableData, IssueType, WcagRef } from "@/types/database";
@@ -19,7 +19,7 @@ export type BlockType =
   | "table"
   | "chart";
 
-/** FINAL_READINESS Section B per-element diagnostic class (worker >= feat/pdf-accuracy). */
+/** Per-element diagnostic class (worker >= feat/pdf-accuracy). */
 export type DiagnosticStatus = "corrupted" | "needs_fix" | "clean";
 
 export interface DiagnosticCounts {

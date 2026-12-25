@@ -1,6 +1,6 @@
 /**
  * EqualDoc Relational Data Model Types
- * Synced 1:1 with SSOT (important/Equadoc.md — Section 10 & ADR-005).
+ * Synced 1:1 with SSOT (docs/ssot/EqualDoc.md — Section 10 & ADR-005).
  * Privacy rule (UU PDP No. 27/2022): ZERO disability/medical status fields stored.
  */
 

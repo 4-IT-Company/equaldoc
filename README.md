@@ -4,7 +4,6 @@
 >
 > EqualDoc turns inaccessible lecture slides and PDFs into HTML5 and MathML that blind and low-vision students can read.
 
-[![STACK 2026 Finalist](https://img.shields.io/badge/STACK%202026-Top%2010%20Finalist-0B5D6B.svg)](https://instagram.com/gdgocitb)
 [![Standard](https://img.shields.io/badge/WCAG-2.2%20Level%20AA-0A7A5B.svg)](https://www.w3.org/WAI/standards-guidelines/wcag/)
 [![Format](https://img.shields.io/badge/Format-HTML5%20%2B%20MathML-16181A.svg)](https://www.w3.org/Math/)
 
@@ -12,7 +11,7 @@
 
 ## ConstructEd 2026
 
-This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). The same team originally built it as Equadoc for STACK 2026, where it was a Top 10 finalist. For ConstructEd it is renamed EqualDoc. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equaldoc/tree/pre-constructed-2026) tag existed before this entry.
+This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/equadoc), prepared for [ConstructEd 2026](https://constructed-2026.devpost.com/). It continues Equadoc, an earlier project by the same team, now renamed EqualDoc. Everything up to the [`pre-constructed-2026`](https://github.com/4-IT-Company/equaldoc/tree/pre-constructed-2026) tag existed before this entry.
 
 **New for ConstructEd:**
 
@@ -23,8 +22,6 @@ This repository is a fork of [Rkaaaa404/equadoc](https://github.com/Rkaaaa404/eq
 ## Overview
 
 **EqualDoc** aims to make slide and PDF documents equal for every student. It enables course lecturers, teaching assistants (TAs), peer volunteers, and blind or low-vision students to collaboratively remediate inaccessible STEM lecture slides (`.pptx`) and PDF exports (`.pdf`) into semantic **HTML5**, native W3C **MathML**, and accessible HTML data tables (`<table class="equadoc-data-table">`).
-
-Built for **STACK 2026** by Google Developer Groups on Campus (GDGoC) ITB under **Case 1: Smarter Campus and Learning** by team **`4 IT OTW Big Tech`**.
 
 ### Empirical Problem & Evidence
 - **3,128 active university students with disabilities** across 282 Indonesian institutions, with **visual impairments ranking highest (1,727 entries)** (PDDikti Kemdiktisaintek, June 2026).
@@ -56,21 +53,21 @@ Built for **STACK 2026** by Google Developer Groups on Campus (GDGoC) ITB under 
 
 ## Team: `4 IT OTW Big Tech`
 
-| Member | Final Role | Primary Ownership |
+| Member | Role | Primary Ownership |
 |---|---|---|
 | **Evan Christian Nainggolan** | Team Leader, Full-Stack Web, Security & Demo Lead | Next.js App Router, RBAC/Demo Guard, Supabase RLS & Publish Gate, `P1-01`/`P1-02` UI, Docker & Vercel setup |
-| **Rayhan Agnan Kusuma** | Pitch Deck Designer & Disability Partner/Survey Lead | `16:9` Final Pitch Deck, partner outreach & disability user validation (`evidence/user-validation/`), live E2E QA |
+| **Rayhan Agnan Kusuma** | Design & Disability Partner/Survey Lead | Visual design, partner outreach & disability user validation (`evidence/user-validation/`), live E2E QA |
 | **Rayka Dharma Pranandita** | PDF Accuracy, Backend Parser & Worker Deploy Lead | Python FastAPI worker, OpenXML & PyMuPDF parser upgrades, `POST /worker/extract-chart`, free worker deployment |
 | **Naufal Ardhana** | Validation QA, Accessibility Testing & Docs Lead | NVDA 2025.1+ / MathCAT verification, human remediation benchmarks, `axe-core` audit, documentation & EN proofread |
 
 ---
 
-## Development Progress (`Semifinal c5f8519 -> Final`)
+## Development Progress
 
 - **Plan 1 — Canonical RBAC & Demo Role Guard:** Extracted unified `src/lib/rbac.ts`, enforced server `HTTP 403` across workspace mutations/upload/publish, restricted 1-Click Role Switcher strictly to demo sessions, and removed legacy `.skill/anti-slop.md`.
 - **Plan 2 — Supabase RLS, Private Storage Scoping & Authoritative Publish Gate:** Authored idempotent PostgreSQL + Storage RLS migration (`supabase/migrations/20261212_000001_rls_and_publish_gate.sql`), migrated user queries/Signed URLs to `createSupabaseServerClient()`, isolated `notFound()` private UUID SSR pages, and added DB re-verification + `v1 -> v2` versioning on publish.
 - **Plan 3 — SSOT `P1-01`, `P1-02` & PDF Diagnostic Triage:** Implemented `formula-risk.ts` (`P1-02`), `diagnostics.ts` (`Corrupted` / `Needs Fix` / `Clean / Verified`), `semantic-html.ts` + `ChartTableEditorCard.tsx` + `POST /api/documents/extract-chart` (`P1-01` with graceful `manual_template` fallback), `<figure class="equadoc-math-block">`, High Contrast legibility, and `X-Robots-Tag: noindex, nofollow`.
-- **Plan 4 — Production Hardening, HTML5 Export, Docker Offline Stack & WCAG Audit:** Added `GET /api/documents/export` + `Export HTML5` UI actions, `GET /api/health`, `maxDuration = 60` + `AbortController` timeouts, bundled `apps/web/samples/` binaries for Vercel Root Directory builds, added zero-conflict `docker-compose.yml` offline stage stack, and ran automated `axe-core` WCAG 2.2 AA auditing (`./evidence/a11y-audit/`).
+- **Plan 4 — Production Hardening, HTML5 Export, Docker Offline Stack & WCAG Audit:** Added `GET /api/documents/export` + `Export HTML5` UI actions, `GET /api/health`, `maxDuration = 60` + `AbortController` timeouts, bundled `apps/web/samples/` binaries for Vercel Root Directory builds, added zero-conflict `docker-compose.yml` offline stack, and ran automated `axe-core` WCAG 2.2 AA auditing (`./evidence/a11y-audit/`).
 - **Plan 5 — Full-Flow Bugfix & Supabase E2E Hardening:** Fixed course-creation/reset server validation, Postgres RLS `.insert()` creator enrollment, publish-gate mutation flush ordering, member 404 dialog retention, and `"student"` default auth parity.
 - **Plan 6 — PDF Accuracy Worker Integration & Full-Slide Semantic Reader:** Merged `feat/pdf-accuracy` (`pdf_parser.py` block merging & false-positive reduction, `pymupdf-layout` table recovery, `draft_page_ocr` for scanned pages, live `/worker/extract-chart`, and `evidence/pilot-pdf-accuracy/` benchmarks) and unified `/read` + `GET /api/documents/export` via `slide-reader.ts` to render full slides in original reading order.
 
@@ -84,7 +81,7 @@ Built for **STACK 2026** by Google Developer Groups on Campus (GDGoC) ITB under 
 
 ## Quick Start & Setup
 
-### Demo Accounts (For Judges & Evaluators)
+### Demo Accounts
 Open `/login` and click any of the **4 1-Click Demo Login** cards, or switch personas via the topbar demo switcher inside the workspace:
 - **Course Lecturer:** `naufal.lecturer@itb.ac.id`
 - **Teaching Assistant (TA):** `evan.ta@itb.ac.id`
@@ -93,7 +90,7 @@ Open `/login` and click any of the **4 1-Click Demo Login** cards, or switch per
 
 *(Note: Personal accounts created via normal sign-up are isolated with a static role badge and blocked from switching into demo personas via `HTTP 403`.)*
 
-### Option A: 1-Command Offline Stage Stack (Docker — Zero Internet Required)
+### Option A: 1-Command Offline Stack (Docker — Zero Internet Required)
 
 ```bash
 docker compose up --build -d
@@ -155,20 +152,20 @@ npm run audit:a11y   # Automated Chrome/Edge CDP axe-core audit -> ../../evidenc
 ## Repository Structure
 
 ```text
-equadoc/
+equaldoc/
 ├── apps/
 │   ├── web/                    # Next.js App Router frontend, Temml APIs & standalone exporter
 │   └── worker/                 # Python FastAPI OpenXML, PyMuPDF & Vision LLM microservice
-├── docker/                     # worker.Dockerfile, web.Dockerfile & offline stage docs
+├── docker/                     # worker.Dockerfile, web.Dockerfile & offline docs
 ├── docs/
-│   └── ssot/                   # Single Source of Truth specs (Equadoc.md, FLOW.md, FINAL_READINESS.md, JOBDESK_FINAL.md)
+│   └── ssot/                   # Single Source of Truth specs (EqualDoc.md, FLOW.md)
 ├── evidence/
 │   ├── audit/                  # Reproducible slide & PDF corruption audit CSVs/scripts
 │   ├── a11y-audit/             # Automated axe-core WCAG 2.2 AA reports
 │   ├── pilot-formula/          # 50+ synthetic & OMML formula benchmark suite
 │   └── pilot-pdf-accuracy/     # Before/after PDF accuracy & real-corpus benchmarks
 ├── supabase/migrations/        # Idempotent PostgreSQL & Storage RLS + Publish Gate SQL
-└── docker-compose.yml          # Offline Bandung venue fallback stack
+└── docker-compose.yml          # Offline fallback stack
 ```
 
 ---
@@ -189,10 +186,8 @@ equadoc/
 
 ## Essential Documentation
 
-- [Single Source of Truth (`Equadoc.md`)](./docs/ssot/Equadoc.md)
+- [Single Source of Truth (`EqualDoc.md`)](./docs/ssot/EqualDoc.md)
 - [Routes, API Contracts & User Flows (`FLOW.md`)](./docs/ssot/FLOW.md)
-- [Final Production Readiness (`FINAL_READINESS.md`)](./docs/ssot/FINAL_READINESS.md)
-- [Final Jobdesk & Slide Ownership (`JOBDESK_FINAL.md`)](./docs/ssot/JOBDESK_FINAL.md)
 
 ## Legal & Privacy Compliance
 - **Indonesian Copyright Law (UU No. 28/2014 Art. 44) & Marrakesh Treaty (Perpres No. 1/2020):** Non-commercial accessible-format adaptation restricted to authorized classroom and private accommodation rooms (`noindex, nofollow`).
