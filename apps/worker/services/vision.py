@@ -55,6 +55,15 @@ def _sanitize_latex_str(raw: str) -> str:
     return s.strip()
 
 
+def _escape_latex_backslashes(text: str) -> str:
+    """Gemini sometimes writes LaTeX in JSON with single backslashes.
+
+    `\\int` is then invalid JSON and `\\frac` silently becomes a form feed. Double every backslash
+    that is not already escaping a backslash or a quote.
+    """
+    return re.sub(r'\\([\\"])|\\', lambda m: m.group(0) if m.group(1) else "\\\\", text)
+
+
 RETRY_STATUS = {429, 500, 502, 503, 504}
 FIGURE_KINDS = {"diagram", "chart", "photo", "qr_code", "formula", "table", "decorative", "other"}
 
@@ -332,7 +341,8 @@ class VisionService:
         if not candidates:
             raise ValueError(f"Gemini returned empty candidates: {body}")
         text = candidates[0]["content"]["parts"][0]["text"]
-        return json.loads(text)
+        # Only walkthrough replies are repaired: their prose never needs a \\n or \\t escape.
+        return json.loads(_escape_latex_backslashes(text) if task == "walkthrough" else text)
 
     async def draft_alt_text(
         self, crop_data_uri: str, image_sha256: Optional[str], context_text: str
