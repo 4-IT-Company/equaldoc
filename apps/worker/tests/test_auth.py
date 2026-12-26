@@ -14,6 +14,7 @@ PROTECTED = [
     ("post", "/worker/retry-formula", {"json": {"failed_latex": "\\frac{1}{", "temml_error": "x"}}),
     ("post", "/worker/inspect", {"data": {"document_id": "d", "file_type": "pdf"}}),
     ("post", "/worker/extract-chart", {"data": {"document_id": "d", "slide_index": "1"}}),
+    ("post", "/worker/draft-walkthrough", {"json": {"latex": "x = 1"}}),
 ]
 
 

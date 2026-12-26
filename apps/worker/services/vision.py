@@ -575,6 +575,30 @@ class VisionService:
             logger.warning(f"Vision retry_formula failed: {reason}")
             return failed_latex, True, f"Retry API error: {reason}"
 
+    async def draft_walkthrough(self, latex: str, context_text: Optional[str] = None) -> List[Dict[str, str]]:
+        """Draft solution steps for one equation. The mock provider drafts nothing rather than invent."""
+        if self.provider == "mock":
+            return []
+        prompt = (
+            "A student who cannot see the slide wants to follow the reasoning behind this equation.\n"
+            f"Equation (LaTeX): {latex}\n"
+            f"Slide context: {context_text or 'none'}\n"
+            "Break it into 2 to 6 steps. Each step has 'reason', one or two plain English sentences saying "
+            "what changes and why, and 'latex', the expression for that step without $ signs.\n"
+            "Use only what the equation and context support. If they do not support a derivation, "
+            "explain the parts of the equation instead. Do not invent data.\n"
+            "Return strict JSON: {\"steps\": [{\"reason\": string, \"latex\": string}]}."
+        )
+        res = await self._call_gemini_json(prompt, None, task="walkthrough")
+        steps = res.get("steps")
+        if not isinstance(steps, list):
+            return []
+        return [
+            {"reason": str(s.get("reason", "")).strip(), "latex": _sanitize_latex_str(str(s.get("latex", "")))}
+            for s in steps[:12]
+            if isinstance(s, dict)
+        ]
+
     @staticmethod
     def group_issues(issues: List[IssueDraft]) -> Dict[Tuple[str, str], List[IssueDraft]]:
         """Issues that need a Vision draft, grouped so identical pictures are sent once."""

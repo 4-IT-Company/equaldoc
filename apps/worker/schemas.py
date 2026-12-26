@@ -208,6 +208,16 @@ class RetryFormulaResponse(BaseModel):
     note: Optional[str] = None
 
 
+class WalkthroughRequest(BaseModel):
+    latex: str = Field(min_length=1, max_length=2000)
+    context_text: Optional[str] = Field(default=None, max_length=1500)
+
+
+class WalkthroughResponse(BaseModel):
+    steps: List[Dict[str, str]]
+    provider: str
+
+
 class ExtractChartResponse(BaseModel):
     document_id: str
     slide_index: int

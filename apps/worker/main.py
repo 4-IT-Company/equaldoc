@@ -27,6 +27,8 @@ from schemas import (
     InspectionResult,
     RetryFormulaRequest,
     RetryFormulaResponse,
+    WalkthroughRequest,
+    WalkthroughResponse,
 )
 from services.vision import VisionService, vision_error_code
 
@@ -192,6 +194,18 @@ async def retry_formula(payload: RetryFormulaRequest) -> RetryFormulaResponse:
         needs_manual_edit=needs_manual,
         note=note,
     )
+
+
+@app.post("/worker/draft-walkthrough", response_model=WalkthroughResponse, dependencies=worker_auth)
+async def draft_walkthrough(payload: WalkthroughRequest) -> WalkthroughResponse:
+    """Draft solution steps for one equation. Nothing is stored here."""
+    try:
+        steps = await vision_service.draft_walkthrough(payload.latex, payload.context_text)
+    except Exception as exc:
+        reason = vision_error_code(exc)
+        logger.warning(f"Walkthrough draft failed: {reason}")
+        raise HTTPException(status_code=502, detail=reason) from exc
+    return WalkthroughResponse(steps=steps, provider=vision_service.provider)
 
 
 @app.post("/worker/extract-chart", response_model=ExtractChartResponse, dependencies=worker_auth)
