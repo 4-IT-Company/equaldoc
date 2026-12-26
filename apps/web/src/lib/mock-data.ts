@@ -1,3 +1,4 @@
+import type { Walkthrough } from "@/lib/walkthrough";
 import type {
   ChartTableData,
   CourseRole,
@@ -656,6 +657,8 @@ export interface DocumentInspectionItem {
   rawTextPreview?: string | null;
   /** Equation as first read from the slide file. Reviewer edits never change it. */
   sourceLatex?: string | null;
+  /** Step-by-step solution; hidden from students until approved. */
+  walkthrough?: Walkthrough | null;
   diagnosticTier?: "corrupted" | "needs_fix" | null;
   /** Worker fields (feat/pdf-accuracy) for 1:1 full-slide reader & Vision metadata */
   workerElementId?: string;
@@ -757,6 +760,27 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
       temmlCompilePassed: true,
       status: "verified",
       verifiedBy: "Evan C.",
+      walkthrough: {
+        approvedBy: "Course Staff",
+        steps: [
+          {
+            reason: "The top edge of the region changes where the line y = 3x meets the curve y = 4 - x squared. That happens at x = 1, so the area is split there.",
+            latex: String.raw`3x = 4 - x^2 \quad\text{at}\quad x = 1`,
+          },
+          {
+            reason: "From 0 to 1 the line is the top edge. Find the area under the line.",
+            latex: String.raw`\int_{0}^{1} 3x\,dx = \frac{3}{2}`,
+          },
+          {
+            reason: "From 1 to 2 the curve is the top edge, until it meets the x-axis at x = 2. Find the area under the curve.",
+            latex: String.raw`\int_{1}^{2} (4 - x^2)\,dx = \left(8 - \frac{8}{3}\right) - \left(4 - \frac{1}{3}\right) = \frac{5}{3}`,
+          },
+          {
+            reason: "Add the two pieces to get the whole area.",
+            latex: String.raw`A = \frac{3}{2} + \frac{5}{3} = \frac{19}{6}`,
+          },
+        ],
+      },
     },
     {
       id: "calc4-eq-14",

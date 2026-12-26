@@ -1,3 +1,4 @@
+import { normalizeWalkthrough } from "@/lib/walkthrough";
 import { computeReadiness, parseChecks } from "@/lib/readiness";
 import { cleanMathCaption } from "@/lib/inline-math";
 import { randomUUID } from "node:crypto";
@@ -355,6 +356,7 @@ function mapIssueRowToInspectionItem(
     rawTextPreview:
       typeof meta.raw_text_preview === "string" ? meta.raw_text_preview : null,
     sourceLatex: typeof meta.source_latex === "string" ? meta.source_latex : null,
+    walkthrough: normalizeWalkthrough(meta.walkthrough),
     diagnosticTier:
       meta.diagnostic_tier === "corrupted" ||
       meta.diagnostic_tier === "needs_fix"
@@ -2430,6 +2432,17 @@ export async function applySupabaseWorkspaceMutation(
       }
       if (mutation.patch.verifiedBy !== undefined) {
         meta.verified_by_name = mutation.patch.verifiedBy;
+      }
+      if (mutation.patch.walkthrough !== undefined) {
+        meta.walkthrough = normalizeWalkthrough(mutation.patch.walkthrough);
+      } else if (
+        mutation.patch.latexOrText !== undefined &&
+        mutation.patch.latexOrText !==
+          unwrapSingle(existingIssue.fixes)?.draft_latex_or_text
+      ) {
+        // The steps were approved for the old equation
+        const steps = normalizeWalkthrough(meta.walkthrough);
+        if (steps) meta.walkthrough = { ...steps, approvedBy: null };
       }
       if (mutation.patch.chartTable !== undefined) {
         if (mutation.patch.chartTable === null) {

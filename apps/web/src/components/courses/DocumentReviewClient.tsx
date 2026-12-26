@@ -1,5 +1,7 @@
 "use client";
 
+import { WalkthroughEditor } from "@/components/courses/WalkthroughEditor";
+
 import {
   useCallback,
   useMemo,
@@ -1898,6 +1900,35 @@ export function DocumentReviewClient({
                         <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0" />
                         <span>{editorError}</span>
                       </p>
+                    )}
+
+                    {isFormula && !isStudent && (
+                      <WalkthroughEditor
+                        key={activeItem.id}
+                        courseId={course.id}
+                        latex={activeItem.latexOrText}
+                        context={activeItem.contextCaption}
+                        equationVerified={
+                          activeItem.status === "verified" &&
+                          activeDraft === activeItem.latexOrText
+                        }
+                        value={activeItem.walkthrough}
+                        onSave={async (steps, approve) => {
+                          const res = await updateInspectionItemInStore({
+                            courseId: course.id,
+                            docId: doc.id,
+                            fallbackDoc: initialDoc,
+                            fallbackItems: initialItems,
+                            itemId: activeItem.id,
+                            patch: {
+                              walkthrough: steps.length
+                                ? { steps, approvedBy: approve ? session.user.full_name : null }
+                                : null,
+                            },
+                          });
+                          return res.ok ? null : (res.error ?? "Could not save the steps.");
+                        }}
+                      />
                     )}
 
                     {/* P1-01 Chart-to-Semantic-Table Card */}

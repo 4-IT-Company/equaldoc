@@ -17,6 +17,7 @@ import {
   compileLatexToMathML,
 } from "@/lib/temml";
 import { isFormulaIssue } from "@/types/database";
+import { approvedSteps, type Walkthrough } from "@/lib/walkthrough";
 import type { SlideDocument } from "@/types/worker";
 
 export interface AccessibleHtmlBundleInput {
@@ -63,7 +64,30 @@ function extractNativeSlideTables(
  * document ready to open directly in browsers paired with NVDA 2025.1+ / MathCAT
  * even completely offline without EqualDoc server dependencies.
  */
-function renderFormulaBundleHtml(latex: string, headingId: string): string {
+function renderWalkthroughHtml(walkthrough: Walkthrough | null | undefined): string {
+  const steps = approvedSteps(walkthrough);
+  if (steps.length === 0) return "";
+  const items = steps
+    .map((step) => {
+      const compiled = step.latex.trim()
+        ? compileLatexToMathML(step.latex, { displayMode: true, annotate: true })
+        : null;
+      const math = compiled?.valid
+        ? compiled.mathml
+        : step.latex.trim()
+          ? `<code>${escapeHtml(step.latex)}</code>`
+          : "";
+      return `<li><p>${escapeHtml(step.reason)}</p>${math}</li>`;
+    })
+    .join("");
+  return `<details class="eq-latex-details eq-walkthrough"><summary>Step through this equation: ${steps.length} steps</summary><ol>${items}</ol></details>`;
+}
+
+function renderFormulaBundleHtml(
+  latex: string,
+  headingId: string,
+  walkthrough?: Walkthrough | null
+): string {
   const compiled = compileLatexToMathML(latex, {
     displayMode: true,
     annotate: true,
@@ -77,6 +101,7 @@ function renderFormulaBundleHtml(latex: string, headingId: string): string {
       <p class="eq-structure"><strong>Structure:</strong> ${escapeHtml(structureId)}</p>
     </figcaption>
   </figure>
+  ${renderWalkthroughHtml(walkthrough)}
   <details class="eq-latex-details">
     <summary>LaTeX Source</summary>
     <pre><code>${escapeHtml(latex)}</code></pre>
@@ -141,7 +166,7 @@ function renderUnifiedBlockHtml(
       return `<div class="eq-table-wrap eq-table-card" tabindex="0" role="region" aria-label="${escapeHtml(`Structured data table from Slide ${slideNumber}: ${slideTitle}`)}">${html}</div>`;
     }
     case "formula_item":
-      return renderFormulaBundleHtml(block.item.latexOrText, headingId);
+      return renderFormulaBundleHtml(block.item.latexOrText, headingId, block.item.walkthrough);
     case "clean_math":
       return renderFormulaBundleHtml(block.latex, headingId);
     case "visual_item": {
@@ -286,7 +311,7 @@ export function buildAccessibleHtmlBundle(
   <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span></div>
   ${heading}
   ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-  ${renderFormulaBundleHtml(item.latexOrText, headingId)}
+  ${renderFormulaBundleHtml(item.latexOrText, headingId, item.walkthrough)}
 </section>`;
         }
 
@@ -448,7 +473,7 @@ export function buildAccessibleHtmlBundle(
     }
     @media print {
       body { background: #FFFFFF; color: #000000; padding: 0; }
-      .skip-link, .eq-latex-details { display: none; }
+      .skip-link, .eq-latex-details:not(.eq-walkthrough) { display: none; }
       .eq-card { break-inside: avoid; border-color: #999999; }
     }
   </style>

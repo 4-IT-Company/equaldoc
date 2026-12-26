@@ -182,6 +182,28 @@ export async function draftImagesWithWorker(
   return (await response.json()) as DraftImagesResponse;
 }
 
+/** Draft solution steps for one equation. A reviewer checks them before students see them. */
+export async function draftWalkthroughWithWorker(payload: {
+  latex: string;
+  context_text?: string;
+}): Promise<{ steps: { reason: string; latex: string }[] }> {
+  const response = await fetch(`${getWorkerBaseUrl()}/worker/draft-walkthrough`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...workerAuthHeaders() },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+    signal: AbortSignal.timeout(50_000),
+  });
+  if (!response.ok) {
+    throw new WorkerHttpError(
+      response.status,
+      await response.text().catch(() => ""),
+      `Worker /worker/draft-walkthrough returned ${response.status}`
+    );
+  }
+  return (await response.json()) as { steps: { reason: string; latex: string }[] };
+}
+
 /**
  * Invokes max 1x self-correction on Python FastAPI POST /worker/retry-formula
  * when Node.js Temml compilation fails on Attempt 1 (SSOT ADR-002).

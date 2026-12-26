@@ -79,6 +79,7 @@ import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
 import { flattenLists, groupOcrBlocks } from "@/lib/reader-lists";
 import { ReaderListView, ReaderSegments } from "@/components/courses/ReaderListView";
+import { WalkthroughSteps } from "@/components/courses/WalkthroughSteps";
 import type { SlideDocument } from "@/types/worker";
 import { isFormulaIssue, type ReaderReportCategory } from "@/types/database";
 
@@ -1346,6 +1347,11 @@ export function AccessibleReaderClient({
                           </div>
                         </figure>
 
+                        <WalkthroughSteps
+                          walkthrough={item?.walkthrough}
+                          slideNumber={opts.slideNumber}
+                        />
+
                         {item?.flagNote && (
                           <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">
                             <span className="font-medium">{item.flagNote}</span>
@@ -2226,6 +2232,15 @@ export function AccessibleReaderClient({
                                 </div>
                               )}
                           </figure>
+                        )}
+
+                        {isFormula && (
+                          <div className="mt-2.5">
+                            <WalkthroughSteps
+                              walkthrough={item.walkthrough}
+                              slideNumber={item.slideNumber}
+                            />
+                          </div>
                         )}
 
                         {/* Active Student Flag Callout */}

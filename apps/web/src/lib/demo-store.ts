@@ -1,5 +1,7 @@
 "use client";
 
+import { applyItemPatch } from "@/lib/walkthrough";
+
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   getDocumentInspectionItems,
@@ -925,7 +927,7 @@ export function applyImageDraftsInStore(
           ...prev.itemsByDocId,
           [docId]: prev.itemsByDocId[docId].map((item) => {
             const patch = patchById.get(item.id);
-            return patch ? { ...item, ...patch } : item;
+            return patch ? applyItemPatch(item, patch) : item;
           }),
         }
       : prev.itemsByDocId,
@@ -957,7 +959,7 @@ export function updateInspectionItemInStore(params: {
   updateState((prev) => {
     const currentItems = selectInspectionItems(prev, docId, fallbackItems);
     const nextItems = currentItems.map((item) =>
-      item.id === itemId ? { ...item, ...patch } : item
+      item.id === itemId ? applyItemPatch(item, patch) : item
     );
 
     const currentDoc = selectDocumentById(prev, courseId, docId, fallbackDoc);
