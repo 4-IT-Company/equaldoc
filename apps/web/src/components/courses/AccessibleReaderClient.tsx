@@ -1527,6 +1527,7 @@ export function AccessibleReaderClient({
                             </div>
 
                             <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
+                              {(item.cropImageBase64 || isPublicShowcase) && (
                               <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                                 {item.cropImageBase64 ? (
                                   /* eslint-disable-next-line @next/next/no-img-element */
@@ -1539,6 +1540,7 @@ export function AccessibleReaderClient({
                                   <ReaderFigureSvg courseId={course.id} />
                                 )}
                               </div>
+                              )}
                               <figcaption
                                 className={cn(
                                   "p-4 text-pretty",
@@ -2145,6 +2147,7 @@ export function AccessibleReaderClient({
                           </div>
                         ) : (
                           <figure className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
+                            {(item.cropImageBase64 || isPublicShowcase) && (
                             <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                               {item.cropImageBase64 ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -2157,6 +2160,7 @@ export function AccessibleReaderClient({
                                 <ReaderFigureSvg courseId={course.id} />
                               )}
                             </div>
+                            )}
                             <figcaption
                               className={cn(
                                 "p-4 text-pretty",

@@ -232,6 +232,15 @@ function SlideDiagramSpecimen({
     );
   }
 
+  if (courseId !== "calc-2") {
+    return (
+      <p className="max-w-[24rem] p-4 text-center text-[0.8125rem] text-[#5C646D]">
+        There is no picture to show here. Compare this with slide {item.slideNumber} in
+        your own file.
+      </p>
+    );
+  }
+
   return (
     <svg
       role="img"
