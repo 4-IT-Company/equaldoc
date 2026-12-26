@@ -1136,10 +1136,12 @@ export function AccessibleReaderClient({
                   <span className="rounded-[7px] bg-[#FAF9F5] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                     {doc.weekLabel}
                   </span>
-                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
-                    <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span aria-hidden="true">Checked for accessibility</span>
-                  </span>
+                  {(isPublicShowcase || doc.status === "published") && (
+                    <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
+                      <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
+                      <span aria-hidden="true">Checked for accessibility</span>
+                    </span>
+                  )}
                 </div>
 
                 <h1
