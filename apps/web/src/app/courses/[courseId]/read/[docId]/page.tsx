@@ -31,7 +31,7 @@ export async function generateMetadata({
 
   return {
     title: `Reader: ${document.title} — ${course.courseCode} | EqualDoc`,
-    description: `Accessible HTML5 and native W3C MathML lecture reader for ${document.title} (${course.courseCode}).`,
+    description: `Accessible lecture reader for ${document.title} (${course.courseCode}).`,
   };
 }
 

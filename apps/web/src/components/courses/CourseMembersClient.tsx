@@ -92,7 +92,7 @@ const ROLE_OPTIONS: readonly {
   {
     value: "assistant",
     label: "Teaching Assistant",
-    hint: "Upload slide decks, verify Temml MathML, and publish.",
+    hint: "Upload slide decks, check equations, and publish.",
   },
   {
     value: "volunteer",
@@ -102,7 +102,7 @@ const ROLE_OPTIONS: readonly {
   {
     value: "student",
     label: "Student Reader",
-    hint: "Read HTML5 + MathML slides and flag unclear elements.",
+    hint: "Read accessible slides and report unclear parts.",
   },
   {
     value: "lecturer",
@@ -906,7 +906,7 @@ export function CourseMembersClient({
                   <Lock aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#0B5D6B]" />
                   <span>
                     <strong className="text-[#16181A]">Staff (Lecturer / TA):</strong>{" "}
-                    Upload, verify MathML, manage access &amp; publish.
+                    Upload, check equations, manage access &amp; publish.
                   </span>
                 </li>
                 <li className="flex items-center gap-2">
@@ -926,7 +926,7 @@ export function CourseMembersClient({
                   />
                   <span>
                     <strong className="text-[#16181A]">Student Reader:</strong>{" "}
-                    Navigate HTML5 + MathML &amp; flag elements.
+                    Read accessible slides &amp; flag elements.
                   </span>
                 </li>
               </ul>
@@ -1040,7 +1040,7 @@ export function CourseMembersClient({
                   <caption id="members-table-caption" className="sr-only">
                     {`Enrolled members and functional classroom roles in ${course.courseCode}`}
                   </caption>
-                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.6875rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
+                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.75rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
                     <tr>
                       <th scope="col" className="px-5 py-3.5">
                         Member
@@ -1096,7 +1096,7 @@ export function CourseMembersClient({
                                     {member.fullName}
                                   </span>
                                   {isCurrentUser && (
-                                    <span className="rounded-[5px] bg-[#E6F2F4] px-1.5 py-0.5 font-mono text-[0.625rem] font-bold text-[#0B5D6B]">
+                                    <span className="rounded-[5px] bg-[#E6F2F4] px-1.5 py-0.5 font-mono text-[0.75rem] font-bold text-[#0B5D6B]">
                                       You
                                     </span>
                                   )}
@@ -1154,7 +1154,7 @@ export function CourseMembersClient({
                             <div className="text-[0.8125rem] font-medium text-[#16181A]">
                               {member.permissionSummary}
                             </div>
-                            <div className="mt-0.5 font-mono text-[0.6875rem] text-[#5C646D]">
+                            <div className="mt-0.5 font-mono text-[0.75rem] text-[#5C646D]">
                               {member.contributionStat}
                             </div>
                           </td>
@@ -1367,7 +1367,7 @@ export function CourseMembersClient({
                         <span className="block text-[0.8125rem] font-bold text-[#16181A]">
                           {option.label}
                         </span>
-                        <span className="block text-[0.6875rem] leading-[1.35] text-[#5C646D]">
+                        <span className="block text-[0.75rem] leading-[1.35] text-[#5C646D]">
                           {option.hint}
                         </span>
                       </label>

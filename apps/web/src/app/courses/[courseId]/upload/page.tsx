@@ -26,7 +26,7 @@ export async function generateMetadata({
 
   return {
     title: `Upload Lecture Deck — ${course.courseCode} | EqualDoc`,
-    description: `Upload .pptx or .pdf lecture slides for deterministic OpenXML and PyMuPDF inspection in ${course.courseCode}.`,
+    description: `Upload .pptx or .pdf lecture slides for an accessibility check in ${course.courseCode}.`,
   };
 }
 

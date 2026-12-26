@@ -548,7 +548,7 @@ export function DocumentReviewClient({
     if (activeChartTable) {
       if (activeChartTable.headers.some((h) => h.trim().length === 0)) {
         setEditorError(
-          "Every column header in the Semantic Chart Data Table must be filled before verifying."
+          "Every column header in the chart data table must be filled before verifying."
         );
         return;
       }
@@ -571,7 +571,7 @@ export function DocumentReviewClient({
           const data = (await res.json()) as { valid?: boolean; error?: string };
           if (!res.ok || !data.valid) {
             setEditorError(
-              data.error ?? "Server Temml validation rejected this LaTeX draft."
+              data.error ?? "This equation has a LaTeX error. Fix it before verifying."
             );
             editorRef.current?.focus();
             return;
@@ -625,7 +625,7 @@ export function DocumentReviewClient({
       if (remainingBlocking === 0) {
         setStatusMessage({
           tone: "success",
-          text: `Verified Slide ${activeItem.slideNumber}. All blocking equations are now verified — Publish HTML5 Reader is unlocked.`,
+          text: `Verified Slide ${activeItem.slideNumber}. All blocking equations are now verified — you can publish now.`,
         });
       } else {
         setStatusMessage({
@@ -802,16 +802,16 @@ export function DocumentReviewClient({
       if (data.valid) {
         setStatusMessage({
           tone: "success",
-          text: `FastAPI 1x self-correction fixed the LaTeX syntax${data.retryNote ? ` (${data.retryNote})` : ""}. Review the rendered MathML before verifying.`,
+          text: `The equation was fixed automatically${data.retryNote ? ` (${data.retryNote})` : ""}. Check it against the slide before verifying.`,
         });
       } else {
         setEditorError(
           data.error ??
-            "1x worker retry could not fix the syntax — please edit manually."
+            "The equation could not be fixed automatically. Please edit it by hand."
         );
       }
     } catch {
-      setEditorError("Unable to contact FastAPI /worker/retry-formula.");
+      setEditorError("Automatic fixing is unavailable right now. Please edit the equation by hand.");
     } finally {
       setIsSubmitting(false);
     }
@@ -898,7 +898,7 @@ export function DocumentReviewClient({
       const publishedVer = data.versionNumber ?? doc.publishedVersion ?? 1;
       setStatusMessage({
         tone: "success",
-        text: `Published Accessible HTML5 + MathML Edition (v${publishedVer}). Every verified equation is now live for screen-reader navigation.`,
+        text: `Published accessible version (v${publishedVer}). Every verified equation is now live for screen-reader navigation.`,
       });
     } catch {
       setStatusMessage({
@@ -1003,7 +1003,7 @@ export function DocumentReviewClient({
                 className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853]"
               >
                 <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>Open HTML5 Reader</span>
+                <span>Open Reader</span>
               </Link>
             ) : doc.status === "published" ? (
               <>
@@ -1282,7 +1282,7 @@ export function DocumentReviewClient({
                   href={ROUTES.documentRead(course.id, doc.id)}
                   className="inline-flex items-center gap-1 font-bold text-[#0B5D6B] underline underline-offset-4 hover:text-[#084853]"
                 >
-                  <span>Open Accessible HTML5 Reader</span>
+                  <span>Open Reader</span>
                   <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                 </Link>
               )}
@@ -1339,14 +1339,14 @@ export function DocumentReviewClient({
                       </span>
 
                       {activeDiagnostic && activeDiagnostic.tier === "corrupted" && (
-                        <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.6875rem] font-bold text-[#991B1B]">
+                        <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-bold text-[#991B1B]">
                           <AlertTriangle aria-hidden="true" className="h-3 w-3" />
                           <span>Corrupted</span>
                         </span>
                       )}
 
                       {activeItem.figureKind && (
-                        <span className="inline-flex items-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D] capitalize">
+                        <span className="inline-flex items-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D] capitalize">
                           {activeItem.figureKind.replace("_", " ")}
                         </span>
                       )}
@@ -1373,14 +1373,14 @@ export function DocumentReviewClient({
                   <h2 className="mt-3 text-[1rem] font-bold leading-[1.3] text-[#16181A]">
                     {activeItem.slideTitle}
                   </h2>
-                  <p className="mt-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                  <p className="mt-1 font-mono text-[0.75rem] text-[#5C646D]">
                     WCAG {activeItem.wcagRef} &bull; Source:{" "}
                     {getOriginLabel(activeItem.extractionOrigin)}
                   </p>
 
                   {/* Visual Slide Frame & Dashed Extracted Bounding Box */}
                   <div className="mt-4 rounded-[14px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
-                    <div className="mb-3 flex items-center justify-between font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                    <div className="mb-3 flex items-center justify-between font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                       <span>
                         {isFormula && !activeItem.cropImageBase64
                           ? "EQUATION IN THE SLIDE FILE"
@@ -1393,7 +1393,7 @@ export function DocumentReviewClient({
 
                     <div className="relative rounded-[10px] border-2 border-dashed border-[#0B5D6B] bg-white p-4">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <span className="inline-block rounded-[5px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.625rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                        <span className="inline-block rounded-[5px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                           {activeItem.cropImageBase64
                             ? "Original Slide Crop"
                             : isFormula
@@ -1401,7 +1401,7 @@ export function DocumentReviewClient({
                               : "Extracted From Slide"}
                         </span>
                         {activeItem.suggestedDecorative && (
-                          <span className="inline-block rounded-[5px] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.625rem] font-bold uppercase text-[#92400E]">
+                          <span className="inline-block rounded-[5px] bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.75rem] font-bold uppercase text-[#92400E]">
                             Suggested Decorative
                           </span>
                         )}
@@ -1434,7 +1434,7 @@ export function DocumentReviewClient({
                       ) : activeItem.issueType === "missing_title" ? (
                         <div className="space-y-2 py-2">
                           <div className="rounded-[7px] border border-[#D97706]/40 bg-[#FEF3C7]/45 px-3 py-2 font-mono text-[0.75rem] font-semibold text-[#92400E]">
-                            &lt;h2&gt; Missing semantic slide heading in source tree
+                            This slide has no title
                           </div>
                           <p className="text-[0.8125rem] text-[#5C646D]">
                             Screen-reader outline currently skips Slide{" "}
@@ -1469,7 +1469,7 @@ export function DocumentReviewClient({
                     </p>
 
                     {activeItem.occurrences && activeItem.occurrences > 1 && (
-                      <p className="mt-2 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                      <p className="mt-2 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
                         Appears {activeItem.occurrences}× across deck
                         {activeItem.otherSlides && activeItem.otherSlides.length > 0
                           ? ` (also Slide ${activeItem.otherSlides.join(", ")})`
@@ -1498,13 +1498,13 @@ export function DocumentReviewClient({
                       activeItem.ocrTextBlocks.length > 0 && (
                         <details className="mt-3 rounded-[10px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.75rem]">
                           <summary className="cursor-pointer font-semibold text-[#0B5D6B]">
-                            Vision OCR Draft ({activeItem.ocrTextBlocks.length}{" "}
+                            Text read from the image ({activeItem.ocrTextBlocks.length}{" "}
                             {activeItem.ocrTextBlocks.length === 1 ? "block" : "blocks"})
                           </summary>
                           <ul className="mt-2 space-y-1.5 text-[#16181A]">
                             {activeItem.ocrTextBlocks.map((blk, idx) => (
                               <li key={`ocr-${idx}`}>
-                                <span className="mr-1.5 rounded bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-[#5C646D] uppercase">
+                                <span className="mr-1.5 rounded bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D] uppercase">
                                   {blk.type}
                                 </span>
                                 <span>{blk.text}</span>
@@ -1537,7 +1537,7 @@ export function DocumentReviewClient({
                     <h2 className="text-[0.8125rem] font-bold text-[#16181A]">
                       Slide Verification Queue
                     </h2>
-                    <span className="font-mono text-[0.6875rem] text-[#5C646D]">
+                    <span className="font-mono text-[0.75rem] text-[#5C646D]">
                       {filteredItems.length} shown
                     </span>
                   </div>
@@ -1560,7 +1560,7 @@ export function DocumentReviewClient({
                           >
                             <div className="min-w-0 flex-1">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-[0.6875rem] font-bold text-[#0B5D6B]">
+                                <span className="font-mono text-[0.75rem] font-bold text-[#0B5D6B]">
                                   S{item.slideNumber}
                                 </span>
                                 <span className="truncate text-[0.8125rem] font-semibold">
@@ -1593,7 +1593,7 @@ export function DocumentReviewClient({
                 </nav>
               </div>
 
-              {/* RIGHT PANE (7 cols): Live Temml MathML Output & Semantic Editor Form */}
+              {/* RIGHT PANE (7 cols): Live Equations Output & Semantic Editor Form */}
               <section
                 data-eq-enter
                 data-tour="review-editor-pane"
@@ -1668,7 +1668,7 @@ export function DocumentReviewClient({
 
                       {/* NVDA + MathCAT Spoken Output Simulation */}
                       <div className="rounded-[10px] border border-[#ECEAE4] bg-[#FAF9F5] px-3.5 py-2.5">
-                        <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                        <div className="flex items-center gap-1.5 text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                           <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                           <span>Spoken Readout Preview (Screen Reader)</span>
                         </div>
@@ -1681,11 +1681,11 @@ export function DocumentReviewClient({
                       {formulaRisk && (
                         <div className="rounded-[10px] border border-[#0B5D6B]/20 bg-[#FAF9F5] px-3.5 py-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                            <span className="inline-flex items-center gap-1.5 text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                               <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
                               <span>Structure &amp; Easy-to-Misread Symbols</span>
                             </span>
-                            <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                            <span className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                               {formulaRisk.riskCount} to check
                             </span>
                           </div>
@@ -1736,7 +1736,7 @@ export function DocumentReviewClient({
                                     }
                                     title={tok.guidance}
                                     className={cn(
-                                      "inline-flex min-h-[1.75rem] cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[0.6875rem] font-semibold transition-colors disabled:cursor-default",
+                                      "inline-flex min-h-[1.75rem] cursor-pointer items-center gap-1 rounded-[6px] border px-2 py-0.5 font-mono text-[0.75rem] font-semibold transition-colors disabled:cursor-default",
                                       tok.category === "corrupted_glyph"
                                         ? "border-[#DC2626]/30 bg-[#FEF2F2] text-[#991B1B] hover:border-[#DC2626]"
                                         : tok.category === "superscript" ||
@@ -1758,7 +1758,7 @@ export function DocumentReviewClient({
                   ) : (
                     <div className="mt-3 space-y-3 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
                       <div>
-                        <div className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                        <div className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                           {activeItem.issueType === "missing_title"
                             ? "SLIDE HEADING PREVIEW"
                             : "SCREEN-READER DESCRIPTION PREVIEW"}
@@ -1810,10 +1810,10 @@ export function DocumentReviewClient({
                         {isFormula
                           ? "LaTeX Source Expression"
                           : activeItem.issueType === "missing_title"
-                            ? "Semantic Slide Heading"
+                            ? "Slide heading"
                             : "Verified Alternative Text (Alt-Text)"}
                       </label>
-                      <span className="font-mono text-[0.6875rem] text-[#5C646D]">
+                      <span className="font-mono text-[0.75rem] text-[#5C646D]">
                         Focus: Alt+Shift+E
                       </span>
                     </div>
@@ -1839,7 +1839,7 @@ export function DocumentReviewClient({
                             key={token.label}
                             type="button"
                             onClick={() => handleInsertSnippet(token.snippet)}
-                            className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2.5 py-1 font-mono text-[0.6875rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+                            className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2.5 py-1 font-mono text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
                           >
                             <span>{token.label}</span>
                           </button>
@@ -1929,7 +1929,7 @@ export function DocumentReviewClient({
                               className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-[#FAF9F5] px-3 py-1.5 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:border-[#0B5D6B] hover:bg-[#E6F2F4]/50"
                             >
                               <Table2 aria-hidden="true" className="h-3.5 w-3.5" />
-                              <span>Attach Semantic Data Table</span>
+                              <span>Attach Data Table</span>
                             </button>
                           </div>
                         )
@@ -1941,7 +1941,7 @@ export function DocumentReviewClient({
                     <p className="max-w-[20rem] text-[0.75rem] font-medium text-[#5C646D]">
                       {isFormula
                         ? "Human sign-off is required individually for each equation (no bulk approval)."
-                        : "Verified descriptions sync directly to the Accessible HTML5 Reader."}
+                        : "Verified descriptions sync directly to the Reader."}
                     </p>
 
                     {!isStudent && (

@@ -10,7 +10,7 @@ export interface RightFloatingWingProps extends FloatingWingProps {
 }
 
 /**
- * Right Floating Flank (1:1 EqualDoc visual hierarchy, deterministic Temml MathML
+ * Right Floating Flank (1:1 EqualDoc visual hierarchy, deterministic Equations
  * flashcard stack, and tilt geometry, upgraded with Tactile Editorial spring
  * entrance, asynchronous idle float, and 1:1 draggable physics).
  *
@@ -46,7 +46,7 @@ export function RightFloatingWing({
               <div className="text-[1.625rem] font-bold tracking-[-0.03em] text-[#16181A]">
                 87.5%
               </div>
-              <div className="mt-1 text-[0.625rem] font-medium text-[#5C646D]">
+              <div className="mt-1 text-[0.6875rem] font-medium text-[#5C646D]">
                 of audited images had no alt text
               </div>
             </div>
@@ -93,10 +93,10 @@ export function RightFloatingWing({
             {/* Inner MathML Canvas */}
             <div className="flex h-[168px] flex-col items-center justify-between rounded-[13px] border border-[#E2EFF1] bg-gradient-to-b from-[#FAFDFD] to-[#F1F8F9] p-3.5">
               <div className="flex w-full items-center justify-between">
-                <span className="rounded-full bg-[#E6F2F4] px-2 py-0.5 text-[0.5625rem] font-semibold text-[#0B5D6B]">
+                <span className="rounded-full bg-[#E6F2F4] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#0B5D6B]">
                   Native MathML
                 </span>
-                <span className="font-mono text-[0.5625rem] font-medium text-[#5C646D]">
+                <span className="font-mono text-[0.6875rem] font-medium text-[#5C646D]">
                   NVDA + MathCAT
                 </span>
               </div>
@@ -114,7 +114,7 @@ export function RightFloatingWing({
                 )}
               </div>
 
-              <div className="flex w-full items-center justify-between text-[0.5625rem] font-medium text-[#5C646D]">
+              <div className="flex w-full items-center justify-between text-[0.6875rem] font-medium text-[#5C646D]">
                 <span>Term-by-term speech</span>
                 <span className="font-semibold text-[#0A7A5B]">MathML</span>
               </div>

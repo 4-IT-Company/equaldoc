@@ -385,7 +385,7 @@ export function DocumentOverviewClient({
       const publishedVer = data.versionNumber ?? doc.publishedVersion ?? 1;
       setPublishFeedback({
         tone: "success",
-        message: `Published Accessible HTML5 + MathML Edition (v${publishedVer}). Students in this course can now navigate every slide with NVDA + MathCAT.`,
+        message: `Published accessible version (v${publishedVer}). Students in this course can read it now.`,
       });
     } catch {
       setPublishFeedback({
@@ -465,7 +465,7 @@ export function DocumentOverviewClient({
               className="inline-flex min-h-[2.375rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
             >
               <BookOpen aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>HTML5 Reader</span>
+              <span>Reader</span>
             </Link>
 
             <WorkspaceGuideButton pageId="document-overview" />
@@ -489,7 +489,7 @@ export function DocumentOverviewClient({
                 <div className="flex flex-wrap items-center gap-2">
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 font-mono text-[0.6875rem] font-bold uppercase",
+                      "inline-flex items-center gap-1 rounded-[7px] border px-2 py-0.5 font-mono text-[0.75rem] font-bold uppercase",
                       doc.fileType === "pptx"
                         ? "border-[#0B5D6B]/20 bg-[#E6F2F4] text-[#0B5D6B]"
                         : "border-[#D97706]/30 bg-[#FEF3C7] text-[#92400E]"
@@ -552,7 +552,7 @@ export function DocumentOverviewClient({
                     className="inline-flex min-h-[2.625rem] items-center gap-2 rounded-[10px] bg-[#0B5D6B] px-4 py-2 text-[0.875rem] font-semibold text-white transition-colors hover:bg-[#084853]"
                   >
                     <BookOpen aria-hidden="true" className="h-4 w-4" />
-                    <span>Read Accessible HTML5</span>
+                    <span>Read Slides</span>
                     <ArrowRight aria-hidden="true" className="h-4 w-4" />
                   </Link>
                 ) : (
@@ -584,7 +584,7 @@ export function DocumentOverviewClient({
                           className="inline-flex min-h-[2.625rem] items-center gap-1.5 rounded-[10px] border border-[#D4D1C9] bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
                         >
                           <Download aria-hidden="true" className="h-4 w-4" />
-                          <span>Export HTML5</span>
+                          <span>Download</span>
                         </a>
                         {allowPublish && (
                           <button
@@ -708,14 +708,14 @@ export function DocumentOverviewClient({
                 )}
                 <div className="min-w-0">
                   <div className="text-[0.75rem] font-bold text-[#16181A]">
-                    MathML Equation Sign-Off Gate
+                    Equations
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
                     {doc.equationsTotal === 0
-                      ? "No mathematical formulas detected — gate passed."
+                      ? "No mathematical formulas detected."
                       : blockingFormulaCount === 0
-                        ? `All ${doc.equationsTotal} equations compiled & verified.`
-                        : `${blockingFormulaCount} of ${doc.equationsTotal} equations require side-by-side verification.`}
+                        ? `All ${doc.equationsTotal} equations verified.`
+                        : `${blockingFormulaCount} of ${doc.equationsTotal} equations still need checking.`}
                   </p>
                 </div>
               </div>
@@ -742,7 +742,7 @@ export function DocumentOverviewClient({
                 )}
                 <div className="min-w-0">
                   <div className="text-[0.75rem] font-bold text-[#16181A]">
-                    Figure Alt-Text (WCAG 1.1.1)
+                    Image descriptions
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
                     {pendingImages === 0
@@ -776,7 +776,7 @@ export function DocumentOverviewClient({
                 )}
                 <div className="min-w-0">
                   <div className="text-[0.75rem] font-bold text-[#16181A]">
-                    Headings &amp; Student Flags (2.4.2)
+                    Headings &amp; Student Flags
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
                     {doc.openFlags > 0
@@ -813,7 +813,7 @@ export function DocumentOverviewClient({
                     href={ROUTES.documentRead(course.id, doc.id)}
                     className="inline-flex items-center gap-1 font-bold text-[#0B5D6B] underline underline-offset-4 hover:text-[#084853]"
                   >
-                    <span>Open Accessible HTML5 Reader</span>
+                    <span>Open Reader</span>
                     <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
                   </Link>
                 ) : (
@@ -841,9 +841,9 @@ export function DocumentOverviewClient({
               className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
             >
               <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
-                <span>WCAG 2.2 AA Readiness</span>
-                <span className="font-mono text-[0.6875rem] text-[#0B5D6B]">
-                  {doc.status === "published" ? "READY" : "AUDIT"}
+                <span>Accessibility readiness</span>
+                <span className="font-mono text-[0.75rem] text-[#0B5D6B]">
+                  {doc.status === "published" ? "Published" : "In review"}
                 </span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -872,10 +872,9 @@ export function DocumentOverviewClient({
               className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
             >
               <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
-                <span>Equations (MathML)</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                <span>Equations</span>
+                <span className="inline-flex items-center gap-1 font-mono text-[0.75rem] text-[#5C646D]">
                   <Sigma aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>1.3.1</span>
                 </span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -902,9 +901,8 @@ export function DocumentOverviewClient({
             >
               <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
                 <span>Visual Alt-Text</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                <span className="inline-flex items-center gap-1 font-mono text-[0.75rem] text-[#5C646D]">
                   <ImageIcon aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>1.1.1</span>
                 </span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -929,9 +927,8 @@ export function DocumentOverviewClient({
             >
               <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
                 <span>Headings &amp; Flags</span>
-                <span className="inline-flex items-center gap-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                <span className="inline-flex items-center gap-1 font-mono text-[0.75rem] text-[#5C646D]">
                   <Heading2 aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>2.4.2</span>
                 </span>
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -958,7 +955,7 @@ export function DocumentOverviewClient({
               className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-[#E4E2DC] bg-white px-4 py-3"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                <span className="font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                   Diagnostic Triage:
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
@@ -1098,18 +1095,18 @@ export function DocumentOverviewClient({
               >
                 <table className="equadoc-responsive-table w-full border-collapse text-left">
                   <caption id="doc-elements-caption" className="sr-only">
-                    {`Extracted accessibility elements and MathML verification queue for ${doc.title}`}
+                    {`Items to check in ${doc.title}`}
                   </caption>
-                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.6875rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
+                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.75rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
                     <tr>
                       <th scope="col" className="px-5 py-3.5">
                         Slide
                       </th>
                       <th scope="col" className="px-4 py-3.5">
-                        Element &amp; WCAG
+                        Item
                       </th>
                       <th scope="col" className="px-4 py-3.5">
-                        Remediated Output Preview
+                        Accessible Version
                       </th>
                       <th scope="col" className="px-4 py-3.5">
                         Status
@@ -1141,7 +1138,7 @@ export function DocumentOverviewClient({
                             className="px-5 py-4 align-top font-normal"
                           >
                             <div className="flex items-start gap-2.5">
-                              <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-1 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                              <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-1 font-mono text-[0.75rem] font-bold text-[#16181A]">
                                 Slide {item.slideNumber}
                               </span>
                               <div className="min-w-0">
@@ -1157,7 +1154,7 @@ export function DocumentOverviewClient({
 
                           {/* Col 2: Issue Type & WCAG */}
                           <td
-                            data-label="Element & WCAG"
+                            data-label="Item"
                             className="px-4 py-4 align-top whitespace-nowrap"
                           >
                             <div className="inline-flex items-center gap-1.5 rounded-[7px] border border-[#E4E2DC] bg-white px-2.5 py-1 text-[0.75rem] font-semibold text-[#16181A]">
@@ -1184,15 +1181,13 @@ export function DocumentOverviewClient({
                               )}
                               <span>{getIssueTypeLabel(item.issueType)}</span>
                             </div>
-                            <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[#5C646D]">
-                              <span>WCAG {item.wcagRef}</span>
-                              <span aria-hidden="true">&bull;</span>
+                            <div className="mt-1.5 flex items-center gap-1.5 font-mono text-[0.75rem] text-[#5C646D]">
                               <span>{getOriginLabel(item.extractionOrigin)}</span>
                             </div>
                             {diag && diag.tier !== "verified" && (
                               <span
                                 className={cn(
-                                  "mt-1.5 inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[0.6875rem] font-semibold",
+                                  "mt-1.5 inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 text-[0.75rem] font-semibold",
                                   diag.tier === "corrupted"
                                     ? "bg-[#FEF2F2] text-[#991B1B]"
                                     : "bg-[#FEF3C7] text-[#92400E]"
@@ -1206,9 +1201,9 @@ export function DocumentOverviewClient({
                             )}
                           </td>
 
-                          {/* Col 3: Live Temml MathML or Alt-Text Preview */}
+                          {/* Col 3: Live Equations or Alt-Text Preview */}
                           <td
-                            data-label="Remediated Output"
+                            data-label="Accessible Version"
                             className="max-w-[24rem] px-4 py-4 align-top"
                           >
                             {isFormula ? (
@@ -1225,7 +1220,7 @@ export function DocumentOverviewClient({
                                     Formula syntax needs manual edit
                                   </div>
                                 )}
-                                <code className="block truncate font-mono text-[0.6875rem] text-[#5C646D]">
+                                <code className="block truncate font-mono text-[0.75rem] text-[#5C646D]">
                                   {item.latexOrText}
                                 </code>
                               </div>
@@ -1235,10 +1230,10 @@ export function DocumentOverviewClient({
                                   {describeItem(item)}
                                 </p>
                                 {item.chartTable && item.chartTable.headers.length > 0 && (
-                                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+                                  <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
                                     <Table2 aria-hidden="true" className="h-3 w-3" />
                                     <span>
-                                      Semantic Table ({item.chartTable.headers.length} cols &times;{" "}
+                                      Table ({item.chartTable.headers.length} cols &times;{" "}
                                       {item.chartTable.rows.length} rows)
                                     </span>
                                   </span>
@@ -1285,7 +1280,7 @@ export function DocumentOverviewClient({
                             )}
 
                             {item.verifiedBy && item.status === "verified" && (
-                              <div className="mt-1 text-[0.6875rem] font-medium text-[#5C646D]">
+                              <div className="mt-1 text-[0.75rem] font-medium text-[#5C646D]">
                                 by {item.verifiedBy}
                               </div>
                             )}

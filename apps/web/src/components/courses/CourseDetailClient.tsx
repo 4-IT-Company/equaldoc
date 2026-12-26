@@ -180,7 +180,7 @@ export function CourseDetailClient({
       router.refresh();
     } catch (err) {
       setSampleError(
-        err instanceof Error ? err.message : "Failed to add sample .pptx deck."
+        err instanceof Error ? err.message : "The sample deck could not be added."
       );
     } finally {
       setIsSeedingSample(false);
@@ -342,7 +342,7 @@ export function CourseDetailClient({
                   ) : (
                     <Plus aria-hidden="true" className="h-3.5 w-3.5" />
                   )}
-                  <span>Sample .pptx</span>
+                  <span>Sample deck</span>
                 </button>
                 <button
                   type="button"
@@ -421,7 +421,7 @@ export function CourseDetailClient({
                     <AnimatedCounter value={avgReadiness} suffix="%" />
                   </div>
                   <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
-                    WCAG Ready
+                    Ready
                   </div>
                 </div>
                 <div className="px-4">
@@ -499,15 +499,15 @@ export function CourseDetailClient({
               <span className="inline-flex items-center gap-2 font-semibold">
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />
                 <span>
-                  Inspected &ldquo;{lastUploadedDoc.title}&rdquo; (
-                  {lastUploadedDoc.slideCount} slides) — ready for verification.
+                  Added &ldquo;{lastUploadedDoc.title}&rdquo; (
+                  {lastUploadedDoc.slideCount} slides) and ready to review.
                 </span>
               </span>
               <Link
                 href={ROUTES.documentReview(course.id, lastUploadedDoc.id)}
                 className="inline-flex items-center gap-1 font-bold text-[#0B5D6B] underline underline-offset-4 hover:text-[#084853]"
               >
-                <span>Open Side-by-Side Review</span>
+                <span>Start review</span>
                 <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -628,7 +628,7 @@ export function CourseDetailClient({
                 </p>
                 <p className="mx-auto mt-1.5 max-w-[30rem] text-[0.8125rem] leading-[1.55] text-[#5C646D]">
                   {documents.length === 0
-                    ? "Upload your own .pptx or .pdf slide deck, or add 1 sample STEM PowerPoint (.pptx) to try instant MathML extraction immediately."
+                    ? "Upload a PowerPoint or PDF, or add the sample deck to see how it works."
                     : "Try clearing the filter or searching another module name."}
                 </p>
                 {allowUpload && documents.length === 0 && (
@@ -642,12 +642,12 @@ export function CourseDetailClient({
                       {isSeedingSample ? (
                         <>
                           <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin" />
-                          <span>Inspecting 1 Sample .pptx...</span>
+                          <span>Adding sample...</span>
                         </>
                       ) : (
                         <>
                           <Plus aria-hidden="true" className="h-4 w-4" />
-                          <span>Add Sample Deck (1 .pptx)</span>
+                          <span>Add sample deck</span>
                         </>
                       )}
                     </button>
@@ -658,7 +658,7 @@ export function CourseDetailClient({
                       className="inline-flex min-h-[2.625rem] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#D4D1C9] bg-white px-4 py-2 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0]"
                     >
                       <Upload aria-hidden="true" className="h-4 w-4 text-[#0B5D6B]" />
-                      <span>Upload Own File</span>
+                      <span>Upload your own</span>
                     </button>
                   </div>
                 )}
@@ -674,13 +674,13 @@ export function CourseDetailClient({
                   <caption id="decks-table-caption" className="sr-only">
                     {`Lecture decks and accessibility readiness in ${course.courseCode}`}
                   </caption>
-                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.6875rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
+                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.75rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
                     <tr>
                       <th scope="col" className="px-5 py-3.5">
                         Lecture Deck
                       </th>
                       <th scope="col" className="px-4 py-3.5">
-                        Audit Breakdown
+                        Checked so far
                       </th>
                       <th scope="col" className="px-4 py-3.5">
                         Readiness
@@ -714,7 +714,7 @@ export function CourseDetailClient({
                             <div className="flex items-start gap-3">
                               <span
                                 className={cn(
-                                  "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border font-mono text-[0.6875rem] font-bold uppercase",
+                                  "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border font-mono text-[0.75rem] font-bold uppercase",
                                   doc.fileType === "pptx"
                                     ? "border-[#0B5D6B]/20 bg-[#E6F2F4] text-[#0B5D6B]"
                                     : "border-[#D97706]/30 bg-[#FEF3C7] text-[#92400E]"
@@ -746,7 +746,7 @@ export function CourseDetailClient({
                                 >
                                   {doc.title}
                                 </Link>
-                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.6875rem] text-[#5C646D]">
+                                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 font-mono text-[0.75rem] text-[#5C646D]">
                                   <span>{doc.weekLabel}</span>
                                   <span aria-hidden="true">&bull;</span>
                                   <span>.{doc.fileType.toUpperCase()}</span>
@@ -764,10 +764,10 @@ export function CourseDetailClient({
 
                           {/* Col 2: Audit Element Breakdown */}
                           <td
-                            data-label="Audit Breakdown"
+                            data-label="Checked so far"
                             className="px-4 py-4 align-middle"
                           >
-                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[0.6875rem] text-[#16181A]">
+                            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[0.75rem] text-[#16181A]">
                               {doc.equationsTotal > 0 && (
                                 <span className="inline-flex items-center gap-1 rounded-[6px] bg-[#F7F5F0] px-2 py-1">
                                   <Sigma
@@ -810,7 +810,7 @@ export function CourseDetailClient({
                             <div className="w-[7.5rem]">
                               <div className="flex items-center justify-between font-mono text-[0.75rem] font-bold text-[#16181A]">
                                 <span>{doc.readinessScore}%</span>
-                                <span className="text-[0.625rem] font-medium text-[#5C646D]">
+                                <span className="text-[0.75rem] font-medium text-[#5C646D]">
                                   {doc.rightsLabel === "Private Study"
                                     ? "Private"
                                     : "Class"}
@@ -895,7 +895,7 @@ export function CourseDetailClient({
                                     aria-hidden="true"
                                     className="h-3.5 w-3.5"
                                   />
-                                  <span>Read HTML5</span>
+                                  <span>Read</span>
                                 </Link>
                               ) : doc.status === "reviewing" ? (
                                 <>

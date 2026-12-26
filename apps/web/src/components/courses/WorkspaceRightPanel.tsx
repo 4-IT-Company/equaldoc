@@ -103,7 +103,7 @@ export function WorkspaceRightPanel({
           <PanelRightClose aria-hidden="true" className="h-4 w-4" />
           <span>Close Details</span>
         </button>
-        <span className="font-mono text-[0.6875rem] font-medium text-[#5C646D]">
+        <span className="font-mono text-[0.75rem] font-medium text-[#5C646D]">
           {session.isSimulated ? "Preview Role" : "Signed In"}
         </span>
       </div>
@@ -125,7 +125,7 @@ export function WorkspaceRightPanel({
             <p className="truncate text-[0.75rem] font-medium text-[#5C646D]">
               {session.roleLabel}
             </p>
-            <p className="truncate font-mono text-[0.6875rem] text-[#0B5D6B]">
+            <p className="truncate font-mono text-[0.75rem] text-[#0B5D6B]">
               {session.user.email}
             </p>
           </div>
@@ -138,7 +138,7 @@ export function WorkspaceRightPanel({
               <FileText aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
               <AnimatedCounter value={totalDecks} />
             </div>
-            <div className="mt-0.5 text-[0.6875rem] font-medium text-[#5C646D]">
+            <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
               Decks
             </div>
           </div>
@@ -147,7 +147,7 @@ export function WorkspaceRightPanel({
               <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
               <AnimatedCounter value={totalEquations} />
             </div>
-            <div className="mt-0.5 text-[0.6875rem] font-medium text-[#5C646D]">
+            <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
               Equations
             </div>
           </div>
@@ -156,7 +156,7 @@ export function WorkspaceRightPanel({
               <Flag aria-hidden="true" className="h-3.5 w-3.5 text-[#DC2626]" />
               <AnimatedCounter value={openFlagCount} />
             </div>
-            <div className="mt-0.5 text-[0.6875rem] font-medium text-[#5C646D]">
+            <div className="mt-0.5 text-[0.75rem] font-medium text-[#5C646D]">
               Flags
             </div>
           </div>
@@ -165,7 +165,7 @@ export function WorkspaceRightPanel({
         {/* Quick Demo Role Switcher (Visible strictly for authorized demo personas) */}
         <div className="mt-3.5 border-t border-[#F0EEE8] pt-3">
           <div className="flex items-center justify-between gap-2">
-            <p className="whitespace-nowrap text-[0.6875rem] font-semibold text-[#5C646D]">
+            <p className="whitespace-nowrap text-[0.75rem] font-semibold text-[#5C646D]">
               {showDemoSwitcher ? "Preview role" : "Signed-in account"}
             </p>
             <div className="flex items-center gap-1.5">
@@ -174,7 +174,7 @@ export function WorkspaceRightPanel({
                   type="button"
                   disabled={isLoadingDemo}
                   onClick={onLoadFullDemo}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white disabled:opacity-60"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white disabled:opacity-60"
                 >
                   {isLoadingDemo ? (
                     <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />
@@ -190,7 +190,7 @@ export function WorkspaceRightPanel({
                   onClick={onResetWorkspace}
                   aria-label="Reset workspace to empty"
                   title="Reset workspace to empty"
-                  className="inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.6875rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
+                  className="inline-flex min-h-6 shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap rounded-[6px] px-1.5 py-0.5 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:bg-[#F7F5F0] hover:text-[#16181A]"
                 >
                   <RotateCcw aria-hidden="true" className="h-3 w-3" />
                   <span>Reset</span>
@@ -201,7 +201,7 @@ export function WorkspaceRightPanel({
           {showDemoSwitcher ? (
             <DemoRoleSwitcher session={session} variant="panel" />
           ) : (
-            <p className="mt-1 font-mono text-[0.6875rem] text-[#5C646D]">
+            <p className="mt-1 font-mono text-[0.75rem] text-[#5C646D]">
               {session.roleLabel}
             </p>
           )}
@@ -217,7 +217,7 @@ export function WorkspaceRightPanel({
           <h2 className="text-[0.875rem] font-bold text-[#16181A]">
             Weekly Schedule
           </h2>
-          <span className="rounded-[7px] border border-[#E4E2DC] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-[#5C646D]">
+          <span className="rounded-[7px] border border-[#E4E2DC] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.75rem] font-medium text-[#5C646D]">
             {scheduleMonth}
           </span>
         </div>
@@ -242,7 +242,7 @@ export function WorkspaceRightPanel({
             >
               <span
                 className={cn(
-                  "text-[0.625rem] font-medium",
+                  "text-[0.75rem] font-medium",
                   day.isActive ? "text-white/85" : "text-[#5C646D]"
                 )}
               >
@@ -298,15 +298,15 @@ export function WorkspaceRightPanel({
           <h2 className="text-[0.875rem] font-bold text-[#16181A]">
             Readiness by Course
           </h2>
-          <span className="font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
-            WCAG 2.2 AA
+          <span className="font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
+            Accessibility
           </span>
         </div>
 
         {chartCourses.length === 0 ? (
           <div className="mt-4 rounded-[12px] border border-dashed border-[#D4D1C9] bg-[#FAF9F5] px-3.5 py-5 text-center">
             <p className="text-[0.75rem] leading-[1.5] font-medium text-[#5C646D]">
-              Add a course or 1 sample .pptx deck to track WCAG 2.2 AA
+              Add a course or a sample deck to track accessibility
               readiness.
             </p>
           </div>
@@ -340,7 +340,7 @@ export function WorkspaceRightPanel({
                 >
                   <span
                     className={cn(
-                      "rounded-[6px] px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold",
+                      "rounded-[6px] px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold",
                       isTop
                         ? "bg-[#16181A] text-white"
                         : "text-[#5C646D]"
@@ -358,7 +358,7 @@ export function WorkspaceRightPanel({
                       style={{ height: `${barHeight}px` }}
                     />
                   </div>
-                  <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                  <span className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                     {course.courseCode}
                   </span>
                 </div>

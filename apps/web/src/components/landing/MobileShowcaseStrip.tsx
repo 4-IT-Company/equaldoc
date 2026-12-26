@@ -31,10 +31,10 @@ export function MobileShowcaseStrip() {
       <div className="flex flex-col justify-between rounded-[14px] bg-[#0B5D6B] p-3.5 text-left text-white shadow-sm">
         <div className="flex items-center gap-1.5 text-[0.75rem] font-semibold">
           <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5EEAD4]" />
-          <span>Temml MathML</span>
+          <span>Equations</span>
         </div>
         <div className="mt-2 text-[0.6875rem] text-white/85">
-          NVDA + MathCAT navigable output
+          Explore equations with a screen reader
         </div>
       </div>
 

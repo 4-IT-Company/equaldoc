@@ -334,7 +334,7 @@ export function SidebarLink({
         ) : (
           typeof link.badge === "number" &&
           link.badge > 0 && (
-            <span className="inline-flex min-w-[1.375rem] shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1.5 py-0.5 text-[0.6875rem] font-bold text-white">
+            <span className="inline-flex min-w-[1.375rem] shrink-0 items-center justify-center rounded-full bg-[#DC2626] px-1.5 py-0.5 text-[0.75rem] font-bold text-white">
               {link.badge}
             </span>
           )

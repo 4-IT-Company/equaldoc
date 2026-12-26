@@ -5,7 +5,7 @@ import { AuthShowcasePanel } from "@/components/auth/AuthShowcasePanel";
 export const metadata: Metadata = {
   title: "Sign In | EqualDoc",
   description:
-    "Sign in or create an account to remediate STEM lecture slides into accessible HTML5 and MathML.",
+    "Sign in or create an account to make STEM lecture slides accessible.",
 };
 
 export default function LoginPage() {

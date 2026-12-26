@@ -39,7 +39,7 @@ export function AuthShowcasePanel() {
 
       {/* Top Tag */}
       <div className="relative z-10 flex items-center justify-between gap-4">
-        <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-[0.6875rem] font-medium tracking-[0.02em] text-white/95">
+        <span className="inline-flex items-center rounded-full border border-white/20 bg-white/10 px-3 py-1 font-mono text-[0.75rem] font-medium tracking-[0.02em] text-white/95">
           EQUAL ACCESS TO COURSE MATERIALS
         </span>
         <span className="font-mono text-[0.75rem] text-white/80">
@@ -60,7 +60,7 @@ export function AuthShowcasePanel() {
         </h2>
         <p className="mt-2.5 text-pretty text-[0.875rem] font-normal leading-[1.5] text-white/85">
           Empowering teaching assistants, peer volunteers, and screen-reader
-          students with human-verified HTML5 and navigable MathML.
+          students with human-checked slides and equations they can explore.
         </p>
       </div>
     </aside>

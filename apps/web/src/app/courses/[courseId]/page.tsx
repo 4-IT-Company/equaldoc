@@ -26,7 +26,7 @@ export async function generateMetadata({
 
   return {
     title: `${course.courseCode}: ${course.courseName} | EqualDoc`,
-    description: `Manage lecture decks, WCAG 2.2 AA readiness, and accessibility remediation for ${course.courseCode}.`,
+    description: `Manage lecture decks, accessibility readiness for ${course.courseCode}.`,
   };
 }
 

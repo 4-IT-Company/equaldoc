@@ -16,7 +16,7 @@ import {
   FileText,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/routes";
 import { startUpload } from "@/lib/upload-jobs";
 import { cn } from "@/lib/utils";
@@ -65,6 +65,7 @@ export function UploadDeckModal({
   onClose,
 }: UploadDeckModalProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -225,7 +226,8 @@ export function UploadDeckModal({
     });
     resetState();
     onClose();
-    router.push(ROUTES.courseDetail(courseId));
+    const deckList = ROUTES.courseDetail(courseId);
+    if (pathname !== deckList) router.push(deckList);
   };
 
   const closedByProps = { closedby: "any" } as Record<string, string>;

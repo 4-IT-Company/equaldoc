@@ -45,8 +45,9 @@ export function DeleteDeckDialog({
       return;
     }
     dropJob(deck.id);
+    // Close first: while the dialog is open the page behind it cannot take focus
+    dialogRef.current?.close();
     onDeleted(deck);
-    close();
   };
 
   return (

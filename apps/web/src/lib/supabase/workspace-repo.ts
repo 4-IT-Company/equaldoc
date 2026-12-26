@@ -1955,7 +1955,7 @@ export async function verifyAndPublishSupabaseDocument(params: {
       documentId: params.documentId,
       blockingIssueIds,
       error:
-        "Publish locked: Every mathematical equation must pass Temml validation and be individually verified in database before publishing.",
+        "Publish locked: every equation must be checked and verified first.",
     };
   }
 

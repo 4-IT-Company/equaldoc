@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Courses | EqualDoc",
   description:
-    "Manage STEM classroom workspaces, track accessibility remediation progress, and launch side-by-side verification.",
+    "Manage STEM classroom workspaces, track accessibility progress, and launch side-by-side verification.",
 };
 
 export default async function CoursesPage() {

@@ -9,7 +9,7 @@ export interface ContinueRemediationRowProps {
 
 /**
  * Top Center 2-Card Row — 1:1 structural match to "Continue Learning" in the reference,
- * showing active STEM slide remediation progress with thick Ocean Teal progress bars.
+ * showing active making STEM slides accessible progress with thick Ocean Teal progress bars.
  */
 export function ContinueRemediationRow({ items }: ContinueRemediationRowProps) {
   return (
@@ -22,7 +22,7 @@ export function ContinueRemediationRow({ items }: ContinueRemediationRowProps) {
         data-eq-enter
         className="text-[1.125rem] font-bold tracking-[-0.02em] text-[#16181A]"
       >
-        Continue Remediation
+        Continue Reviewing
       </h2>
 
       <div className="mt-3.5 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -42,7 +42,7 @@ export function ContinueRemediationRow({ items }: ContinueRemediationRowProps) {
                   <h3 className="truncate text-[0.9375rem] font-bold tracking-[-0.015em] text-[#16181A]">
                     {item.title}
                   </h3>
-                  <p className="mt-0.5 font-mono text-[0.6875rem] font-medium tracking-[0.03em] text-[#5C646D]">
+                  <p className="mt-0.5 font-mono text-[0.75rem] font-medium tracking-[0.03em] text-[#5C646D]">
                     {item.categoryLabel}
                   </p>
                 </div>

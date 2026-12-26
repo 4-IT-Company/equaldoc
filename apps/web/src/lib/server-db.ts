@@ -457,9 +457,7 @@ export function mapWorkerIssueToItem(params: {
     (issue.issue_type === "image_only_slide" && issue.draft_alt_text
       ? issue.draft_alt_text
       : null) ||
-    (issue.quality_note
-      ? `Worker diagnostic: ${issue.quality_note}`
-      : `Extracted from Slide ${issue.page_number} (${issue.extraction_origin}).`);
+    `Extracted from Slide ${issue.page_number}.`;
 
   return {
     id: `${documentId}-${issue.element_id}`,
@@ -1743,7 +1741,7 @@ export function buildFallbackSamplePptxInspection(
           block_type: "list",
           text: null,
           items: [
-            "Verify all 11 OpenXML equations in Side-by-Side Review before publishing.",
+            "Check all 11 equations before publishing.",
             "Confirm figure alt text describes axis bounds and key inflection points.",
             "Test final HTML5 + MathML output with keyboard and screen reader navigation.",
           ],
@@ -1775,7 +1773,7 @@ export function buildFallbackSamplePptxInspection(
       },
       image_sha256: null,
       suggested_decorative: false,
-      quality_note: "Deterministic OpenXML <m:oMath> snapshot (offline sample mode).",
+      quality_note: "Read directly from the slide file (offline sample).",
       context_text: f.context,
       crop_image_base64: null,
       draft_latex: f.latex,

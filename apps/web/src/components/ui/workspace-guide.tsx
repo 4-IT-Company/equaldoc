@@ -460,10 +460,10 @@ function GuidebookIntroOverlay({
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[#0B5D6B] uppercase">
+            <span className="font-mono text-[0.75rem] font-bold tracking-[0.06em] text-[#0B5D6B] uppercase">
               First-Time Guide
             </span>
-            <span className="rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+            <span className="rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
               Top-Right Help
             </span>
           </div>
@@ -868,10 +868,10 @@ function SpotlightTourOverlay({
         {/* Top Metadata Bar */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[#0B5D6B] uppercase">
+            <span className="font-mono text-[0.75rem] font-bold tracking-[0.06em] text-[#0B5D6B] uppercase">
               Step {safeIndex + 1} of {resolvedSteps.length}
             </span>
-            <span className="rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+            <span className="rounded-[6px] bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
               {roleBadge}
             </span>
           </div>
@@ -1095,7 +1095,7 @@ function RoleGuidebookDialog({
               >
                 User Guidebook
               </h2>
-              <p className="truncate font-mono text-[0.6875rem] font-medium text-[#5C646D]">
+              <p className="truncate font-mono text-[0.75rem] font-medium text-[#5C646D]">
                 {pageMeta.title}
               </p>
             </div>
@@ -1123,7 +1123,7 @@ function RoleGuidebookDialog({
               <div>
                 <span
                   className={cn(
-                    "inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold",
+                    "inline-flex items-center gap-1 rounded-[6px] px-2 py-0.5 font-mono text-[0.75rem] font-semibold",
                     hasSeenTour
                       ? "bg-[#ECFDF5] text-[#0A5C44]"
                       : "bg-[#E6F2F4] text-[#0B5D6B]"
@@ -1173,7 +1173,7 @@ function RoleGuidebookDialog({
               >
                 Role Handbook
               </h2>
-              <span className="font-mono text-[0.6875rem] text-[#5C646D]">
+              <span className="font-mono text-[0.75rem] text-[#5C646D]">
                 Active: {ROLE_GUIDEBOOKS[activeRole].roleBadge}
               </span>
             </div>
@@ -1229,20 +1229,20 @@ function RoleGuidebookDialog({
                   <h3 className="text-[0.9375rem] font-bold text-[#16181A]">
                     {roleGuide.roleLabel}
                   </h3>
-                  <p className="font-mono text-[0.6875rem] font-medium text-[#0B5D6B]">
+                  <p className="font-mono text-[0.75rem] font-medium text-[#0B5D6B]">
                     {roleGuide.tagline}
                   </p>
                 </div>
 
                 {isViewingCurrentRole ? (
-                  <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
+                  <span className="rounded-[6px] bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0A5C44]">
                     Current Role
                   </span>
                 ) : allowDemoSwitch ? (
                   <button
                     type="button"
                     onClick={() => void handleSwitchDemoRole()}
-                    className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[8px] border border-[#0B5D6B]/30 bg-[#E6F2F4] px-2.5 py-1 text-[0.6875rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white"
+                    className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[8px] border border-[#0B5D6B]/30 bg-[#E6F2F4] px-2.5 py-1 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#0B5D6B] hover:text-white"
                   >
                     <span>Use {roleGuide.roleBadge} Role</span>
                     <ArrowRight aria-hidden="true" className="h-3 w-3" />
@@ -1259,7 +1259,7 @@ function RoleGuidebookDialog({
                 {roleGuide.capabilities.map((cap) => (
                   <span
                     key={cap}
-                    className="rounded-[6px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-[#16181A]"
+                    className="rounded-[6px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-medium text-[#16181A]"
                   >
                     {cap}
                   </span>
@@ -1273,7 +1273,7 @@ function RoleGuidebookDialog({
                     key={step.title}
                     className="flex items-start gap-2.5 rounded-[11px] bg-[#FAF9F5] p-3"
                   >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#0B5D6B] font-mono text-[0.6875rem] font-bold text-white">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[7px] bg-[#0B5D6B] font-mono text-[0.75rem] font-bold text-white">
                       0{index + 1}
                     </span>
                     <div className="min-w-0">
@@ -1338,7 +1338,7 @@ function RoleGuidebookDialog({
                   className="flex items-center justify-between gap-3 text-[0.75rem]"
                 >
                   <span className="text-[#5C646D]">{shortcut.label}</span>
-                  <kbd className="shrink-0 rounded-[6px] border border-[#D4D1C9] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#16181A]">
+                  <kbd className="shrink-0 rounded-[6px] border border-[#D4D1C9] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#16181A]">
                     {shortcut.keys}
                   </kbd>
                 </li>

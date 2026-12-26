@@ -5,9 +5,9 @@ import {
   AnimatePresence,
   motion,
   MotionConfig,
-  useReducedMotion,
 } from "framer-motion";
 import { AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { useWorkspaceReducedMotion } from "@/components/ui/workspace-motion";
 
 const AUTO_SWITCH_MS = 3500;
 const CARD_COUNT = 3;
@@ -81,7 +81,7 @@ function PreviewCardBody({
         <span className="truncate font-semibold text-[#16181A]">
           {card.title}
         </span>
-        <span className="shrink-0 rounded-full bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+        <span className="shrink-0 rounded-full bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
           {card.badge}
         </span>
       </div>
@@ -97,7 +97,7 @@ function PreviewCardBody({
 
         {card.id === "legacy-pdf-cipher" && (
           <div className="flex w-full flex-col items-center justify-center gap-1">
-            <span className="rounded bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.625rem] font-semibold text-[#92400E]">
+            <span className="rounded bg-[#FEF3C7] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#92400E]">
               Repaired Legacy Symbol &rarr; Native MathML
             </span>
             {cipherMathMl ? (
@@ -115,7 +115,7 @@ function PreviewCardBody({
 
         {card.id === "semantic-alt-table" && (
           <div className="flex w-full flex-col justify-center gap-1.5 text-left">
-            <div className="flex items-center justify-between font-mono text-[0.625rem] font-semibold text-[#0B5D6B]">
+            <div className="flex items-center justify-between font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
               <span>Accessible Figure &amp; Data Table</span>
               <span className="text-[#0A7A5B]">11/11 Slide Titles</span>
             </div>
@@ -133,7 +133,7 @@ function PreviewCardBody({
           <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           {card.bannerText}
         </span>
-        <span className="shrink-0 font-mono text-[0.6875rem] text-white">
+        <span className="shrink-0 font-mono text-[0.75rem] text-white">
           {card.shortcut}
         </span>
       </div>
@@ -144,8 +144,8 @@ function PreviewCardBody({
           <span
             className={
               card.activeChip === "flagged"
-                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#DC2626] bg-[#FEF2F2] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
-                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
+                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#DC2626] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
+                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
             }
           >
             Flagged
@@ -154,8 +154,8 @@ function PreviewCardBody({
           <span
             className={
               card.activeChip === "pending"
-                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
-                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
+                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#D97706] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
+                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
             }
           >
             Pending
@@ -164,15 +164,15 @@ function PreviewCardBody({
           <span
             className={
               card.activeChip === "verified"
-                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#0A7A5B] bg-[#ECFDF5] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
-                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.6875rem] font-semibold text-[#16181A]"
+                ? "inline-flex items-center gap-1 rounded-[7px] border-[1.5px] border-[#0A7A5B] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
+                : "inline-flex items-center gap-1 rounded-[7px] border border-[#F1EFE9] bg-[#FAF9F6] px-2 py-0.5 text-[0.75rem] font-semibold text-[#16181A]"
             }
           >
             Verified
             <CheckCircle2 className="h-3 w-3 text-[#0A7A5B]" />
           </span>
         </div>
-        <span className="truncate whitespace-nowrap font-mono text-[0.6875rem] text-[#5C646D]">
+        <span className="truncate whitespace-nowrap font-mono text-[0.75rem] text-[#5C646D]">
           {card.footerNote}
         </span>
       </div>
@@ -184,7 +184,7 @@ function AuthPreviewCarouselInner({
   integralMathMl,
   cipherMathMl,
 }: AuthPreviewCarouselProps) {
-  const shouldReduceMotion = useReducedMotion();
+  const shouldReduceMotion = useWorkspaceReducedMotion();
   const [step, setStep] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
 

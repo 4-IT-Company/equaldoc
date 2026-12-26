@@ -550,7 +550,7 @@ export function CourseFlagsClient({
               className="rounded-[14px] border border-[#E4E2DC] bg-white p-4"
             >
               <div className="flex items-center justify-between text-[0.75rem] font-semibold text-[#5C646D]">
-                <span>Resolved &amp; Synced</span>
+                <span>Resolved</span>
                 <CheckCircle2 aria-hidden="true" className="h-4 w-4 text-[#0A5C44]" />
               </div>
               <div className="mt-2 flex items-baseline gap-2">
@@ -558,7 +558,7 @@ export function CourseFlagsClient({
                   <AnimatedCounter value={resolvedCount} />
                 </span>
                 <span className="text-[0.75rem] font-medium text-[#5C646D]">
-                  live in HTML5 Reader
+                  live in Reader
                 </span>
               </div>
             </div>
@@ -576,7 +576,7 @@ export function CourseFlagsClient({
                   <AnimatedCounter value={flags.length} />
                 </span>
                 <span className="text-[0.75rem] font-medium text-[#5C646D]">
-                  {mathCount} MathML &bull; {altCount} Alt-Text
+                  {mathCount} equations &bull; {altCount} images
                 </span>
               </div>
             </div>
@@ -672,7 +672,7 @@ export function CourseFlagsClient({
                 </p>
                 <p className="mt-1 text-[0.8125rem] text-[#5C646D]">
                   {flags.length === 0
-                    ? "Students can report unclear alt-text or math readouts directly from the Accessible HTML5 Reader."
+                    ? "Students can report unclear alt-text or math readouts directly from the Reader."
                     : "Try switching back to All or clearing the search query."}
                 </p>
                 <Link
@@ -680,7 +680,7 @@ export function CourseFlagsClient({
                   className="mt-4 inline-flex min-h-[2.5rem] items-center gap-1.5 rounded-[9px] bg-[#0B5D6B] px-4 py-1.5 text-[0.8125rem] font-semibold text-white hover:bg-[#084853]"
                 >
                   <BookOpen aria-hidden="true" className="h-4 w-4" />
-                  <span>Open Accessible HTML5 Reader</span>
+                  <span>Open Reader</span>
                 </Link>
               </div>
             ) : (
@@ -694,7 +694,7 @@ export function CourseFlagsClient({
                   <caption id="flags-table-caption" className="sr-only">
                     {`Student accessibility flags and revision queue for ${course.courseCode}`}
                   </caption>
-                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.6875rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
+                  <thead className="border-b border-[#E4E2DC] bg-[#FAF9F5] text-[0.75rem] font-semibold tracking-[0.05em] text-[#5C646D] uppercase">
                     <tr>
                       <th scope="col" className="px-5 py-3.5">
                         Slide &amp; Deck
@@ -732,7 +732,7 @@ export function CourseFlagsClient({
                             className="px-5 py-4 align-top font-normal"
                           >
                             <div className="flex items-start gap-2.5">
-                              <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-1 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                              <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-1 font-mono text-[0.75rem] font-bold text-[#16181A]">
                                 Slide {flag.slideNumber}
                               </span>
                               <div className="min-w-0">
@@ -748,7 +748,7 @@ export function CourseFlagsClient({
                                 >
                                   {flag.docWeekLabel}: {flag.docTitle}
                                 </Link>
-                                <div className="mt-1 font-mono text-[0.6875rem] text-[#5C646D]">
+                                <div className="mt-1 font-mono text-[0.75rem] text-[#5C646D]">
                                   Reported by {flag.reportedBy} &bull;{" "}
                                   {flag.reportedAt}
                                 </div>
@@ -780,7 +780,7 @@ export function CourseFlagsClient({
                               )}
                               <span>{getCategoryLabel(flag.category)}</span>
                             </div>
-                            <div className="mt-1.5 font-mono text-[0.6875rem] text-[#5C646D]">
+                            <div className="mt-1.5 font-mono text-[0.75rem] text-[#5C646D]">
                               WCAG {flag.wcagRef}
                             </div>
                           </td>
@@ -843,7 +843,7 @@ export function CourseFlagsClient({
                                   <span>Resolved</span>
                                 </span>
                                 {flag.resolvedBy && (
-                                  <div className="mt-1 text-[0.6875rem] font-medium text-[#5C646D]">
+                                  <div className="mt-1 text-[0.75rem] font-medium text-[#5C646D]">
                                     by {flag.resolvedBy}
                                   </div>
                                 )}

@@ -91,7 +91,7 @@ export function UploadingDecks({ courseId }: { courseId: string }) {
                   <button
                     type="button"
                     onClick={() => retryUpload(job.id)}
-                    aria-label={`Try uploading ${job.title} again`}
+                    aria-label={`Try again to upload ${job.title}`}
                     className="min-h-[2.5rem] cursor-pointer rounded-[9px] bg-[#0B5D6B] px-3.5 py-1.5 text-[0.8125rem] font-semibold text-white hover:bg-[#084853]"
                   >
                     Try again

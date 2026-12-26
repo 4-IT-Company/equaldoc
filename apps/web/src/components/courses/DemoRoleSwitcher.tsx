@@ -125,7 +125,7 @@ export function DemoRoleSwitcher({
               aria-pressed={isCurrent}
               onClick={() => void handleRoleSwitch(account)}
               className={cn(
-                "inline-flex min-h-[1.875rem] flex-auto cursor-pointer items-center justify-center gap-1 rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold whitespace-nowrap transition-colors disabled:opacity-60",
+                "inline-flex min-h-[1.875rem] flex-auto cursor-pointer items-center justify-center gap-1 rounded-[7px] px-2 py-1 text-[0.75rem] font-semibold whitespace-nowrap transition-colors disabled:opacity-60",
                 isCurrent
                   ? "bg-[#0B5D6B] text-white"
                   : "bg-[#F7F5F0] text-[#5C646D] hover:bg-[#E6F2F4] hover:text-[#0B5D6B]"
@@ -162,7 +162,7 @@ export function DemoRoleSwitcher({
             aria-pressed={isCurrent}
             onClick={() => void handleRoleSwitch(account)}
             className={cn(
-              "inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[7px] px-2 py-1 text-[0.6875rem] font-semibold transition-colors disabled:opacity-60",
+              "inline-flex min-h-[2rem] cursor-pointer items-center gap-1 rounded-[7px] px-2 py-1 text-[0.75rem] font-semibold transition-colors disabled:opacity-60",
               isCurrent
                 ? "bg-[#0B5D6B] text-white"
                 : "text-[#5C646D] hover:text-[#16181A]"

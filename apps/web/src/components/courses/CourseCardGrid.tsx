@@ -65,7 +65,7 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
       {/* Top-Left Course Code & Mode Badge (Replaces Reference "New" Pill) */}
       <span
         className={cn(
-          "absolute top-2.5 left-2.5 rounded-[7px] px-2.5 py-1 font-mono text-[0.6875rem] font-semibold text-white shadow-xs",
+          "absolute top-2.5 left-2.5 rounded-[7px] px-2.5 py-1 font-mono text-[0.75rem] font-semibold text-white shadow-xs",
           course.workspaceMode === "classroom_official"
             ? "bg-[#0B5D6B]"
             : "bg-[#92400E]"
@@ -75,7 +75,7 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
         {course.workspaceMode === "classroom_official" ? "Official" : "Private"}
       </span>
 
-      {/* Center Domain Visual: Real Temml MathML or Clean STEM Vector Schematic */}
+      {/* Center Domain Visual: Real Equations or Clean STEM Vector Schematic */}
       {renderedMath?.mathml ? (
         <div className="max-w-full overflow-hidden rounded-[10px] border border-[#0B5D6B]/15 bg-white/95 px-3.5 py-2.5 text-center text-[0.78rem] text-[#16181A] shadow-[0_6px_16px_-6px_rgba(11,93,107,0.16)]">
           <div dangerouslySetInnerHTML={{ __html: renderedMath.mathml }} />
@@ -85,7 +85,7 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
           <span className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#E6F2F4] text-[#0B5D6B]">
             <Cpu className="h-5 w-5" />
           </span>
-          <div className="font-mono text-[0.6875rem] leading-snug text-[#16181A]">
+          <div className="font-mono text-[0.75rem] leading-snug text-[#16181A]">
             <div className="font-semibold text-[#0B5D6B]">
               GPIO &bull; Pinout Diagram
             </div>
@@ -97,9 +97,9 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
           <span className="flex h-10 w-10 items-center justify-center rounded-[8px] bg-[#E6F2F4] text-[#0B5D6B]">
             <Network className="h-5 w-5" />
           </span>
-          <div className="font-mono text-[0.6875rem] leading-snug text-[#16181A]">
+          <div className="font-mono text-[0.75rem] leading-snug text-[#16181A]">
             <div className="font-semibold text-[#0B5D6B]">
-              Semantic Headings &bull; H2
+              Headings &bull; H2
             </div>
             <div className="text-[#5C646D]">121 Structured Slides</div>
           </div>
@@ -107,7 +107,7 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
       )}
 
       {/* Bottom-Right Deck & Slide Count Badge (Replaces Reference Duration Pill) */}
-      <span className="absolute right-2.5 bottom-2.5 rounded-[7px] bg-[#16181A]/85 px-2 py-0.5 font-mono text-[0.6875rem] font-medium text-white">
+      <span className="absolute right-2.5 bottom-2.5 rounded-[7px] bg-[#16181A]/85 px-2 py-0.5 font-mono text-[0.75rem] font-medium text-white">
         {course.deckCount} {course.deckCount === 1 ? "Deck" : "Decks"} &bull;{" "}
         {course.slideCount} Slides
       </span>

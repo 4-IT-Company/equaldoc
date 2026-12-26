@@ -24,7 +24,7 @@ The decks are private, so [the script](./evidence/audit/audit_pptx.py) saves tot
 
 ## How it works
 
-1. **Upload** a `.pptx` or `.pdf`. PowerPoint equations are read directly from the file. AI drafts only what is missing, such as image descriptions and equations trapped in pictures.
+1. **Upload** a `.pptx` or `.pdf`. PowerPoint equations are read directly from the file. AI drafts only what is missing, such as image descriptions and equations trapped in pictures. The deck opens once its slides are read, and descriptions keep arriving in the background. Slide bullets and numbering become real lists.
 2. **Review** each item beside the original. Symbols that are easy to misread are highlighted. There is no "approve all" for equations.
 3. **Publish.** The database itself refuses to publish while any equation is unchecked.
 4. **Read** in the browser, or download one HTML file that works offline.

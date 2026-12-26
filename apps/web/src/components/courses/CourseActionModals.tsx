@@ -212,7 +212,7 @@ export function CourseActionModals({
               Create Course Workspace
             </h2>
             <p className="mt-1 text-[0.8125rem] text-[#5C646D]">
-              Set up a closed classroom for STEM slide remediation.
+              Set up a closed classroom for making STEM slides accessible.
             </p>
           </div>
           <button
@@ -329,7 +329,7 @@ export function CourseActionModals({
                       <span className="text-[0.8125rem] font-semibold text-[#16181A]">
                         {option.title}
                       </span>
-                      <span className="mt-0.5 text-[0.6875rem] text-[#5C646D]">
+                      <span className="mt-0.5 text-[0.75rem] text-[#5C646D]">
                         {option.desc}
                       </span>
                     </label>

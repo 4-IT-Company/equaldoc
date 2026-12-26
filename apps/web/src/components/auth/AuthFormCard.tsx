@@ -156,7 +156,7 @@ export function AuthFormCard() {
 
           if (error || !data.user) {
             setAuthError(
-              error?.message || "Could not create account in Supabase Auth."
+              error?.message || "Could not create the account."
             );
             setIsSubmitting(false);
             return;
@@ -197,7 +197,7 @@ export function AuthFormCard() {
           clearClientWorkspaceCache();
           saveDemoSession(nextSession);
           setStatusMessage(
-            `Account created in Supabase as ${template.roleLabel}. Opening workspace...`
+            `Account created as ${template.roleLabel}. Opening workspace...`
           );
           router.push(redirectTo);
           router.refresh();
@@ -278,7 +278,7 @@ export function AuthFormCard() {
         clearClientWorkspaceCache();
         await signInWithSupabaseDemoPersona(account.role);
         setStatusMessage(
-          `Signed in via Supabase as ${account.fullName} (${account.roleLabel}). Redirecting...`
+          `Signed in as ${account.fullName} (${account.roleLabel}). Redirecting...`
         );
         router.push(redirectTo);
         router.refresh();
@@ -306,7 +306,7 @@ export function AuthFormCard() {
   const handleForgotPassword = () => {
     setAuthError(null);
     setStatusMessage(
-      "Use any registered Supabase account or click one of the 1-click campus personas below."
+      "Use your account or click one of the demo accounts below."
     );
   };
 
@@ -349,7 +349,7 @@ export function AuthFormCard() {
           <p className="mt-1 text-[0.8125rem] font-medium text-[#5C646D]">
             {mode === "signin"
               ? "Sign in to continue to your classroom workspace"
-              : "Join your campus courseware remediation team"}
+              : "Join your campus accessibility team"}
           </p>
         </div>
 
@@ -559,7 +559,7 @@ export function AuthFormCard() {
                     *
                   </span>
                 </legend>
-                <span className="font-mono text-[0.6875rem] text-[#5C646D]">
+                <span className="font-mono text-[0.75rem] text-[#5C646D]">
                   Privacy-first: zero medical data
                 </span>
               </div>
@@ -595,7 +595,7 @@ export function AuthFormCard() {
                           />
                           <span className="truncate">{account.roleLabel}</span>
                         </span>
-                        <span className="truncate text-[0.6875rem] leading-[1.25] text-[#5C646D]">
+                        <span className="truncate text-[0.75rem] leading-[1.25] text-[#5C646D]">
                           {account.roleDescription}
                         </span>
                       </label>
@@ -622,7 +622,7 @@ export function AuthFormCard() {
               {mode === "register" ? (
                 <span
                   id="auth-password-hint"
-                  className="text-[0.6875rem] text-[#5C646D]"
+                  className="text-[0.75rem] text-[#5C646D]"
                 >
                   Min. 8 characters
                 </span>
@@ -756,7 +756,7 @@ export function AuthFormCard() {
               aria-hidden="true"
               className="absolute inset-x-0 top-1/2 border-t border-[#E4E2DC]"
             />
-            <span className="relative bg-white px-2.5 text-[0.6875rem] font-medium text-[#5C646D] lg:bg-[#F7F5F0]">
+            <span className="relative bg-white px-2.5 text-[0.75rem] font-medium text-[#5C646D] lg:bg-[#F7F5F0]">
               or instant demo sign in as
             </span>
           </div>
@@ -779,7 +779,7 @@ export function AuthFormCard() {
                     <span className="block truncate text-[0.75rem] font-semibold text-[#16181A]">
                       {account.roleLabel}
                     </span>
-                    <span className="block truncate font-mono text-[0.6875rem] text-[#5C646D]">
+                    <span className="block truncate font-mono text-[0.75rem] text-[#5C646D]">
                       {account.shortName} &bull; {account.roleBadge}
                     </span>
                   </span>
@@ -788,7 +788,7 @@ export function AuthFormCard() {
             })}
           </div>
 
-          <p className="mt-2 text-center font-mono text-[0.6875rem] text-[#5C646D]">
+          <p className="mt-2 text-center font-mono text-[0.75rem] text-[#5C646D]">
             Instant 1-click role login for demo walkthroughs
           </p>
         </div>

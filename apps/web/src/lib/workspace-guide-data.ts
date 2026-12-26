@@ -51,13 +51,13 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
     role: "assistant",
     roleLabel: "Teaching Assistant",
     roleBadge: "TA",
-    tagline: "MathML verification & deck publishing",
+    tagline: "Check equations and publish decks",
     summary:
-      "Upload STEM lecture decks, verify extracted formulas side-by-side with Temml, and publish screen-reader-ready HTML5 editions.",
+      "Upload STEM lecture decks, verify extracted formulas side by side, and publish screen-reader-ready versions.",
     capabilities: [
       "Upload .pptx / .pdf",
-      "Verify MathML",
-      "Publish HTML5",
+      "Check equations",
+      "Publish",
       "Manage Flags",
     ],
     steps: [
@@ -69,12 +69,12 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Verify Side-by-Side",
         detail:
-          "Compare each slide crop against live Temml MathML and the NVDA + MathCAT speech preview. Equations are verified one by one.",
+          "Compare each slide crop against the live equation and speech preview. Equations are verified one by one.",
       },
       {
         title: "Unlock & Publish",
         detail:
-          "Once zero blocking equations remain, publish the deck so students receive navigable HTML5 + MathML immediately.",
+          "Once zero blocking equations remain, publish the deck so students receive slides they can explore by keyboard and screen reader immediately.",
       },
     ],
   },
@@ -113,12 +113,12 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
     role: "student",
     roleLabel: "Student Reader",
     roleBadge: "Reader",
-    tagline: "Accessible HTML5 + MathML study",
+    tagline: "Accessible lecture slides",
     summary:
-      "Read verified STEM lecture slides in clean HTML5 with navigable MathML equations and flag any unclear elements for TAs.",
+      "Read verified STEM lecture slides in a clear layout with equations you can explore and flag any unclear elements for TAs.",
     capabilities: [
       "Join via Code",
-      "HTML5 + MathML Reader",
+      "Accessible reader",
       "130% & High Contrast",
       "Flag Blocks",
     ],
@@ -131,7 +131,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Tune Display Controls",
         detail:
-          "Scale prose and MathML equations up to 130%, toggle High Contrast, and jump cleanly using the Slide Outline.",
+          "Scale text and equations up to 130%, toggle High Contrast, and jump cleanly using the Slide Outline.",
       },
       {
         title: "Flag Unclear Elements",
@@ -146,7 +146,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
     roleBadge: "Lecturer",
     tagline: "Course governance & publish approval",
     summary:
-      "Manage official classroom workspaces, staff permissions, invite codes, and pre-publish WCAG 2.2 AA accessibility gates.",
+      "Manage official classroom workspaces, staff permissions, invite codes, and the checks before publishing.",
     capabilities: [
       "Create Courses",
       "Rotate Invite Codes",
@@ -162,12 +162,12 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Monitor Readiness & Gates",
         detail:
-          "Track course-wide WCAG 2.2 AA readiness bars and verify equation sign-off gates on every deck.",
+          "Track course-wide accessibility readiness bars and verify equation sign-off gates on every deck.",
       },
       {
         title: "Publish Verified Courseware",
         detail:
-          "Confirm every blocking equation compiles cleanly in Temml before publishing the HTML5 edition to enrolled students.",
+          "Confirm every blocking equation displays correctly before publishing the accessible version to enrolled students.",
       },
     ],
   },
@@ -177,7 +177,7 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
   courses: {
     id: "courses",
     title: "Courses Workspace",
-    subtitle: "Overview, live remediation queue, and course directory.",
+    subtitle: "Overview, review queue, and course directory.",
     tips: [
       "Use Official and Private filters to separate lecturer-authorized courses from restricted private study decks.",
       "Switch demo roles anytime from the topbar link or right-hand profile card to preview role permissions.",
@@ -206,8 +206,8 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
     title: "Document Overview",
     subtitle: "Pre-publish verification gates and per-slide issue queue.",
     tips: [
-      "Publish stays locked until every detected equation is verified individually and passes Temml MathML compilation.",
-      "Filter the slide inventory by Action Needed, Equations, or Visuals to prioritize remaining remediation.",
+      "Publish stays locked until every detected equation is verified individually and displays correctly.",
+      "Filter the slide inventory by Action Needed, Equations, or Visuals to prioritize what is left.",
     ],
     shortcuts: [
       { keys: "Alt+Shift+G", label: "Open / close Role Guidebook" },
@@ -217,9 +217,9 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
   "document-review": {
     id: "document-review",
     title: "Side-by-Side Review",
-    subtitle: "Verify original slide crops against live MathML or alt-text.",
+    subtitle: "Verify original slide crops against the live equation or description.",
     tips: [
-      "Inspect the rendered MathML and NVDA + MathCAT spoken preview before pressing Verify & Next.",
+      "Inspect the equation and its speech preview before pressing Verify & Next.",
       "Use Mark Decorative for visual ornaments so screen readers skip them instead of reading redundant text.",
     ],
     shortcuts: [
@@ -232,21 +232,21 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
   "accessible-reader": {
     id: "accessible-reader",
     title: "Accessible Reader",
-    subtitle: "WCAG 2.2 AA HTML5 + navigable MathML reading view.",
+    subtitle: "Slides with equations you can explore term by term.",
     tips: [
-      "Scale text and MathML simultaneously up to 130% or enable High Contrast without horizontal clipping.",
+      "Scale text and equations together up to 130% or enable High Contrast without horizontal clipping.",
       "Every verified equation exposes semantic <math> markup for arrow-key exploration in NVDA + MathCAT.",
     ],
     shortcuts: [
       { keys: "H", label: "Jump slide headings (NVDA)" },
-      { keys: "Enter", label: "Explore MathML terms (MathCAT)" },
+      { keys: "Enter", label: "Explore equation terms" },
       { keys: "Alt+Shift+G", label: "Open / close Role Guidebook" },
     ],
   },
   "course-flags": {
     id: "course-flags",
     title: "Student Flags",
-    subtitle: "Triage learner-reported MathML and diagram issues.",
+    subtitle: "Triage student-reported equation and image issues.",
     tips: [
       "Click Open in Side-by-Side Review on any flag to edit the exact slide block, then mark the flag Resolved.",
       "Use status pills to separate active Open reports from already verified fixes.",
@@ -300,14 +300,14 @@ export function getTourStepsForPage(
         selector: '[data-tour="course-actions"]',
         title: isStudent ? "Join a Course with Code" : "Create or Join Courses",
         description: isStudent
-          ? "Enter a classroom invite code (try demo code CALC26 or LIN26) to access verified HTML5 + MathML lecture decks."
+          ? "Enter a classroom invite code (try demo code CALC26 or LIN26) to access checked lecture decks."
           : "Enroll in a course using Join Code (CALC26 or LIN26), or spin up a new Classroom Official or Private Study workspace.",
         preferredPlacement: "bottom",
       },
       {
         id: "courses-continue",
         selector: '[data-tour="continue-remediation"]',
-        title: "Continue Remediation",
+        title: "Continue Reviewing",
         description:
           "Pick up active lecture reviews right where you left off, with live verification progress for formulas and slide headings.",
         preferredPlacement: "bottom",
@@ -320,7 +320,7 @@ export function getTourStepsForPage(
           : "Start Empty or Add 1 Sample .pptx",
         description: isStudent
           ? "Click Join Sample Course (1 .pptx) to load 1 accessible deck right away, or browse enrolled STEM courses here."
-          : "Begin with a blank course or click Add Sample Deck (1 .pptx) to inspect 1 real STEM PowerPoint deck with live MathML previews and WCAG 2.2 AA readiness badges.",
+          : "Begin with a blank course or click Add sample deck to open a real STEM PowerPoint with live equation previews and accessibility readiness badges.",
         preferredPlacement: "top",
       },
       {
@@ -346,7 +346,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="course-header-metrics"]',
         title: "Course Readiness Snapshot",
         description:
-          "Track overall WCAG 2.2 AA readiness, total detected equations, and unresolved student flags across this course.",
+          "Track overall accessibility readiness, total detected equations, and unresolved student flags across this course.",
         preferredPlacement: "bottom",
       },
       {
@@ -371,7 +371,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="course-decks-table"]',
         title: "Lecture Decks Audit Table",
         description:
-          "Inspect MathML, figure alt-text, and heading progress per deck, then launch Overview, Review, or Reader.",
+          "See equation, image and heading progress per deck, then launch Overview, Review, or Reader.",
         preferredPlacement: "top",
       },
     ],
@@ -381,7 +381,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="doc-publish-gates"]',
         title: "Pre-Publish Verification Gates",
         description:
-          "Every detected formula must be individually verified and compiled with Temml before the HTML5 Reader can be published.",
+          "Every detected formula must be individually verified before the Reader can be published.",
         preferredPlacement: "bottom",
       },
       {
@@ -389,7 +389,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="doc-audit-cards"]',
         title: "Accessibility Breakdown",
         description:
-          "Compare MathML equation accuracy, figure alt-text coverage, and slide heading structure at a glance.",
+          "Compare equation, image and slide heading structure at a glance.",
         preferredPlacement: "bottom",
       },
       {
@@ -397,7 +397,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="doc-review-cta"]',
         title: isStudent ? "Open Accessible Reader" : "Start Review or Publish",
         description: isStudent
-          ? "Launch the screen-reader-ready HTML5 + MathML view for this lecture deck."
+          ? "Launch the screen-reader-ready view for this lecture deck."
           : "Jump directly to the first pending item in Side-by-Side Review, or publish once all blocking equations pass.",
         preferredPlacement: "bottom",
       },
@@ -408,7 +408,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="review-hotkeys-toggle"]',
         title: "Screen-Reader-Safe Hotkeys",
         description:
-          "Toggle Alt+Shift+A/E/N/P modifier shortcuts on or off anytime so single-key screen-reader navigation stays safe (WCAG 2.1.4).",
+          "Toggle Alt+Shift+A/E/N/P modifier shortcuts on or off anytime so single-key screen-reader navigation stays safe.",
         preferredPlacement: "bottom",
         roles: ["assistant", "volunteer", "lecturer"],
       },
@@ -431,9 +431,9 @@ export function getTourStepsForPage(
       {
         id: "review-editor",
         selector: '[data-tour="review-editor-pane"]',
-        title: "Live Temml & Speech Preview",
+        title: "Live Equation and Speech Preview",
         description:
-          "Edit LaTeX or alt-text with instant MathML rendering and spoken NVDA + MathCAT preview, then verify individually.",
+          "Edit LaTeX or alt-text with an instant preview and speech preview, then verify individually.",
         preferredPlacement: "left",
       },
     ],
@@ -443,7 +443,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="reader-display-controls"]',
         title: "Zoom & High Contrast",
         description:
-          "Scale body text and MathML formulas cleanly up to 130% or toggle High Contrast mode for comfortable low-vision reading.",
+          "Scale body text and equations cleanly up to 130% or toggle High Contrast mode for comfortable low-vision reading.",
         preferredPlacement: "bottom",
       },
       {
@@ -457,9 +457,9 @@ export function getTourStepsForPage(
       {
         id: "reader-sheet",
         selector: '[data-tour="reader-content"]',
-        title: "HTML5 + MathML Reading Sheet",
+        title: "Reading view",
         description:
-          "Read verified equations with semantic MathML markup or click Flag Element on any item that needs clearer explanation.",
+          "Explore verified equations or choose Flag Element on any item that needs clearer explanation.",
         preferredPlacement: "left",
       },
     ],
@@ -485,7 +485,7 @@ export function getTourStepsForPage(
         selector: '[data-tour="flags-list"]',
         title: "Jump to Fix & Resolve",
         description:
-          "Open any flagged item straight inside Side-by-Side Review, update the MathML or alt-text, and mark it Resolved.",
+          "Open any flagged item straight inside Side-by-Side Review, update the equation or description, and mark it Resolved.",
         preferredPlacement: "top",
       },
     ],

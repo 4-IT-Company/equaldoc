@@ -275,7 +275,7 @@ function SidebarInnerContent({
                     }
               }
               aria-hidden={!isExpanded ? true : undefined}
-              className="overflow-hidden pl-3.5 text-[0.6875rem] font-semibold tracking-[0.08em] whitespace-nowrap text-[#5C646D] uppercase"
+              className="overflow-hidden pl-3.5 text-[0.75rem] font-semibold tracking-[0.08em] whitespace-nowrap text-[#5C646D] uppercase"
             >
               Menu
             </motion.p>
@@ -375,7 +375,7 @@ function SidebarInnerContent({
               <Upload aria-hidden="true" className="h-4.5 w-4.5 text-white" />
             </div>
             <h2 className="mt-3 text-[0.9375rem] font-bold tracking-[-0.01em] whitespace-nowrap text-white">
-              Remediate New Deck
+              Upload New Deck
             </h2>
             <p className="mt-1 text-[0.75rem] leading-[1.45] text-white/85">
               Upload .pptx or .pdf lecture slides for accessibility checks.

@@ -86,7 +86,7 @@ export function ChartTableEditorCard({
             ? `Verify numbers before publishing — AI flagged: ${payload.note || "estimated or incomplete chart cells"}.`
             : "Extracted live chart data from image. Verify headers and cell values below."
           : payload.notice ||
-            "Starter semantic table created. Edit headers and values to match the slide chart.";
+            "Starter table created. Edit headers and values to match the slide chart.";
       setExtractNotice({ mode, text: noticeText });
       onStatusAnnouncement?.(noticeText);
     } catch {
@@ -160,7 +160,7 @@ export function ChartTableEditorCard({
           </span>
           <div>
             <div className="text-[0.8125rem] font-bold text-[#16181A]">
-              Semantic Chart Data Table (WCAG 1.3.1)
+              Chart Data Table
             </div>
             <p className="text-[0.75rem] text-[#5C646D]">
               Pairs an accessible HTML table below the figure so screen-reader learners inspect exact numeric values.
@@ -193,7 +193,7 @@ export function ChartTableEditorCard({
                   onChange(null);
                   setExtractNotice(null);
                 }}
-                aria-label="Remove attached semantic data table"
+                aria-label="Remove attached data table"
                 className="inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1 rounded-[9px] border border-[#D4D1C9] bg-white px-2.5 py-1.5 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#DC2626]/40 hover:bg-[#FEF2F2] hover:text-[#991B1B]"
               >
                 <X aria-hidden="true" className="h-3.5 w-3.5" />
@@ -227,7 +227,7 @@ export function ChartTableEditorCard({
           <div>
             <label
               htmlFor="chart-table-caption"
-              className="block font-mono text-[0.6875rem] font-semibold uppercase tracking-[0.04em] text-[#5C646D]"
+              className="block font-mono text-[0.75rem] font-semibold uppercase tracking-[0.04em] text-[#5C646D]"
             >
               Table Caption (&lt;caption&gt;)
             </label>

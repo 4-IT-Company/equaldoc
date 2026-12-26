@@ -33,7 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
-import { describeItem } from "@/lib/item-text";
+import { describeItem, getItemKindLabel } from "@/lib/item-text";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
@@ -117,7 +117,7 @@ const REPORT_CATEGORIES: readonly {
   {
     value: "math_readout_issue",
     label: "Math Readout Issue",
-    hint: "Equation sounds ambiguous, truncated, or incorrect in NVDA + MathCAT.",
+    hint: "Equation sounds ambiguous, truncated, or incorrect in my screen reader.",
   },
   {
     value: "unclear_alt",
@@ -806,7 +806,7 @@ export function AccessibleReaderClient({
                 <ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />
                 <span>Back to Home</span>
               </Link>
-              <span className="rounded-full border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
+              <span className="rounded-full border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0B5D6B]">
                 Sample Accessible Lesson
               </span>
             </div>
@@ -848,7 +848,7 @@ export function AccessibleReaderClient({
                       {doc.weekLabel} Reader
                     </Link>
                     {doc.status === "published" && (
-                      <span className="rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
+                      <span className="rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0A5C44]">
                         v{doc.publishedVersion ?? 1}
                       </span>
                     )}
@@ -879,7 +879,7 @@ export function AccessibleReaderClient({
                       aria-pressed={isSelected}
                       onClick={() => setTextScale(scale)}
                       className={cn(
-                        "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 font-mono text-[0.6875rem] font-semibold transition-colors",
+                        "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 font-mono text-[0.75rem] font-semibold transition-colors",
                         isSelected
                           ? "bg-[#0B5D6B] text-white"
                           : "text-[#5C646D] hover:text-[#16181A]"
@@ -916,7 +916,7 @@ export function AccessibleReaderClient({
                   className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
                 >
                   <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                  <span>Export HTML5</span>
+                  <span>Download</span>
                 </a>
                 <Link
                   href={ROUTES.login}
@@ -938,7 +938,7 @@ export function AccessibleReaderClient({
                     className="inline-flex min-h-[2.25rem] items-center gap-1.5 rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
                   >
                     <Download aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span>Export HTML5</span>
+                    <span>Download</span>
                   </a>
                 )}
 
@@ -1005,7 +1005,7 @@ export function AccessibleReaderClient({
                   <h2 className="text-[0.8125rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                     Slide Outline
                   </h2>
-                  <span className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                  <span className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                     {outlineEntries.length}{" "}
                     {readerModel.mode === "full_slides"
                       ? outlineEntries.length === 1
@@ -1037,7 +1037,7 @@ export function AccessibleReaderClient({
                               : "font-medium text-[#5C646D] hover:bg-[#FAF9F5] hover:text-[#16181A]"
                           )}
                         >
-                          <span className="shrink-0 font-mono text-[0.6875rem] font-bold">
+                          <span className="shrink-0 font-mono text-[0.75rem] font-bold">
                             S{entry.slideNumber}
                           </span>
                           <span className="min-w-0 flex-1 truncate">
@@ -1088,7 +1088,7 @@ export function AccessibleReaderClient({
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-[8px] text-[0.75rem] font-bold text-[#0B5D6B] [&::-webkit-details-marker]:hidden">
                   <span className="inline-flex items-center gap-1.5">
                     <BookOpen aria-hidden="true" className="h-4 w-4 shrink-0" />
-                    <span>NVDA + MathCAT Ready</span>
+                    <span>Screen reader keys</span>
                   </span>
                   <ChevronDown
                     aria-hidden="true"
@@ -1097,28 +1097,28 @@ export function AccessibleReaderClient({
                 </summary>
                 <ul className="mt-2.5 space-y-1.5 text-[0.75rem] text-[#5C646D]">
                   <li className="flex items-start gap-2">
-                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.75rem] font-bold text-[#16181A]">
                       H
                     </kbd>
-                    <span>Jump sequentially between slide headings.</span>
+                    <span>Jump between slides.</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.75rem] font-bold text-[#16181A]">
                       Enter
                     </kbd>
-                    <span>Explore nested MathML equation terms.</span>
+                    <span>Explore an equation term by term.</span>
                   </li>
                   <li className="flex items-start gap-2">
-                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.6875rem] font-bold text-[#16181A]">
+                    <kbd className="rounded border border-[#D4D1C9] bg-[#FAF9F5] px-1.5 py-0.5 font-mono text-[0.75rem] font-bold text-[#16181A]">
                       G
                     </kbd>
-                    <span>Navigate verified diagram alt-text figures.</span>
+                    <span>Jump between described images.</span>
                   </li>
                 </ul>
               </details>
             </aside>
 
-            {/* RIGHT COLUMN (9 cols): Focused Single-Column HTML5 + MathML Reading Sheet */}
+            {/* RIGHT COLUMN (9 cols): Focused Single-Column Reading view */}
             <article
               data-eq-column
               data-tour="reader-content"
@@ -1138,7 +1138,7 @@ export function AccessibleReaderClient({
                   </span>
                   <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
                     <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                    <span aria-hidden="true">WCAG 2.2 AA &bull; HTML5 + MathML</span>
+                    <span aria-hidden="true">Checked for accessibility</span>
                   </span>
                 </div>
 
@@ -1153,8 +1153,9 @@ export function AccessibleReaderClient({
                 <p className="mt-2 font-mono text-[0.75rem] text-[#5C646D]">
                   {doc.fileName} &bull; {doc.slideCount}{" "}
                   {readerModel.mode === "full_slides" ? "Slides" : "Excerpted Slides"} &bull;{" "}
-                  {doc.equationsTotal} MathML Equations &bull; {doc.imagesTotal}{" "}
-                  Described Figures
+                  {doc.equationsTotal}{" "}
+                  {doc.equationsTotal === 1 ? "equation" : "equations"} &bull; {doc.imagesTotal}{" "}
+                  {doc.imagesTotal === 1 ? "image" : "images"}
                 </p>
               </header>
 
@@ -1177,9 +1178,9 @@ export function AccessibleReaderClient({
                         {item && (
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                                 <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
-                                <span aria-hidden="true">WCAG {item.wcagRef}</span>
+                                <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                               </span>
                               {item.status === "verified" ? (
                                 <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
@@ -1317,7 +1318,7 @@ export function AccessibleReaderClient({
                                 : "border-[#ECEAE4] bg-[#FAF9F5]"
                             )}
                           >
-                            <div aria-hidden="true" className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                            <div aria-hidden="true" className="flex items-center gap-1.5 text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                               <Volume2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                               <span>Spoken Readout Preview (Screen Reader)</span>
                             </div>
@@ -1477,14 +1478,14 @@ export function AccessibleReaderClient({
                           <div key={block.id} className="mt-4 space-y-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                                <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                                   {item.issueType === "chart_image" ||
                                   item.chartTable ? (
                                     <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                                   ) : (
                                     <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                                   )}
-                                  <span aria-hidden="true">WCAG {item.wcagRef}</span>
+                                  <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                                 </span>
                                 {item.status === "verified" ? (
                                   <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
@@ -1543,7 +1544,7 @@ export function AccessibleReaderClient({
                                   highContrast ? "text-[#000000]" : "text-[#16181A]"
                                 )}
                               >
-                                <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                                <span className="mb-1 block font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                   Figure description
                                 </span>
                                 {describeItem(item)}
@@ -1568,7 +1569,7 @@ export function AccessibleReaderClient({
                                   <div
                                     tabIndex={0}
                                     role="region"
-                                    aria-label={`Semantic data table for Slide ${slide.slideNumber}: ${item.chartTable.caption}`}
+                                    aria-label={`Data table for Slide ${slide.slideNumber}: ${item.chartTable.caption}`}
                                     className={cn(
                                       "overflow-x-auto border-t bg-white",
                                       highContrast
@@ -1647,7 +1648,7 @@ export function AccessibleReaderClient({
                                 highContrast ? "text-[#000000]" : "text-[#16181A]"
                               )}
                             >
-                              <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0A5C44]">
+                              <span className="mb-1 block font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0A5C44]">
                                 Figure description
                               </span>
                               {block.altText}
@@ -1661,9 +1662,9 @@ export function AccessibleReaderClient({
                         return (
                           <div key={block.id} className="mt-4 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                              <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                                 <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
-                                <span aria-hidden="true">Scanned Page OCR &bull; WCAG {item.wcagRef}</span>
+                                <span aria-hidden="true">Scanned page</span>
                               </span>
                               {!isPublicShowcase && (
                                 <button
@@ -1776,7 +1777,7 @@ export function AccessibleReaderClient({
                                   highContrast ? "text-[#000000]" : "text-[#16181A]"
                                 )}
                               >
-                                <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                                <span className="mb-1 block font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                   Slide image description
                                 </span>
                                 {describeItem(item)}
@@ -1826,9 +1827,9 @@ export function AccessibleReaderClient({
                             </span>
                           )}
                           {slide.hasTable && (
-                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                               <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
-                              <span aria-hidden="true">Semantic Table</span>
+                              <span aria-hidden="true">Table</span>
                             </span>
                           )}
                           {slide.hasFlagged && (
@@ -1936,7 +1937,7 @@ export function AccessibleReaderClient({
                             <span aria-hidden="true" className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
                               Slide {item.slideNumber}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
+                            <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                               {isFormula ? (
                                 <Sigma
                                   aria-hidden="true"
@@ -1959,7 +1960,7 @@ export function AccessibleReaderClient({
                                   className="h-3.5 w-3.5 text-[#0B5D6B]"
                                 />
                               )}
-                              <span aria-hidden="true">WCAG {item.wcagRef}</span>
+                              <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                             </span>
 
                             {item.status === "verified" ? (
@@ -2105,7 +2106,7 @@ export function AccessibleReaderClient({
                                   : "border-[#ECEAE4] bg-[#FAF9F5]"
                               )}
                             >
-                              <div aria-hidden="true" className="flex items-center gap-1.5 text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
+                              <div aria-hidden="true" className="flex items-center gap-1.5 text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#5C646D]">
                                 <Volume2
                                   aria-hidden="true"
                                   className="h-3.5 w-3.5 text-[#0B5D6B]"
@@ -2133,8 +2134,8 @@ export function AccessibleReaderClient({
                           </figure>
                         ) : item.issueType === "missing_title" ? (
                           <div className="mt-4 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] px-4 py-3.5">
-                            <div aria-hidden="true" className="font-mono text-[0.6875rem] font-semibold text-[#5C646D]">
-                              REMEDIATED HEADING LANDMARK
+                            <div aria-hidden="true" className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
+                              SLIDE HEADING
                             </div>
                             <p className={cn("mt-1 font-semibold", bodySizeClass)}>
                               {item.latexOrText}
@@ -2161,7 +2162,7 @@ export function AccessibleReaderClient({
                                 highContrast ? "text-[#000000]" : "text-[#16181A]"
                               )}
                             >
-                              <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
+                              <span className="mb-1 block font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                 Figure description
                               </span>
                               {describeItem(item)}
@@ -2173,7 +2174,7 @@ export function AccessibleReaderClient({
                                 <div
                                   tabIndex={0}
                                   role="region"
-                                  aria-label={`Semantic data table for Slide ${item.slideNumber}: ${item.chartTable.caption}`}
+                                  aria-label={`Data table for Slide ${item.slideNumber}: ${item.chartTable.caption}`}
                                   className={cn(
                                     "overflow-x-auto border-t bg-white",
                                     highContrast
@@ -2237,7 +2238,7 @@ export function AccessibleReaderClient({
                     );
                   })}
 
-                  {/* 2B. Native Extracted Semantic Tables from Slide AST (<a:tbl>) */}
+                  {/* 2B. Native Extracted Tables from Slide AST (<a:tbl>) */}
                   {tableBlocks.map((tbl) => (
                     <section
                       key={tbl.elementId}
@@ -2252,8 +2253,8 @@ export function AccessibleReaderClient({
                         <span aria-hidden="true" className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
                           Slide {tbl.slideIndex}
                         </span>
-                        <span aria-hidden="true" className="rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44]">
-                          Slide Native Table &bull; WCAG 1.3.1
+                        <span aria-hidden="true" className="rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#0A5C44]">
+                          Table
                         </span>
                       </div>
                       <h2

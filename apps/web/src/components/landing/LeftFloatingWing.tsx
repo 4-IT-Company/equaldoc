@@ -58,7 +58,7 @@ export function LeftFloatingWing({
           </svg>
 
           <div className="relative rounded-[16px] border border-[#E4E2DC] bg-white px-4 pt-4 pb-4 shadow-[0_22px_44px_-12px_rgba(22,24,26,0.11)]">
-            <div className="text-[0.5625rem] font-medium text-[#5C646D]">
+            <div className="text-[0.6875rem] font-medium text-[#5C646D]">
               Equation 3 of 12
             </div>
             <div className="mt-1 text-[0.75rem] font-semibold leading-[1.35] tracking-[-0.01em] text-[#16181A]">
@@ -67,7 +67,7 @@ export function LeftFloatingWing({
 
             {/* Option A (muted skeleton row) */}
             <div className="mt-3 flex items-center gap-2 rounded-[7px] bg-[#F5F4F0] px-2.5 py-2">
-              <span className="text-[0.5625rem] font-semibold text-[#5C646D]">
+              <span className="text-[0.6875rem] font-semibold text-[#5C646D]">
                 A.
               </span>
               <span className="h-1.5 w-24 rounded-full bg-[#E3E1DA]" />
@@ -75,32 +75,32 @@ export function LeftFloatingWing({
 
             {/* Option B — Signature Pop-Out Emerald Validation Bar */}
             <div className="relative z-10 -mx-7 my-2 flex items-center gap-2.5 rounded-[9px] bg-[#0A7A5B] px-3 py-2.5 text-white shadow-[0_10px_22px_-4px_rgba(10,122,91,0.42)]">
-              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/20 text-[0.5625rem] font-bold">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/20 text-[0.6875rem] font-bold">
                 B
               </span>
               <span className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-[-0.01em]">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                Temml MathML Validated
+                Equation checked
               </span>
               <span className="ml-auto h-1.5 w-10 rounded-full bg-white/30" />
             </div>
 
             {/* Option C & D (muted skeleton rows) */}
             <div className="flex items-center gap-2 rounded-[7px] bg-[#F5F4F0] px-2.5 py-2">
-              <span className="text-[0.5625rem] font-semibold text-[#5C646D]">
+              <span className="text-[0.6875rem] font-semibold text-[#5C646D]">
                 C.
               </span>
               <span className="h-1.5 w-28 rounded-full bg-[#E3E1DA]" />
             </div>
             <div className="mt-1.5 flex items-center gap-2 rounded-[7px] bg-[#F5F4F0] px-2.5 py-2">
-              <span className="text-[0.5625rem] font-semibold text-[#5C646D]">
+              <span className="text-[0.6875rem] font-semibold text-[#5C646D]">
                 D.
               </span>
               <span className="h-1.5 w-20 rounded-full bg-[#E3E1DA]" />
             </div>
 
             {/* Bottom Full-Width Primary Accent Bar */}
-            <div className="mt-3 flex min-h-[1.875rem] items-center justify-center rounded-[8px] bg-[#0B5D6B] px-3 py-1.5 text-[0.625rem] font-semibold text-white shadow-[0_6px_14px_-3px_rgba(11,93,107,0.35)]">
+            <div className="mt-3 flex min-h-[1.875rem] items-center justify-center rounded-[8px] bg-[#0B5D6B] px-3 py-1.5 text-[0.6875rem] font-semibold text-white shadow-[0_6px_14px_-3px_rgba(11,93,107,0.35)]">
               Verify Equation
             </div>
           </div>
@@ -216,18 +216,18 @@ export function LeftFloatingWing({
                 <div className="h-1.5 w-full rounded-full bg-[#ECEAE4]" />
                 <div className="h-1.5 w-4/5 rounded-full bg-[#ECEAE4]" />
               </div>
-              <div className="mt-2 text-[0.5625rem] font-medium text-[#5C646D]">
+              <div className="mt-2 text-[0.6875rem] font-medium text-[#5C646D]">
                 WCAG 2.2 AA &bull; Slide 14
               </div>
               <div className="mt-2 flex items-center gap-1.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0B5D6B] text-[0.5625rem] font-bold text-white">
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0B5D6B] text-[0.6875rem] font-bold text-white">
                   TA
                 </span>
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-[0.625rem] font-semibold text-[#16181A]">
+                  <div className="truncate text-[0.6875rem] font-semibold text-[#16181A]">
                     Alt-Text Verified
                   </div>
-                  <div className="text-[0.5rem] font-medium text-[#5C646D]">
+                  <div className="text-[0.6875rem] font-medium text-[#5C646D]">
                     Teaching Assistant
                   </div>
                 </div>

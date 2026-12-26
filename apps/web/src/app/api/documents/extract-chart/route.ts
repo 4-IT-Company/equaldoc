@@ -268,7 +268,7 @@ export async function POST(request: Request) {
             mode: "manual_template",
             status: "worker_unavailable",
             notice:
-              "Chart worker extractor offline — starter table ready for manual data entry.",
+              "The chart could not be read automatically. Fill in the starter table by hand.",
             table: buildStarterTemplate(caption),
           },
           { status: 200 }

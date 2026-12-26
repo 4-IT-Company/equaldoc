@@ -72,8 +72,6 @@ import {
   SAMPLE_STARTER_COURSE_TEMPLATE,
   seedOneSamplePptxDeck,
 } from "@/lib/sample-seed";
-import type { SupabaseHealthStatus } from "@/lib/supabase/admin";
-import type { HealthResponse } from "@/types/worker";
 import { ROUTES } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -202,7 +200,7 @@ export function CoursesDashboardClient({
           ? "live extraction"
           : res.mode === "already_seeded"
             ? "workspace refreshed"
-            : "offline sample mode";
+            : "offline sample";
       showToast(
         `Loaded full demo: 2 courses, 3 .pptx decks, all 4 member roles, and student flags (${modeHint}).`
       );
@@ -235,9 +233,6 @@ export function CoursesDashboardClient({
     onOpenUpload: courses.length === 0 ? handleEmptySidebarUpload : undefined,
     onLoadFullDemo: courses.length === 0 ? () => void handleLoadFullDemo() : undefined,
   });
-  const [workerHealth, setWorkerHealth] = useState<HealthResponse | null>(null);
-  const [databaseHealth, setDatabaseHealth] =
-    useState<SupabaseHealthStatus | null>(null);
 
   const bodyRef = useRef<HTMLDivElement>(null);
   const rightPanelWrapperRef = useRef<HTMLDivElement>(null);
@@ -283,21 +278,6 @@ export function CoursesDashboardClient({
         );
       }, 0);
     }
-    void fetch("/api/workspace", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            workerHealth?: HealthResponse | null;
-            databaseHealth?: SupabaseHealthStatus | null;
-          } | null
-        ) => {
-          if (!active || !data) return;
-          if (data.workerHealth) setWorkerHealth(data.workerHealth);
-          if (data.databaseHealth) setDatabaseHealth(data.databaseHealth);
-        }
-      )
-      .catch(() => {});
     return () => {
       active = false;
     };
@@ -373,8 +353,8 @@ export function CoursesDashboardClient({
 
       const modeHint =
         result.mode === "live_worker"
-          ? "live FastAPI + Temml"
-          : "offline sample mode";
+          ? "ready to review"
+          : "offline sample";
 
       showToast(
         session.role === "student"
@@ -507,34 +487,6 @@ export function CoursesDashboardClient({
               >
                 Courses
               </h1>
-              {databaseHealth?.connected && (
-                <span
-                  title={
-                    databaseHealth.bucketReady
-                      ? "Connected to cloud PostgreSQL and private file storage"
-                      : "Connected to cloud PostgreSQL"
-                  }
-                  className="hidden items-center gap-1.5 rounded-full border border-[#0B5D6B]/25 bg-[#E6F2F4] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B] xl:inline-flex"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-[#0B5D6B]"
-                  />
-                  <span>Cloud DB Synced</span>
-                </span>
-              )}
-              {workerHealth && (
-                <span
-                  title={`Document inspection service active (Vision: ${workerHealth.vision_provider})`}
-                  className="hidden items-center gap-1.5 rounded-full border border-[#0A7A5B]/25 bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0A5C44] md:inline-flex"
-                >
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-[#0A7A5B]"
-                  />
-                  <span>AI Vision Ready</span>
-                </span>
-              )}
             </div>
 
             {/* Mobile-only Sign Out + Role Guidebook */}
@@ -578,7 +530,7 @@ export function CoursesDashboardClient({
               />
               <kbd
                 aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-[#D4D1C9] bg-white px-1.5 py-0.5 font-mono text-[0.625rem] font-semibold text-[#5C646D] sm:inline-block"
+                className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border border-[#D4D1C9] bg-white px-1.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D] sm:inline-block"
               >
                 ⌘K
               </kbd>
@@ -670,7 +622,7 @@ export function CoursesDashboardClient({
               </div>
             )}
 
-            {/* Section 1: Continue Remediation (Staff & Volunteers only, when >= 1 active deck is in review) */}
+            {/* Section 1: Continue Reviewing (Staff & Volunteers only, when >= 1 active deck is in review) */}
             {allowReviewTools && activeRemediations.length > 0 && (
               <ContinueRemediationRow items={activeRemediations} />
             )}
