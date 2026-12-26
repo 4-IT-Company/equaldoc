@@ -98,7 +98,6 @@ export async function GET(request: Request) {
     const html = buildAccessibleHtmlBundle({
       courseCode,
       docTitle: bundle.document.title,
-      fileName: bundle.document.fileName,
       publishedVersion: bundle.document.publishedVersion ?? 1,
       slides: bundle.slides,
       items: bundle.items,
@@ -153,7 +152,6 @@ export async function GET(request: Request) {
   const html = buildAccessibleHtmlBundle({
     courseCode: course.courseCode,
     docTitle: doc.title,
-    fileName: doc.fileName,
     publishedVersion: doc.publishedVersion ?? 1,
     slides,
     items,

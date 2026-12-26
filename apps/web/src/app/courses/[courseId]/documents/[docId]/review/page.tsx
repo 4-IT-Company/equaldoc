@@ -31,7 +31,7 @@ export async function generateMetadata({
 
   return {
     title: `Review: ${document.title} — ${course.courseCode} | EqualDoc`,
-    description: `Side-by-side equation check for ${document.fileName}.`,
+    description: `Side-by-side equation check for ${document.title}.`,
   };
 }
 

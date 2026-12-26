@@ -448,7 +448,6 @@ function mapDocumentRowToCourseDoc(
     id: row.id,
     courseId: row.course_id,
     weekLabel: row.week_label || "Week 1",
-    fileName: row.file_name,
     title: row.title,
     fileType: row.file_type,
     slideCount: slidesCount,
@@ -1144,9 +1143,10 @@ export async function saveInspectedDocumentToSupabase(params: {
 
   const weekLabel =
     params.document.weekLabel?.trim() || `Week ${(existingDocsCount ?? 0) + 1}`;
-  const safeFileName = params.document.fileName.replace(/[^a-zA-Z0-9._-]+/g, "_");
+  // The uploader's own file name is never kept, neither here nor in Storage
+  const storedFileName = `source.${params.document.fileType}`;
   const deckStoragePath =
-    params.existingStoragePath || `${courseId}/${docId}/${safeFileName}`;
+    params.existingStoragePath || `${courseId}/${docId}/${storedFileName}`;
 
   if (
     !params.existingStoragePath &&
@@ -1220,7 +1220,7 @@ export async function saveInspectedDocumentToSupabase(params: {
     uploaded_by: params.userId,
     week_label: weekLabel,
     title: params.document.title,
-    file_name: params.document.fileName,
+    file_name: storedFileName,
     file_type: params.document.fileType,
     source_rights_attestation: attestation,
     storage_path: deckStoragePath,
@@ -1347,6 +1347,7 @@ export async function saveInspectedDocumentToSupabase(params: {
   return {
     document: {
       ...params.document,
+      fileName: undefined,
       id: docId,
       courseId,
       weekLabel,
@@ -1663,7 +1664,6 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
         const bundlePath = `${res.courseId}/${docId}/accessible-v1.html`;
         const htmlContent = buildAccessibleHtmlBundle({
           docTitle: res.saved.document.title,
-          fileName: res.saved.document.fileName,
           publishedVersion: 1,
           slides: res.saved.document ? res.slides : undefined,
           items: res.saved.items,
@@ -1872,7 +1872,7 @@ export async function verifyAndPublishSupabaseDocument(params: {
   const supabase = await getUserSupabaseClient(params.client);
   const { data: docRow } = await supabase
     .from("documents")
-    .select("id, course_id, title, file_name, slides_json")
+    .select("id, course_id, title, slides_json")
     .eq("id", params.documentId)
     .maybeSingle();
 
@@ -1970,7 +1970,6 @@ export async function verifyAndPublishSupabaseDocument(params: {
 
   const htmlContent = buildAccessibleHtmlBundle({
     docTitle: String(docRow.title || "Accessible Lecture"),
-    fileName: docRow.file_name ? String(docRow.file_name) : undefined,
     publishedVersion: nextVersion,
     slides: Array.isArray(docRow.slides_json)
       ? (docRow.slides_json as SlideDocument[])

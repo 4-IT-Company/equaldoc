@@ -531,8 +531,6 @@ export function DocumentOverviewClient({
                 </h1>
 
                 <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[0.75rem] text-[#5C646D]">
-                  <span>{doc.fileName}</span>
-                  <span aria-hidden="true">&bull;</span>
                   <span>{doc.slideCount} Slides</span>
                   <span aria-hidden="true">&bull;</span>
                   <span>Uploaded by {doc.uploadedBy}</span>

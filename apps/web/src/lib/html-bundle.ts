@@ -22,7 +22,6 @@ import type { SlideDocument } from "@/types/worker";
 export interface AccessibleHtmlBundleInput {
   courseCode?: string;
   docTitle: string;
-  fileName?: string;
   publishedVersion?: number;
   slides?: readonly SlideDocument[];
   items: readonly DocumentInspectionItem[];
@@ -333,7 +332,6 @@ export function buildAccessibleHtmlBundle(
 
   const metaParts = [
     params.courseCode ? escapeHtml(params.courseCode) : null,
-    params.fileName ? escapeHtml(params.fileName) : null,
     escapeHtml(versionLabel),
   ].filter(Boolean);
   // Standards badge is visual-only: screen-reader users heard "WCAG" read as content.

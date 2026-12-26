@@ -96,11 +96,9 @@ export async function POST(request: Request) {
     const documentId = normalizeUuidOrNew(
       typeof body?.documentId === "string" ? body.documentId : undefined
     );
-    const baseName = fileName.split(/[\\/]/).pop() || "lecture_deck.pptx";
-    const safeFileName =
-      baseName.replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^\.+/, "") ||
-      "lecture_deck.pptx";
-    const storagePath = `${courseId}/${documentId}/${safeFileName}`;
+    // The uploader's own file name is not kept in Storage
+    const storedName = lowerName.endsWith(".pdf") ? "source.pdf" : "source.pptx";
+    const storagePath = `${courseId}/${documentId}/${storedName}`;
 
     const { data, error } = await userSupabase.storage
       .from(EQUADOC_STORAGE_BUCKET)

@@ -1151,7 +1151,7 @@ export function AccessibleReaderClient({
                 </h1>
 
                 <p className="mt-2 font-mono text-[0.75rem] text-[#5C646D]">
-                  {doc.fileName} &bull; {doc.slideCount}{" "}
+                  {doc.slideCount}{" "}
                   {readerModel.mode === "full_slides" ? "Slides" : "Excerpted Slides"} &bull;{" "}
                   {doc.equationsTotal}{" "}
                   {doc.equationsTotal === 1 ? "equation" : "equations"} &bull; {doc.imagesTotal}{" "}

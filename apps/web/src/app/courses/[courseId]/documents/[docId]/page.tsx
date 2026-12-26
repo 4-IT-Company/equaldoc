@@ -30,7 +30,7 @@ export async function generateMetadata({
 
   return {
     title: `${document.title} — ${course.courseCode} | EqualDoc`,
-    description: `Accessibility overview and items to check for ${document.fileName}.`,
+    description: `Accessibility overview and items to check for ${document.title}.`,
   };
 }
 

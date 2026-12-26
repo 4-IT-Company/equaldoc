@@ -201,7 +201,6 @@ export function CourseDetailClient({
       if (!q) return true;
       return (
         doc.title.toLowerCase().includes(q) ||
-        doc.fileName.toLowerCase().includes(q) ||
         doc.weekLabel.toLowerCase().includes(q)
       );
     });
@@ -587,7 +586,7 @@ export function CourseDetailClient({
 
               <search className="relative w-full sm:w-[17rem]">
                 <label htmlFor="deck-search" className="sr-only">
-                  Filter lecture decks by filename or week
+                  Filter lecture decks by title or week
                 </label>
                 <Search
                   aria-hidden="true"

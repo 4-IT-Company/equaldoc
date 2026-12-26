@@ -1221,7 +1221,7 @@ export function DocumentReviewClient({
                 {doc.title}
               </h1>
               <p className="mt-1 font-mono text-[0.75rem] text-[#5C646D]">
-                Side-by-Side Verification &bull; {doc.fileName} &bull;{" "}
+                Side-by-Side Verification &bull;{" "}
                 {hotkeysEnabled && !isStudent
                   ? "Shortcuts: Alt+Shift+A (Verify), Alt+Shift+E (Edit), Alt+Shift+N/P (Next/Prev)"
                   : "Keyboard shortcuts paused"}

@@ -60,7 +60,8 @@ export interface CourseDocumentItem {
   id: string;
   courseId: string;
   weekLabel: string;
-  fileName: string;
+  /** Only while an upload is processed. Never stored, shown or sent to other people. */
+  fileName?: string;
   title: string;
   fileType: "pptx" | "pdf";
   slideCount: number;
@@ -300,7 +301,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "bab-4-integral",
     courseId: "calc-2",
     weekLabel: "Week 4",
-    fileName: "Chapter 4 Sample Lesson.pptx",
     title: "Chapter 4: Definite Integrals & Area Between Curves",
     fileType: "pptx",
     slideCount: 8,
@@ -322,7 +322,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "bab-5-kutub",
     courseId: "calc-2",
     weekLabel: "Week 5",
-    fileName: "Chapter 5 Polar Coordinates (2024).pptx",
     title: "Chapter 5: Polar Coordinates & Curve Sketching",
     fileType: "pptx",
     slideCount: 3,
@@ -346,7 +345,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-cipher",
     courseId: "crypto-sec",
     weekLabel: "Week 2",
-    fileName: "Cryptography Part 2 - Stream & Block Ciphers.pptx",
     title: "Part 2: Classical, Stream & Block Ciphers",
     fileType: "pptx",
     slideCount: 27,
@@ -368,7 +366,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-des",
     courseId: "crypto-sec",
     weekLabel: "Week 3",
-    fileName: "Cryptography Part 3 - Data Encryption Standard (DES).pptx",
     title: "Part 3: Data Encryption Standard (DES) & Feistel Rounds",
     fileType: "pptx",
     slideCount: 4,
@@ -390,7 +387,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "kriptografi-aes",
     courseId: "crypto-sec",
     weekLabel: "Week 4",
-    fileName: "Cryptography Part 4 - Advanced Encryption Standard (AES).pdf",
     title: "Part 4: Advanced Encryption Standard (AES) & GF(2^8)",
     fileType: "pdf",
     slideCount: 5,
@@ -412,7 +408,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "post-exploitation",
     courseId: "crypto-sec",
     weekLabel: "Week 6",
-    fileName: "Post-Exploitation.pptx",
     title: "Network Defense & Post-Exploitation Analysis",
     fileType: "pptx",
     slideCount: 22,
@@ -436,7 +431,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "iot-arduino-lab",
     courseId: "iot-arduino",
     weekLabel: "Lab 3",
-    fileName: "IoT-3_21_ARDUINO_English.pptx",
     title: "Lab 3: Arduino Microcontroller GPIO & Sensor Wiring",
     fileType: "pptx",
     slideCount: 4,
@@ -460,7 +454,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "smart-city-pillars",
     courseId: "smart-city",
     weekLabel: "Module 3",
-    fileName: "[3] 6 pilar (1).pptx",
     title: "Module 3: Six Pillars of Smart City Architecture",
     fileType: "pptx",
     slideCount: 31,
@@ -482,7 +475,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "smart-city-infra",
     courseId: "smart-city",
     weekLabel: "Module 4",
-    fileName: "[4] Infrastruktur Smart City (1).pptx",
     title: "Module 4: Smart City Network & Sensor Infrastructure",
     fileType: "pptx",
     slideCount: 37,
@@ -504,7 +496,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "smart-city-ai",
     courseId: "smart-city",
     weekLabel: "Module 6",
-    fileName: "[6] Infrastruktur dan Penerapan AI.pptx",
     title: "Module 6: Applied AI Systems & Urban Telemetry",
     fileType: "pptx",
     slideCount: 37,
@@ -526,7 +517,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "smart-city-bigdata",
     courseId: "smart-city",
     weekLabel: "Module 7",
-    fileName: "[7] Regulasi, Tata Kelola, dan Big Data.pptx",
     title: "Module 7: Data Regulation, Governance & Big Data Ethics",
     fileType: "pptx",
     slideCount: 16,
@@ -550,7 +540,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "eigenvalues-week-5",
     courseId: "lin-alg",
     weekLabel: "Week 5",
-    fileName: "MA2021_Week5_Eigenvalues_Eigenvectors.pptx",
     title: "Week 5: Characteristic Polynomials & Eigenvalue Spectra",
     fileType: "pptx",
     slideCount: 3,
@@ -572,7 +561,6 @@ export const COURSE_DOCUMENTS: readonly CourseDocumentItem[] = [
     id: "orthogonality-week-6",
     courseId: "lin-alg",
     weekLabel: "Week 6",
-    fileName: "MA2021_Week6_Gram_Schmidt_Orthogonality.pptx",
     title: "Week 6: Gram-Schmidt Process & Orthogonal Projections",
     fileType: "pptx",
     slideCount: 22,
@@ -736,7 +724,6 @@ export function getDocumentById(
     id: docId,
     courseId,
     weekLabel: "Week 6",
-    fileName: `${docId}.pptx`,
     title: docId
       .replace(/[-_]+/g, " ")
       .replace(/\b\w/g, (ch) => ch.toUpperCase()),
