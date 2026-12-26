@@ -3,7 +3,11 @@ import { z } from "zod";
 import { canReviewAndEdit } from "@/lib/rbac";
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { resolveSupabaseCourseActor } from "@/lib/supabase/workspace-repo";
+import {
+  isValidUuid,
+  resolveSupabaseCourseActor,
+  resolveSupabaseUserGlobalRole,
+} from "@/lib/supabase/workspace-repo";
 import { normalizeWalkthrough } from "@/lib/walkthrough";
 import { draftWalkthroughWithWorker } from "@/lib/worker-client";
 import { resolveRequestFallbackRole } from "@/lib/server-db";
@@ -33,7 +37,10 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
-    const actor = await resolveSupabaseCourseActor(user.id, courseId, supabase);
+    // Built-in sample courses (such as "calc-2") have no database row, so use the account's role.
+    const actor = isValidUuid(courseId)
+      ? await resolveSupabaseCourseActor(user.id, courseId, supabase)
+      : { isMember: true, role: await resolveSupabaseUserGlobalRole(user.id, supabase) };
     if (!actor || !actor.isMember || !canReviewAndEdit(actor.role)) {
       return NextResponse.json({ error: "Only course reviewers can draft steps." }, { status: 403 });
     }
