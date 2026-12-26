@@ -1305,14 +1305,14 @@ export function DocumentOverviewClient({
                                 href={itemReviewHref}
                                 className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[8px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.75rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
                               >
-                                <span>Inspect</span>
+                                <span>Inspect<span className="sr-only"> slide {item.slideNumber}, {getIssueTypeLabel(item.issueType)}</span></span>
                               </Link>
                             ) : (
                               <Link
                                 href={itemReviewHref}
                                 className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[8px] bg-[#0B5D6B] px-3 py-1.5 text-[0.75rem] font-semibold text-white transition-colors hover:bg-[#084853]"
                               >
-                                <span>Verify</span>
+                                <span>Verify<span className="sr-only"> slide {item.slideNumber}, {getIssueTypeLabel(item.issueType)}</span></span>
                                 <ArrowRight
                                   aria-hidden="true"
                                   className="h-3.5 w-3.5"

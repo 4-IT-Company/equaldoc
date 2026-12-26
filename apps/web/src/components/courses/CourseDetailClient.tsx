@@ -894,7 +894,7 @@ export function CourseDetailClient({
                                     aria-hidden="true"
                                     className="h-3.5 w-3.5"
                                   />
-                                  <span>Read</span>
+                                  <span>Read<span className="sr-only"> {doc.title}</span></span>
                                 </Link>
                               ) : doc.status === "reviewing" ? (
                                 <>
@@ -906,6 +906,7 @@ export function CourseDetailClient({
                                     className="inline-flex min-h-[2.25rem] items-center rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0]"
                                   >
                                     Overview
+                                    <span className="sr-only"> {doc.title}</span>
                                   </Link>
                                   <Link
                                     href={ROUTES.documentReview(
@@ -914,7 +915,7 @@ export function CourseDetailClient({
                                     )}
                                     className="inline-flex min-h-[2.25rem] items-center gap-1 rounded-[9px] bg-[#0B5D6B] px-3 py-1.5 text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#084853]"
                                   >
-                                    <span>Review</span>
+                                    <span>Review<span className="sr-only"> {doc.title}</span></span>
                                     <ArrowRight
                                       aria-hidden="true"
                                       className="h-3.5 w-3.5"
@@ -931,6 +932,7 @@ export function CourseDetailClient({
                                     className="inline-flex min-h-[2.25rem] items-center rounded-[9px] border border-[#D4D1C9] bg-white px-3 py-1.5 text-[0.8125rem] font-semibold text-[#16181A] transition-colors hover:border-[#0B5D6B] hover:bg-[#F7F5F0]"
                                   >
                                     Overview
+                                    <span className="sr-only"> {doc.title}</span>
                                   </Link>
                                   <Link
                                     href={ROUTES.documentRead(
@@ -943,7 +945,7 @@ export function CourseDetailClient({
                                       aria-hidden="true"
                                       className="h-3.5 w-3.5"
                                     />
-                                    <span>Reader</span>
+                                    <span>Reader<span className="sr-only"> {doc.title}</span></span>
                                   </Link>
                                 </>
                               )}
