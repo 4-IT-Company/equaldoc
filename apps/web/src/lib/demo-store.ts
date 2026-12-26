@@ -711,8 +711,6 @@ export function selectActiveRemediations(
       const formulaCount = hasItems
         ? items.filter((item) => isFormulaIssue(item.issueType)).length
         : doc.equationsTotal;
-      const itemUnit: "Equations" | "Items" =
-        formulaCount >= totalCount / 2 ? "Equations" : "Items";
 
       activeCards.push({
         id: `rem-${doc.id}`,
@@ -724,8 +722,7 @@ export function selectActiveRemediations(
         verifiedCount,
         totalCount,
         pendingCount,
-        itemUnit,
-        iconKind: itemUnit === "Equations" ? "integral" : "shield",
+        iconKind: formulaCount >= totalCount / 2 ? "integral" : "shield",
       });
 
       if (activeCards.length >= 2) {

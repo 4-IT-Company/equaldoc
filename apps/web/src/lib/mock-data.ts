@@ -45,7 +45,6 @@ export interface ActiveRemediationItem {
   verifiedCount: number;
   totalCount: number;
   pendingCount: number;
-  itemUnit: "Equations" | "Visuals" | "Items";
   iconKind: "integral" | "shield";
 }
 
@@ -175,7 +174,6 @@ export const ACTIVE_REMEDIATIONS: readonly ActiveRemediationItem[] = [
     verifiedCount: 24,
     totalCount: 28,
     pendingCount: 4,
-    itemUnit: "Equations",
     iconKind: "integral",
   },
   {
@@ -188,7 +186,6 @@ export const ACTIVE_REMEDIATIONS: readonly ActiveRemediationItem[] = [
     verifiedCount: 14,
     totalCount: 18,
     pendingCount: 4,
-    itemUnit: "Visuals",
     iconKind: "shield",
   },
 ] as const;

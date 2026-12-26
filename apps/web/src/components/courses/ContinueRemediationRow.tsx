@@ -73,7 +73,7 @@ export function ContinueRemediationRow({ items }: ContinueRemediationRowProps) {
                       className="h-3.5 w-3.5 text-[#0B5D6B]"
                     />
                     <span>
-                      {item.verifiedCount}/{item.totalCount} {item.itemUnit}
+                      {item.verifiedCount}/{item.totalCount} checked
                     </span>
                   </span>
                   <span className="inline-flex items-center gap-1">
