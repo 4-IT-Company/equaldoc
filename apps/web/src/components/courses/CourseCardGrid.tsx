@@ -99,9 +99,9 @@ function CoursePreviewCanvas({ course }: { course: CourseCardItem }) {
           </span>
           <div className="font-mono text-[0.75rem] leading-snug text-[#16181A]">
             <div className="font-semibold text-[#0B5D6B]">
-              Headings &bull; H2
+              Headings, Lists &amp; Tables
             </div>
-            <div className="text-[#5C646D]">121 Structured Slides</div>
+            <div className="text-[#5C646D]">Charts and Pictures Described</div>
           </div>
         </div>
       )}
@@ -297,7 +297,7 @@ export function CourseCardGrid({
           </div>
 
           <p className="mt-5 font-mono text-[0.75rem] text-[#5C646D]">
-            Full Demo loads 2 courses (Official + Private), 4 .pptx decks, 4 user roles, and student flags
+            Full Demo loads 3 courses (2 Official + 1 Private), 5 .pptx decks, 4 user roles, and student flags
           </p>
         </div>
       ) : courses.length === 0 ? (

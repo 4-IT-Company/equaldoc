@@ -21,7 +21,12 @@ import {
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { seedFullDemoWorkspaceInSupabase } from "@/lib/supabase/workspace-repo";
-import { RSA_SAMPLE, reviewRsaSampleItems } from "@/lib/rsa-sample-review";
+import {
+  RSA_SAMPLE,
+  SMART_CITY_SAMPLE,
+  reviewRsaSampleItems,
+  reviewSmartCityItems,
+} from "@/lib/rsa-sample-review";
 import { compileLatexToMathML } from "@/lib/temml";
 import { inspectDocumentWithWorker } from "@/lib/worker-client";
 import { isFormulaIssue } from "@/types/database";
@@ -29,10 +34,10 @@ import type { InspectionResult, SlideDocument } from "@/types/worker";
 
 export const maxDuration = 60;
 
-function locateRsaSamplePath(): string | null {
+function locateSample(fileName: string): string | null {
   const candidates = [
-    path.resolve(process.cwd(), "samples", RSA_SAMPLE.pptx),
-    path.resolve(process.cwd(), "apps", "web", "samples", RSA_SAMPLE.pptx),
+    path.resolve(process.cwd(), "samples", fileName),
+    path.resolve(process.cwd(), "apps", "web", "samples", fileName),
   ];
   return candidates.find((p) => fs.existsSync(p)) ?? null;
 }
@@ -111,8 +116,8 @@ function deriveInitials(fullName: string): string {
  * POST /api/workspace/demo
  * Seeds a complete, realistic multi-user demo workspace directly into
  * Supabase PostgreSQL + Private Storage (or local JSON fallback):
- * - 2 courses (`MA1201` Official Classroom & `IF3120` Private Accommodation)
- * - 4 real `.pptx` decks (In-Review + Published) with OpenXML & Temml MathML
+ * - 3 courses (`MA1201` and `SC1001` Official Classrooms & `IF3120` Private Accommodation)
+ * - 5 real `.pptx` decks (In-Review + Published) with OpenXML & Temml MathML
  * - All 4 collaborator roles (Lecturer, Teaching Assistant, Volunteer, Student)
  * - 1 Open + 1 Resolved student flag in the triage queue
  */
@@ -150,11 +155,16 @@ export async function POST() {
     const existingCryp = existing.customCourses.find(
       (c) => c.courseCode === "IF3120"
     );
+    const existingCity = existing.customCourses.find(
+      (c) => c.courseCode === "SC1001"
+    );
 
-    // Prevent duplicate re-seeding if both demo courses already contain decks
+    // Prevent duplicate re-seeding if every demo course already contains decks
     if (
       existingCalc &&
       existingCryp &&
+      existingCity &&
+      existing.customDocuments.some((d) => d.courseId === existingCity.id) &&
       existing.customDocuments.some((d) => d.courseId === existingCalc.id) &&
       existing.customDocuments.some((d) => d.courseId === existingCryp.id)
     ) {
@@ -170,6 +180,7 @@ export async function POST() {
 
     const calcCourseId = existingCalc?.id ?? randomUUID();
     const crypCourseId = existingCryp?.id ?? randomUUID();
+    const cityCourseId = existingCity?.id ?? randomUUID();
 
     const slideSpecificAltText = (item: DocumentInspectionItem): string => {
       if (
@@ -283,6 +294,7 @@ export async function POST() {
     const doc2Id = randomUUID();
     const doc3Id = randomUUID();
     const doc4Id = randomUUID();
+    const doc5Id = randomUUID();
 
     let baseInspection: InspectionResult;
     let inspectionMode: "live_worker" | "offline_fallback" = "offline_fallback";
@@ -305,7 +317,7 @@ export async function POST() {
     }
 
     // The RSA lesson: published in the study room, partly checked in the class
-    const rsaPath = locateRsaSamplePath();
+    const rsaPath = locateSample(RSA_SAMPLE.pptx);
     const rsaBuffer = rsaPath ? fs.readFileSync(rsaPath) : undefined;
     let rsaInspection: InspectionResult | null = null;
     if (rsaBuffer && inspectionMode === "live_worker") {
@@ -318,6 +330,23 @@ export async function POST() {
         });
       } catch {
         rsaInspection = null; // the study room falls back to the STEM sample
+      }
+    }
+
+    // The smart city lesson: easy reading with no equations, open to the whole class
+    const cityPath = locateSample(SMART_CITY_SAMPLE.pptx);
+    const cityBuffer = cityPath ? fs.readFileSync(cityPath) : undefined;
+    let cityInspection: InspectionResult | null = null;
+    if (cityBuffer && inspectionMode === "live_worker") {
+      try {
+        cityInspection = await inspectDocumentWithWorker({
+          documentId: doc5Id,
+          fileType: "pptx",
+          file: new Blob([cityBuffer], { type: contentType }),
+          fileName: SMART_CITY_SAMPLE.pptx,
+        });
+      } catch {
+        cityInspection = null; // the course is left out until the worker is back
       }
     }
 
@@ -358,6 +387,25 @@ export async function POST() {
       status: "verified",
       previewKind: "crypto",
       previewLatex: String.raw`c \equiv m^e \pmod{n}, \quad m \equiv c^d \pmod{n}`,
+      featuredDocId: "",
+    };
+
+    const cityCourseTemplate: CourseCardItem = {
+      id: cityCourseId,
+      courseCode: "SC1001",
+      shortCode: "SC10",
+      courseName: "Introduction to Smart Cities",
+      department: "Urban Technology",
+      coordinator: userFullName,
+      assistantCount: 1,
+      workspaceMode: "classroom_official",
+      inviteCode: "CITY26",
+      deckCount: 0,
+      slideCount: 0,
+      equationCount: 0,
+      readinessScore: 0,
+      status: "verified",
+      previewKind: "smartcity",
       featuredDocId: "",
     };
 
@@ -445,6 +493,31 @@ export async function POST() {
       : null;
     if (doc4Record) doc4Record.weekLabel = "Week 3";
 
+    const items5 = cityInspection
+      ? reviewSmartCityItems(
+          buildMappedItemsForDoc(doc5Id, cityInspection),
+          "Evan Christian Nainggolan (TA)"
+        )
+      : [];
+    const doc5Record = cityInspection
+      ? await buildDocumentFromWorkerInspection({
+          courseId: cityCourseId,
+          documentId: doc5Id,
+          title: SMART_CITY_SAMPLE.title,
+          fileName: SMART_CITY_SAMPLE.pptx,
+          fileType: "pptx",
+          uploaderName: "Evan Christian Nainggolan",
+          workspaceMode: "classroom_official",
+          inspection: cityInspection,
+          items: items5,
+        })
+      : null;
+    if (doc5Record) {
+      doc5Record.weekLabel = "Week 1";
+      doc5Record.status = "published";
+      doc5Record.readinessScore = 100;
+    }
+
     if (supabaseConfigured && userId) {
       const supaResult = await seedFullDemoWorkspaceInSupabase({
         userId,
@@ -458,6 +531,7 @@ export async function POST() {
         })),
         calcCourse: calcCourseTemplate,
         crypCourse: crypCourseTemplate,
+        cityCourse: doc5Record ? cityCourseTemplate : undefined,
         docs: [
           {
             courseId: calcCourseId,
@@ -493,6 +567,18 @@ export async function POST() {
                 },
               ]
             : []),
+          ...(doc5Record && cityInspection
+            ? [
+                {
+                  courseId: cityCourseId,
+                  document: doc5Record,
+                  slides: cityInspection.slides,
+                  items: items5,
+                  publish: true,
+                  fileBuffer: cityBuffer,
+                },
+              ]
+            : []),
         ],
         fileBuffer,
         contentType,
@@ -518,6 +604,12 @@ export async function POST() {
     if (!existingCryp) {
       await applyServerWorkspaceMutation(
         { type: "add_or_join_course", course: crypCourseTemplate },
+        userId
+      );
+    }
+    if (!existingCity && doc5Record) {
+      await applyServerWorkspaceMutation(
+        { type: "add_or_join_course", course: cityCourseTemplate },
         userId
       );
     }
@@ -548,6 +640,16 @@ export async function POST() {
         { type: "add_member", courseId: calcCourseId, member: calcMember },
         userId
       );
+      if (doc5Record) {
+        await applyServerWorkspaceMutation(
+          {
+            type: "add_member",
+            courseId: cityCourseId,
+            member: { ...calcMember, courseId: cityCourseId },
+          },
+          userId
+        );
+      }
 
       if (account.role === "volunteer" || account.role === "student") {
         await applyServerWorkspaceMutation(
@@ -683,6 +785,29 @@ export async function POST() {
           type: "publish_document",
           courseId: crypCourseId,
           docId: doc3Record.id,
+        },
+        userId
+      );
+    }
+
+    const cityHasDocs = existing.customDocuments.some(
+      (d) => d.courseId === cityCourseId
+    );
+    if (!cityHasDocs && doc5Record && cityInspection) {
+      await saveInspectedDocumentToServerDb({
+        courseId: cityCourseId,
+        document: doc5Record,
+        slides: cityInspection.slides,
+        items: items5,
+        userId,
+        fileBuffer: cityBuffer,
+        contentType,
+      });
+      await applyServerWorkspaceMutation(
+        {
+          type: "publish_document",
+          courseId: cityCourseId,
+          docId: doc5Record.id,
         },
         userId
       );

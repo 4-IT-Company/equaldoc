@@ -1378,8 +1378,8 @@ export interface DemoDocSeedInput {
 /**
  * High-speed batched demo workspace seeder for Supabase PostgreSQL & Storage.
  * Legitimate service-role boundary: provisions multi-user demo accounts
- * (`Naufal`, `Evan`, `Rayhan`, `Rayka`) and seeds both `MA1201` Official Classroom
- * and isolated `IF3120` Private Study in one transaction, then returns the
+ * (`Naufal`, `Evan`, `Rayhan`, `Rayka`) and seeds the `MA1201` and `SC1001` Official
+ * Classrooms and isolated `IF3120` Private Study in one pass, then returns the
  * signed-in caller's RLS-filtered workspace snapshot.
  */
 export async function seedFullDemoWorkspaceInSupabase(params: {
@@ -1389,6 +1389,8 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
   demoAccounts: readonly DemoAccountSeedInput[];
   calcCourse: CourseCardItem;
   crypCourse: CourseCardItem;
+  /** Left out when its deck could not be inspected. */
+  cityCourse?: CourseCardItem;
   docs: readonly DemoDocSeedInput[];
   fileBuffer?: Buffer;
   contentType?: string;
@@ -1424,6 +1426,7 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
 
   let calcCourseId: string | null = null;
   let crypCourseId: string | null = null;
+  let cityCourseId: string | null = null;
   for (const link of memberLinks ?? []) {
     const c = unwrapSingle(
       (link as { courses?: { id: string; course_code: string } | { id: string; course_code: string }[] | null })
@@ -1431,9 +1434,10 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
     );
     if (c?.course_code === "MA1201") calcCourseId = c.id;
     if (c?.course_code === "IF3120") crypCourseId = c.id;
+    if (c?.course_code === "SC1001") cityCourseId = c.id;
   }
 
-  const candidateCourseIds = [calcCourseId, crypCourseId].filter(
+  const candidateCourseIds = [calcCourseId, crypCourseId, cityCourseId].filter(
     (id): id is string => Boolean(id)
   );
   const existingDocCountByCourse = new Map<string, number>();
@@ -1455,7 +1459,9 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
     calcCourseId &&
     crypCourseId &&
     (existingDocCountByCourse.get(calcCourseId) ?? 0) > 0 &&
-    (existingDocCountByCourse.get(crypCourseId) ?? 0) > 0
+    (existingDocCountByCourse.get(crypCourseId) ?? 0) > 0 &&
+    (!params.cityCourse ||
+      (cityCourseId && (existingDocCountByCourse.get(cityCourseId) ?? 0) > 0))
   ) {
     return {
       alreadySeeded: true,
@@ -1541,6 +1547,7 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
   // 4. Batch-insert missing courses (MA1201 owned by Lecturer; IF3120 owned by Volunteer or caller)
   const finalCalcId = calcCourseId ?? params.calcCourse.id;
   const finalCrypId = crypCourseId ?? params.crypCourse.id;
+  const finalCityId = cityCourseId ?? params.cityCourse?.id ?? null;
   const courseInserts: Record<string, unknown>[] = [];
 
   if (!calcCourseId) {
@@ -1566,6 +1573,18 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
     });
   }
 
+  if (!cityCourseId && params.cityCourse) {
+    courseInserts.push({
+      id: params.cityCourse.id,
+      course_code: params.cityCourse.courseCode,
+      course_name: params.cityCourse.courseName,
+      department: params.cityCourse.department,
+      workspace_mode: params.cityCourse.workspaceMode,
+      created_by: callerDemo ? lecturerUserId : params.userId,
+      invite_code_hash: params.cityCourse.inviteCode,
+    });
+  }
+
   if (courseInserts.length > 0) {
     const { error: cErr } = await admin.from("courses").insert(courseInserts);
     if (cErr) {
@@ -1575,7 +1594,7 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
 
   const callerDefaultRole: CourseRole = callerDemo?.role ?? "lecturer";
 
-  // 5. Bulk-upsert all course_members rows across both courses
+  // 5. Bulk-upsert all course_members rows across the demo courses
   const memberRows: { course_id: string; user_id: string; role: CourseRole }[] = [
     { course_id: finalCalcId, user_id: params.userId, role: callerDefaultRole },
   ];
@@ -1604,6 +1623,15 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
     }
   }
 
+  // The smart city course has the same open roster as MA1201
+  if (finalCityId) {
+    memberRows.push(
+      ...memberRows
+        .filter((m) => m.course_id === finalCalcId)
+        .map((m) => ({ ...m, course_id: finalCityId }))
+    );
+  }
+
   await admin
     .from("course_members")
     .upsert(memberRows, { onConflict: "course_id,user_id" });
@@ -1612,14 +1640,20 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
   const docsToSeed = params.docs
     .map((d) => ({
       ...d,
-      courseId: d.courseId === params.calcCourse.id ? finalCalcId : finalCrypId,
+      courseId:
+        d.courseId === params.calcCourse.id
+          ? finalCalcId
+          : d.courseId === params.cityCourse?.id && finalCityId
+            ? finalCityId
+            : finalCrypId,
     }))
     .filter((d) => (existingDocCountByCourse.get(d.courseId) ?? 0) === 0);
 
   const persistedResults = await Promise.all(
     docsToSeed.map(async (entry) => {
       const uploaderId =
-        callerDemo && entry.courseId === finalCalcId
+        callerDemo &&
+        (entry.courseId === finalCalcId || entry.courseId === finalCityId)
           ? taUserId
           : callerDemo && entry.courseId === finalCrypId
             ? volunteerUserId

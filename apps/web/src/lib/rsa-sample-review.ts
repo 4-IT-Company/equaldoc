@@ -22,7 +22,13 @@ const FACTORING_TABLE = {
   ],
 };
 
-/** Text written for each picture in the sample deck, keyed by the worker's element id. */
+const DECORATIVE: Partial<DocumentInspectionItem> = {
+  isDecorative: true,
+  latexOrText: "Corner ornament (marked decorative).",
+  longDescription: undefined,
+};
+
+/** Text written for each picture in the RSA deck, keyed by the worker's element id. */
 const REVIEWED: Record<string, Partial<DocumentInspectionItem>> = {
   "s6-pic-1": {
     latexOrText:
@@ -63,6 +69,75 @@ const REVIEWED: Record<string, Partial<DocumentInspectionItem>> = {
   },
 };
 
+/** The easy, no-maths sample: evidence/sample-deck/build_smart_city_sample.py */
+export const SMART_CITY_SAMPLE = {
+  title: "Smart Cities: Technology That Helps People",
+  pptx: "smart_city_sample.pptx",
+} as const;
+
+const SMART_CITY_REVIEWED: Record<string, Partial<DocumentInspectionItem>> = {
+  "s3-chart-1": {
+    latexOrText:
+      "Bar chart. The share of people living in cities and towns rises from 30% in 1950 to 55% in 2018, and is projected to reach 68% in 2050.",
+  },
+  "s4-pic-1": {
+    latexOrText:
+      "Bar chart. The number of people living in cities and towns grows from 0.75 billion in 1950 to 4.2 billion in 2018, and is projected to reach 6.7 billion in 2050.",
+    chartTable: {
+      caption: "People living in cities and towns",
+      headers: ["Year", "People (billions)"],
+      rows: [
+        ["1950", "0.75"],
+        ["2018", "4.2"],
+        ["2050 (projected)", "6.7"],
+      ],
+    },
+    chartTableNote: null,
+    longDescription: undefined,
+  },
+  "s6-pic-1": {
+    latexOrText: "Diagram of a flood warning in five steps, from a river sensor to people reaching a safe place.",
+    longDescription: [
+      "A sensor measures the river.",
+      "The control room sees the river rising.",
+      "A person decides whether to warn.",
+      "The warning goes to phones and speakers.",
+      "People move to a safe place in time.",
+    ],
+  },
+  "s8-pic-1": {
+    latexOrText:
+      "Drawing of a person with a cane at a crossing. They hold a card up to a reader on the traffic light pole, and the green walking figure is lit.",
+    longDescription: undefined,
+  },
+  "s11-pic-1": {
+    latexOrText: "Photo of handwritten notes on lined paper. The full text is on this slide.",
+    longDescription: undefined,
+  },
+  "s11-title": { latexOrText: "Notes: Is Our Street Easy for Everyone?" },
+  "s11-image-only": {
+    latexOrText:
+      "Class walk: is our street easy for everyone? 1. The bus stop has no spoken announcements. 2. The crossing has no sound signal. 3. The library has a ramp. Good! First step: ask the people who use the street.",
+    ocrText: null,
+    ocrTextBlocks: undefined,
+  },
+};
+
+export function reviewSmartCityItems(
+  items: DocumentInspectionItem[],
+  reviewerName: string
+): DocumentInspectionItem[] {
+  return items.map((item) => ({
+    ...item,
+    ...(item.suggestedDecorative
+      ? DECORATIVE
+      : SMART_CITY_REVIEWED[item.workerElementId ?? ""]),
+    status: "verified",
+    verifiedBy: reviewerName,
+    needsManualEdit: false,
+  }));
+}
+
 const PICTURE_FORMULA = String.raw`\varphi(n) = n \prod_{p \mid n} \left(1 - \frac{1}{p}\right)`;
 
 /** Left for the demo user to check: two equations and the message diagram. */
@@ -75,12 +150,7 @@ export function reviewRsaSampleItems(
   return items.map((item) => {
     const elementId = item.workerElementId ?? "";
     const reviewed: DocumentInspectionItem = item.suggestedDecorative
-      ? {
-          ...item,
-          isDecorative: true,
-          latexOrText: "Corner ornament (marked decorative).",
-          longDescription: undefined,
-        }
+      ? { ...item, ...DECORATIVE }
       : isFormulaIssue(item.issueType)
         ? elementId === "s6-pic-1"
           ? { ...item, latexOrText: PICTURE_FORMULA, temmlCompilePassed: true }
