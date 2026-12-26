@@ -10,6 +10,7 @@ import io
 import math
 import random
 import sys
+from types import SimpleNamespace
 from pathlib import Path
 
 import matplotlib
@@ -124,12 +125,12 @@ def flow_picture():
     label(xs[2], 750, "Alice's public key", "anyone may have it"); label(xs[4], 750, "Alice's private key", "only Alice has it")
     return png(img)
 
-def notes_picture():
+def notes_picture(rows=None):
     random.seed(7); W, H = 1600, 900
     page = Image.new("RGB", (W + 200, H + 200), (243, 238, 224)); d = ImageDraw.Draw(page)
     for yy in range(190, H + 200, 92): d.line((0, yy, W + 200, yy), fill=(196, 208, 220), width=3)
     d.line((250, 0, 250, H + 200), fill=(222, 160, 156), width=4)
-    pen = (32, 48, 104); rows = [("segoeprb.ttf", 58, "Is d = 1019 the right private key?"), ("segoepr.ttf", 50, "e · d must leave remainder 1 when divided by φ(n)"), ("segoepr.ttf", 56, "79 · 1019 = 80501"), ("segoepr.ttf", 56, "80501 = 25 · 3220 + 1"), ("segoeprb.ttf", 54, "The remainder is 1, so the key works.")]
+    pen = (32, 48, 104); rows = rows or [("segoeprb.ttf", 58, "Is d = 1019 the right private key?"), ("segoepr.ttf", 50, "e · d must leave remainder 1 when divided by φ(n)"), ("segoepr.ttf", 56, "79 · 1019 = 80501"), ("segoepr.ttf", 56, "80501 = 25 · 3220 + 1"), ("segoeprb.ttf", 54, "The remainder is 1, so the key works.")]
     for (f, s, t), yy in zip(rows, (170, 354, 538, 630, 814)): d.text((300 + (90 if "=" in t and s == 56 else 0), yy), t, font=font(f, s), fill=pen, anchor="ls")
     page = page.rotate(-1.4, resample=Image.BICUBIC, fillcolor=(243, 238, 224)).crop((100, 60, 100 + W, 60 + H))
     shade = Image.new("L", (W, H)); shade.putdata([int(255 - 46 * (x / W) ** 2 - 26 * (yy / H) ** 2 + random.gauss(0, 3)) for yy in range(H) for x in range(W)])
@@ -137,7 +138,8 @@ def notes_picture():
     b = io.BytesIO(); out.save(b, "JPEG", quality=86); b.seek(0); return b
 
 # --- deck -------------------------------------------------------------------------------------
-def build(path):
+def new_deck(title, subtitle):
+    """A deck with the house style and its title slide, plus the helpers that add slides to it."""
     prs = Presentation(); prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
     master = prs.slide_master
     theme = next(x.target_part for x in master.part.rels.values() if x.reltype.endswith("/theme"))
@@ -194,13 +196,36 @@ def build(path):
         pic = s.shapes.add_picture(data, Inches(x), Inches(y), width=Inches(w)); pic._element.nvPicPr.cNvPr.set("descr", alt)
         if not alt: del pic._element.nvPicPr.cNvPr.attrib["descr"]
         return pic
-    EQ = dict(bullet=False, block=True, after=12); TEXT = dict(bullet=False)
+    def table(s, rows, widths, y=1.75, h=4.6):
+        tb = s.shapes.add_table(len(rows), len(widths), Inches(.85), Inches(y), Inches(sum(widths)), Inches(h)).table
+        for c, w in enumerate(widths): tb.columns[c].width = Inches(w)
+        for i, row in enumerate(rows):
+            for j, v in enumerate(row):
+                cell = tb.cell(i, j); cell.text = v; cell.vertical_anchor = MSO_ANCHOR.MIDDLE; cell.fill.solid(); cell.fill.fore_color.rgb = RGBColor.from_string(TEAL if i == 0 else PALE if i % 2 == 0 else "FFFFFF")
+                f = cell.text_frame.paragraphs[0].runs[0].font; f.size = Pt(20); f.bold = i == 0; f.color.rgb = RGBColor.from_string("FFFFFF" if i == 0 else INK)
+    def bars(s, title, series, data, top, axis=None):
+        cd = CategoryChartData(); cd.categories = [a for a, _ in data]; cd.add_series(series, [b for _, b in data])
+        ch = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(.85), Inches(1.65), Inches(11.6), Inches(4.85), cd).chart
+        ch.has_legend = False; ch.has_title = True; ch.chart_title.text_frame.text = title; ch.font.size = Pt(16); ch.font.color.rgb = RGBColor.from_string(INK)
+        pl = ch.plots[0]; pl.gap_width = 70; pl.has_data_labels = True; pl.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END; pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb = RGBColor.from_string(TEAL)
+        if axis: ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = axis
+        ch.value_axis.maximum_scale = top; ch.value_axis.major_gridlines.format.line.color.rgb = RGBColor(0xD9, 0xDE, 0xE2)
 
     s = prs.slides.add_slide(layouts["Title Slide"]); s.background.fill.solid(); s.background.fill.fore_color.rgb = RGBColor.from_string(TEAL)
-    s.shapes.title.text = "How RSA Keeps Messages Private"; s.placeholders[1].text = "A short lesson in public-key cryptography"
+    s.shapes.title.text = title; s.placeholders[1].text = subtitle
     place(s.shapes.title, 1.1, 2.2, 11.1, 1.7); place(s.placeholders[1], 1.1, 3.95, 11.1, .9)
     for ph, size in ((s.shapes.title, 48), (s.placeholders[1], 26)):
         p = ph.text_frame.paragraphs[0]; p._p.get_or_add_pPr().set("algn", "l"); p.runs[0].font.size = Pt(size); p.runs[0].font.color.rgb = RGBColor(255, 255, 255)
+
+    def save(path):
+        cp = prs.core_properties; cp.author = cp.last_modified_by = "EqualDoc"; cp.title = title; cp.comments = ""
+        prs.save(path)
+    return SimpleNamespace(prs=prs, slide=slide, body=body, text=text, picture=picture, table=table, bars=bars, save=save)
+
+def build(path):
+    k = new_deck("How RSA Keeps Messages Private", "A short lesson in public-key cryptography")
+    prs, slide, body, text, picture = k.prs, k.slide, k.body, k.text, k.picture
+    EQ = dict(bullet=False, block=True, after=12); TEXT = dict(bullet=False)
 
     orn = ornament().getvalue()
     s = body("What Is RSA?", [("RSA uses two different keys, one to lock and one to unlock",), ("The public key locks a message, and anyone may have it", dict(level=1)), ("The private key unlocks it, and only its owner has it", dict(level=1)),
@@ -230,32 +255,21 @@ def build(path):
     s = slide("How a Message Travels"); picture(s, flow_picture(), .85, 1.75, 11.6)
 
     s = slide("Longer Keys Are Stronger")
-    cd = CategoryChartData(); cd.categories = [f"RSA-{a}" for a, _ in STRENGTH]; cd.add_series("Security strength (bits)", [b for _, b in STRENGTH])
-    ch = s.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(.85), Inches(1.65), Inches(11.6), Inches(4.85), cd).chart
-    ch.has_legend = False; ch.has_title = True; ch.chart_title.text_frame.text = "Security strength by key length (bits)"; ch.font.size = Pt(16); ch.font.color.rgb = RGBColor.from_string(INK)
-    pl = ch.plots[0]; pl.gap_width = 70; pl.has_data_labels = True; pl.data_labels.position = XL_LABEL_POSITION.OUTSIDE_END; pl.series[0].format.fill.solid(); pl.series[0].format.fill.fore_color.rgb = RGBColor.from_string(TEAL)
-    ch.category_axis.has_title = True; ch.category_axis.axis_title.text_frame.text = "RSA key length"
-    ch.value_axis.maximum_scale = 300; ch.value_axis.major_gridlines.format.line.color.rgb = RGBColor(0xD9, 0xDE, 0xE2)
+    k.bars(s, "Security strength by key length (bits)", "Security strength (bits)", [(f"RSA-{a}", b) for a, b in STRENGTH], 300, "RSA key length")
     text(s, .85, 6.6, 11.6, .5, "Source: NIST SP 800-57 Part 1", 16)
 
     s = slide("Records for Breaking RSA Numbers"); picture(s, records_chart(), 1.55, 1.6, 10.2, "chart_final2.png")
 
     s = slide("RSA Symbols at a Glance")
     rows = [("Symbol", "Meaning", "Who may know it"), ("p, q", "Two prime numbers", "Only the owner"), ("n", "The product of p and q", "Everyone"), ("φ(n)", "Euler's totient of n", "Only the owner"), ("e", "The public number", "Everyone"), ("d", "The private number", "Only the owner"), ("m", "A block of plain text", "Sender and recipient"), ("c", "A block of ciphertext", "Everyone")]
-    tb = s.shapes.add_table(len(rows), 3, Inches(.85), Inches(1.75), Inches(11.6), Inches(4.6)).table
-    for c, w in enumerate((2.2, 5.2, 4.2)): tb.columns[c].width = Inches(w)
-    for i, row in enumerate(rows):
-        for j, v in enumerate(row):
-            cell = tb.cell(i, j); cell.text = v; cell.vertical_anchor = MSO_ANCHOR.MIDDLE; cell.fill.solid(); cell.fill.fore_color.rgb = RGBColor.from_string(TEAL if i == 0 else PALE if i % 2 == 0 else "FFFFFF")
-            f = cell.text_frame.paragraphs[0].runs[0].font; f.size = Pt(20); f.bold = i == 0; f.color.rgb = RGBColor.from_string("FFFFFF" if i == 0 else INK)
+    k.table(s, rows, (2.2, 5.2, 4.2))
 
     s = slide(None, "Blank"); s.shapes.add_picture(notes_picture(), 0, 0, prs.slide_width, prs.slide_height); del s.shapes[0]._element.nvPicPr.cNvPr.attrib["descr"]
 
     s = body("What to Remember", [("The public key locks, and the private key unlocks",), ("Anyone may know n and e, but p, q and d stay secret",), ("RSA is safe only while n is too large to factor",), ("RSA-2048 gives about 112 bits of security", dict(level=1)), ("RSA-1024 is no longer considered safe", dict(level=1))])
     picture(s, io.BytesIO(orn), 11.5, 5.75, 1.3)
 
-    cp = prs.core_properties; cp.author = cp.last_modified_by = "EqualDoc"; cp.title = "How RSA Keeps Messages Private"; cp.comments = ""
-    prs.save(path)
+    k.save(path)
 
 if __name__ == "__main__":
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "rsa_sample.pptx"); build(out); print(out, out.stat().st_size, "bytes, ciphertext block", CIPHER)
