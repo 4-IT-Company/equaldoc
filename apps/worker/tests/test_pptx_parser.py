@@ -632,3 +632,26 @@ def test_overlapping_down_arrows_emit_flow_and_arrow_inside_box_is_ignored():
 
     s2_texts = " ".join(b.text or "" for b in res.slides[1].blocks)
     assert "→" not in s2_texts
+
+
+def test_lone_full_slide_picture_is_content_not_background():
+    photo, backdrop = io.BytesIO(), io.BytesIO()
+    Image.new("RGB", (320, 240), (240, 230, 210)).save(photo, format="PNG")
+    Image.new("RGB", (320, 240), (20, 90, 100)).save(backdrop, format="PNG")
+    prs = Presentation()
+    alone = prs.slides.add_slide(prs.slide_layouts[6])
+    behind_text = prs.slides.add_slide(prs.slide_layouts[1])
+    behind_text.shapes.title.text = "Key sizes"
+    behind_text.placeholders[1].text = "Longer keys are harder to break"
+    for slide, picture in ((alone, photo), (behind_text, backdrop)):
+        picture.seek(0)
+        slide.shapes.add_picture(picture, 0, 0, prs.slide_width, prs.slide_height)
+    buf = io.BytesIO()
+    prs.save(buf)
+
+    result = inspect_pptx(buf.getvalue(), "doc-lone-photo")
+
+    suggested = {i.page_number: i.suggested_decorative for i in result.issues if i.issue_type == "missing_alt"}
+    assert suggested == {1: False, 2: True}
+    assert result.stats.suggested_decorative_images == 1
+    assert result.stats.image_only_slides == 1

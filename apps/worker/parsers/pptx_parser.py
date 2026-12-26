@@ -2244,6 +2244,15 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         issue_type="image_only_slide",
                         wcag_ref="1.1.1",
                         extraction_origin="heuristic_candidate",
+                # A lone full-slide picture is the slide's content, not a background to skip.
+                if non_dec_pics_on_slide == 1:
+                    for issue in issues:
+                        first_note, *other_notes = (issue.quality_note or "").split("; ")
+                        if issue.page_number == idx and first_note == "suggested_decorative:full_slide_background":
+                            issue.suggested_decorative = False
+                            issue.quality_note = "; ".join(other_notes) or None
+                            stats.suggested_decorative_images -= 1
+                            decorative_issue_by_hash.pop(issue.image_sha256, None)
                         region_meta={"non_decorative_images": non_dec_pics_on_slide},
                         context_text=semantic_title_text or title_candidate or f"Slide {idx}",
                         confidence_score=1.0,
