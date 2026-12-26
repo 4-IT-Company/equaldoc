@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     vision_cache_dir: str = str(WORKER_DIR / ".cache")
     vision_max_concurrency: int = 4
     vision_timeout_seconds: float = 30.0
+    # Total Vision time inside one /worker/inspect call; pictures left over go back undrafted.
+    vision_budget_seconds: float = 75.0
 
     max_upload_mb: int = 50
     cors_origins: str = "*"

@@ -17,8 +17,10 @@ import json
 import logging
 import os
 import re
+import time
+from contextvars import ContextVar
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 import httpx
 
 from config import Settings, settings as default_settings
@@ -57,8 +59,42 @@ RETRY_STATUS = {429, 500, 502, 503, 504}
 FIGURE_KINDS = {"diagram", "chart", "photo", "qr_code", "formula", "table", "decorative", "other"}
 
 
+class RateLimited(Exception):
+    """Gemini refused a call for quota. Batch drafting stops here instead of retrying."""
+
+    def __init__(self, retry_after: float, daily: bool) -> None:
+        super().__init__("quota_exceeded")
+        self.retry_after = retry_after
+        self.daily = daily
+
+
+# Set while a client-paced batch runs: the caller waits out the quota, so the worker must not.
+_STOP_ON_QUOTA: ContextVar[bool] = ContextVar("stop_on_quota", default=False)
+
+
+def _rate_limit_from(resp: httpx.Response) -> RateLimited:
+    """Read how long to wait, and whether a per-day quota ran out, from a 429 response."""
+    wait = 20.0
+    daily = False
+    try:
+        wait = float(resp.headers.get("retry-after", ""))
+    except ValueError:
+        pass
+    try:
+        for detail in resp.json().get("error", {}).get("details", []):
+            delay = str(detail.get("retryDelay", ""))
+            if re.fullmatch(r"\d+(?:\.\d+)?s", delay):
+                wait = float(delay[:-1])
+            daily = daily or any("PerDay" in str(v.get("quotaId", "")) for v in detail.get("violations", []))
+    except (ValueError, AttributeError, TypeError):
+        pass
+    return RateLimited(min(max(wait, 1.0), 90.0), daily)
+
+
 def vision_error_code(exc: BaseException) -> str:
     """Short, secret-free reason for a failed Vision call (stored in quality_note, shown to reviewers)."""
+    if isinstance(exc, RateLimited):
+        return "quota_exceeded"
     if isinstance(exc, httpx.HTTPStatusError):
         code = exc.response.status_code
         return "quota_exceeded" if code == 429 else f"http_{code}"
@@ -277,6 +313,8 @@ class VisionService:
             async with httpx.AsyncClient(timeout=self.cfg.vision_timeout_seconds) as client:
                 for attempt in range(3):
                     resp = await client.post(url, json=payload, headers=headers)
+                    if resp.status_code == 429 and _STOP_ON_QUOTA.get():
+                        raise _rate_limit_from(resp)
                     if resp.status_code in RETRY_STATUS and attempt < 2:
                         # Quota (429) or overload (5xx): back off, honouring a short Retry-After.
                         try:
@@ -537,12 +575,9 @@ class VisionService:
             logger.warning(f"Vision retry_formula failed: {reason}")
             return failed_latex, True, f"Retry API error: {reason}"
 
-    async def enrich_issues(self, issues: List[IssueDraft]) -> Tuple[int, int]:
-        """
-        Enrich ONLY non-decorative missing_alt and formula_bitmap issues,
-        deduplicating identical SHA-256 images within the same document.
-        Returns (vision_api_calls, vision_cache_hits).
-        """
+    @staticmethod
+    def group_issues(issues: List[IssueDraft]) -> Dict[Tuple[str, str], List[IssueDraft]]:
+        """Issues that need a Vision draft, grouped so identical pictures are sent once."""
         # Group eligible issues by (task, image_sha256 or element_id)
         groups: Dict[Tuple[str, str], List[IssueDraft]] = {}
         for issue in issues:
@@ -557,9 +592,40 @@ class VisionService:
             elif issue.issue_type == "formula_bitmap":
                 key = ("formula_bitmap", issue.image_sha256 or issue.element_id)
                 groups.setdefault(key, []).append(issue)
+        return groups
 
+    async def draft_batch(self, issues: List[IssueDraft]) -> Tuple[List[str], Optional[RateLimited]]:
+        """
+        Draft a small batch and stop at the first quota refusal.
+        Returns the element ids left undrafted by the quota, and the refusal itself.
+        """
+        token = _STOP_ON_QUOTA.set(True)
+        try:
+            limited: List[RateLimited] = []
+            left: List[str] = []
+            await self.enrich_issues(issues, on_rate_limit=lambda exc, grp: (
+                limited.append(exc), left.extend(i.element_id for i in grp)
+            ))
+            worst = max(limited, key=lambda e: (e.daily, e.retry_after), default=None)
+            return left, worst
+        finally:
+            _STOP_ON_QUOTA.reset(token)
+
+    async def enrich_issues(
+        self,
+        issues: List[IssueDraft],
+        on_rate_limit: Optional[Callable[[RateLimited, List[IssueDraft]], Any]] = None,
+    ) -> Tuple[int, int]:
+        """
+        Enrich ONLY non-decorative missing_alt and formula_bitmap issues,
+        deduplicating identical SHA-256 images within the same document.
+        Stops after cfg.vision_budget_seconds so the caller always gets the parsed deck.
+        Returns (vision_api_calls, vision_cache_hits).
+        """
+        groups = self.group_issues(issues)
         if not groups:
             return 0, 0
+        deadline = time.monotonic() + self.cfg.vision_budget_seconds
 
         api_calls = 0
         cache_hits = 0
@@ -658,6 +724,9 @@ class VisionService:
                             iss.needs_manual_edit = True
                 return (0, 1) if hit else (1, 0)
             except Exception as exc:
+                if isinstance(exc, RateLimited) and on_rate_limit is not None:
+                    on_rate_limit(exc, grp_issues)
+                    return 0, 0
                 reason = vision_error_code(exc)
                 if reason == "quota_exceeded":
                     quota_failures += 1
@@ -667,8 +736,17 @@ class VisionService:
                 _mark_group_error(grp_issues, reason)
                 return 0, 0
 
+        async def _within_budget(task: str, grp: List[IssueDraft]) -> Tuple[int, int]:
+            try:
+                return await asyncio.wait_for(
+                    _process_group(task, grp), timeout=max(deadline - time.monotonic(), 0.01)
+                )
+            except asyncio.TimeoutError:
+                _mark_group_error(grp, "time_limit")
+                return 0, 0
+
         results = await asyncio.gather(
-            *[_process_group(task, grp) for (task, _), grp in groups.items()]
+            *[_within_budget(task, grp) for (task, _), grp in groups.items()]
         )
         for c, h in results:
             api_calls += c

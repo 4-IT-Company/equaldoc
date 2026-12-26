@@ -57,6 +57,11 @@ class SlideBlock(BaseModel):
     inline_math_ids: List[str] = Field(default_factory=list)
     is_decorative: bool = False
     image_sha256: Optional[str] = None
+    # Set on paragraph and math blocks that are list items (additive: older clients ignore them).
+    list_level: Optional[int] = None
+    list_ordered: bool = False
+    list_marker: Optional[str] = None  # HTML ol type: "1", "a", "A", "i", "I"
+    list_start: Optional[int] = None
 
 
 class SlideDocument(BaseModel):
@@ -173,6 +178,18 @@ class InspectionResult(BaseModel):
     stats: InspectionStats
     slides: List[SlideDocument] = Field(default_factory=list)
     issues: List[IssueDraft] = Field(default_factory=list)
+
+
+class DraftImagesRequest(BaseModel):
+    issues: List[IssueDraft] = Field(min_length=1, max_length=8)
+
+
+class DraftImagesResponse(BaseModel):
+    issues: List[IssueDraft]
+    # Element ids the quota left undrafted: send them again after retry_after_seconds.
+    remaining: List[str] = Field(default_factory=list)
+    retry_after_seconds: Optional[float] = None
+    daily_limit_reached: bool = False
 
 
 class RetryFormulaRequest(BaseModel):

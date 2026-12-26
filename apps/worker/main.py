@@ -20,6 +20,8 @@ from config import settings
 from parsers.pdf_parser import inspect_pdf
 from parsers.pptx_parser import inspect_pptx
 from schemas import (
+    DraftImagesRequest,
+    DraftImagesResponse,
     ExtractChartResponse,
     HealthResponse,
     InspectionResult,
@@ -96,6 +98,7 @@ async def inspect_document(
     document_id: str = Form(...),
     file_type: str = Form(...),
     file: UploadFile = File(...),
+    vision: str = Form("full"),
 ) -> InspectionResult:
     """
     Core inspection endpoint:
@@ -103,6 +106,8 @@ async def inspect_document(
       + selective Vision LLM ONLY for non-decorative images without alt-text.
     - PDF: PyMuPDF text/glyph inspection (detects U+0DB1 corruption & math blocks)
       + high-DPI crops + selective Vision LLM drafts.
+    - vision="defer" returns right after parsing and marks what still needs a draft
+      (region_meta.draft_pending); the client then calls /worker/draft-images in batches.
     """
     normalized_type = file_type.strip().lower().lstrip(".")
     if normalized_type not in ("pptx", "pdf"):
@@ -141,11 +146,31 @@ async def inspect_document(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    if vision == "defer":
+        for group in vision_service.group_issues(result.issues).values():
+            for issue in group:
+                issue.region_meta["draft_pending"] = True
+        return result
+
     api_calls, cache_hits = await vision_service.enrich_issues(result.issues)
     result.stats.vision_api_calls = api_calls
     result.stats.vision_cache_hits = cache_hits
 
     return result
+
+
+@app.post("/worker/draft-images", response_model=DraftImagesResponse, dependencies=worker_auth)
+async def draft_images(payload: DraftImagesRequest) -> DraftImagesResponse:
+    """Draft a small batch of deferred pictures, stopping as soon as the quota refuses a call."""
+    remaining, limit = await vision_service.draft_batch(payload.issues)
+    for issue in payload.issues:
+        issue.crop_image_base64 = None  # the client already has it
+    return DraftImagesResponse(
+        issues=payload.issues,
+        remaining=remaining,
+        retry_after_seconds=limit.retry_after if limit else None,
+        daily_limit_reached=bool(limit and limit.daily),
+    )
 
 
 @app.post("/worker/retry-formula", response_model=RetryFormulaResponse, dependencies=worker_auth)

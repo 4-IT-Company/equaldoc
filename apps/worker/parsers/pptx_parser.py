@@ -34,6 +34,7 @@ from schemas import (
     SlideBlock,
     SlideDocument,
 )
+from parsers.lists import ListInfo, TextPart, autonumber_marker, split_list_lines
 from parsers.omml_to_latex import classify_formula_complexity, omml_to_latex
 
 logger = logging.getLogger("equadoc-worker.pptx")
@@ -706,6 +707,77 @@ def _extract_placeholder_boxes(
             boxes[(pt, None)] = (x, y, cx, cy)
     cache[part_path] = boxes
     return boxes
+
+
+def _bullet_from_ppr(ppr: Optional[etree._Element], level: int) -> Tuple[bool, Optional[ListInfo]]:
+    """(decided, info) for one paragraph-properties element; undecided means look further up."""
+    if ppr is None:
+        return False, None
+    if ppr.find("a:buNone", NS) is not None:
+        return True, None
+    auto = ppr.find("a:buAutoNum", NS)
+    if auto is not None:
+        start = auto.get("startAt")
+        return True, ListInfo(
+            level=level,
+            ordered=True,
+            marker=autonumber_marker(auto.get("type", "")),
+            start=int(start) if start and start.isdigit() else None,
+        )
+    if ppr.find("a:buChar", NS) is not None or ppr.find("a:buBlip", NS) is not None:
+        return True, ListInfo(level=level)
+    return False, None
+
+
+class _BulletStyles:
+    """Bullet settings a slide inherits from its layout and master (parts cached per deck)."""
+
+    def __init__(self, z: zipfile.ZipFile, rels: Dict[str, Tuple[str, str]], cache: Dict[str, Any]):
+        self.layout = self._part(z, rels, "slideLayout", cache)
+        self.master = self._part(z, self.layout[1], "slideMaster", cache) if self.layout else None
+
+    @staticmethod
+    def _part(z: zipfile.ZipFile, rels: Dict[str, Tuple[str, str]], kind: str, cache: Dict[str, Any]) -> Any:
+        for rtype, target in rels.values():
+            if kind in rtype and target in z.namelist():
+                if target not in cache:
+                    cache[target] = (etree.fromstring(z.read(target)), _read_rels(z, target))
+                return cache[target]
+        return None
+
+    @staticmethod
+    def _placeholder(tree: etree._Element, shp: _CollectedShape, by_idx: bool) -> Optional[etree._Element]:
+        fallback = None
+        for sp in tree.iterfind(".//p:sp", NS):
+            ph = sp.find("p:nvSpPr/p:nvPr/p:ph", NS)
+            if ph is None:
+                continue
+            if by_idx and shp.ph_idx is not None and ph.get("idx") == shp.ph_idx:
+                return sp
+            same_type = (ph.get("type") or "body") == (shp.ph_type or "body")
+            if fallback is None and same_type and not (by_idx and shp.ph_idx is not None):
+                fallback = sp
+        return fallback
+
+    def resolve(self, shp: _CollectedShape, p_el: etree._Element) -> Optional[ListInfo]:
+        ppr = p_el.find("a:pPr", NS)
+        raw_level = ppr.get("lvl", "0") if ppr is not None else "0"
+        level = min(int(raw_level), 8) if raw_level.isdigit() else 0
+        lvl_tag = f"a:lvl{level + 1}pPr"
+        chain = [ppr, shp.element.find(f"p:txBody/a:lstStyle/{lvl_tag}", NS)]
+        # Text boxes outside placeholders only show bullets they set themselves.
+        if shp.has_ph and not shp.is_title_ph:
+            for part, by_idx in ((self.layout, True), (self.master, False)):
+                sp = self._placeholder(part[0], shp, by_idx) if part else None
+                if sp is not None:
+                    chain.append(sp.find(f"p:txBody/a:lstStyle/{lvl_tag}", NS))
+            if self.master:
+                chain.append(self.master[0].find(f"p:txStyles/p:bodyStyle/{lvl_tag}", NS))
+        for candidate in chain:
+            decided, info = _bullet_from_ppr(candidate, level)
+            if decided:
+                return info
+        return None
 
 
 def _resolve_inherited_placeholder_boxes(
@@ -1648,7 +1720,9 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
         # One review item per repeated decorative picture, not one per slide it appears on.
         decorative_issue_by_hash: Dict[str, IssueDraft] = {}
 
+        bullet_part_cache: Dict[str, Any] = {}
         for idx, s_path, tree, rels, shapes in slide_entries:
+            bullet_styles = _BulletStyles(z, rels, bullet_part_cache)
             title_shapes, root_nodes, boxless_shapes = _build_layout_tree(
                 shapes, slide_w, slide_h
             )
@@ -1729,6 +1803,7 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         else:
                             body_text_chars += len(text_without_markers)
 
+                        info = None if shp.is_title_ph else bullet_styles.resolve(shp, p_el)
                         # Emit blocks & formula issues
                         if len(p_maths) == 1 and not para_has_surrounding_text:
                             eid, latex, is_block_node, _ = p_maths[0]
@@ -1737,6 +1812,7 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                                     element_id=eid,
                                     block_type="math_block",
                                     latex=latex,
+                                    **(info.block_fields() if info else {}),
                                 )
                             )
                             stats.omml_formulas += 1
@@ -1763,14 +1839,27 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                             )
                         else:
                             if not shp.is_title_ph:
-                                blocks.append(
-                                    SlideBlock(
-                                        element_id=para_id,
-                                        block_type="paragraph",
-                                        text=p_text,
-                                        inline_math_ids=[m[0] for m in p_maths],
+                                # Bullets typed as characters, possibly several per paragraph
+                                parts = split_list_lines(p_text.split("\n"))
+                                if not any(part.info for part in parts):
+                                    parts = [TextPart(p_text)]
+                                for part_no, part in enumerate(parts, start=1):
+                                    part_info = part.info
+                                    if info is not None and part_info is None:
+                                        part_info = info
+                                    elif info is not None and part_info is not None:
+                                        part_info.level = max(part_info.level, info.level)
+                                    blocks.append(
+                                        SlideBlock(
+                                            element_id=para_id if part_no == 1 else f"{para_id}-{part_no}",
+                                            block_type="paragraph",
+                                            text=part.text,
+                                            inline_math_ids=[
+                                                m[0] for m in p_maths if f"{{{{math:{m[0]}}}}}" in part.text
+                                            ],
+                                            **(part_info.block_fields() if part_info else {}),
+                                        )
                                     )
-                                )
                             for eid, latex, is_block_node, _ in p_maths:
                                 is_inline = para_has_surrounding_text and not is_block_node
                                 stats.omml_formulas += 1

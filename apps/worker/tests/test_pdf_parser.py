@@ -3,7 +3,7 @@
 import io
 import pymupdf
 from PIL import Image
-from parsers.pdf_parser import inspect_pdf
+from parsers.pdf_parser import _glyph_anomalies, _page_images, inspect_pdf
 
 
 def _png_bytes(color: tuple[int, int, int], size: tuple[int, int] = (240, 160)) -> bytes:
@@ -382,3 +382,24 @@ def test_encrypted_pdf_raises_password_protected_value_error():
 
     with pytest.raises(ValueError, match="PDF is password-protected"):
         inspect_pdf(enc_bytes, "doc-encrypted")
+
+
+def test_symbol_font_bullets_are_not_damaged_math():
+    assert _glyph_anomalies("\uf07d", "ABCDEF+Wingdings3") == set()
+    assert _glyph_anomalies("\uf0b7", "SymbolMT") == set()
+    # Symbol-font integral and Sinhala corruption must still be flagged.
+    assert _glyph_anomalies("\uf0f2", "SymbolMT") == {"private_use_area_glyph"}
+    assert _glyph_anomalies("\u0db1", "Wingdings3") == {"sinhala_integral_corruption_U+0DB1"}
+
+
+def test_identical_images_under_different_xrefs_counted_once_per_placement():
+    class Page:
+        def get_images(self, full=True):
+            return [(x, 0, 40, 30) for x in (1, 2, 3)] + [(4, 0, 80, 60)]
+
+        def get_image_rects(self, xref):
+            if xref == 4:  # different image stacked on the first placement
+                return [pymupdf.Rect(0, 0, 50, 50)]
+            return [pymupdf.Rect(60 * i, 0, 60 * i + 50, 50) for i in range(3)]
+
+    assert len(_page_images(Page())) == 4

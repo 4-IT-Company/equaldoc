@@ -34,6 +34,7 @@ import numpy as np
 import pymupdf as fitz  # PyMuPDF
 from PIL import Image
 
+from parsers.lists import TextPart, split_list_lines
 from schemas import (
     assign_checks,
     readiness_from_stats,
@@ -320,6 +321,12 @@ def _is_math_font(name: str) -> bool:
     return any(k in f for k in MATH_FONT_KEYWORDS)
 
 
+# Printed ligatures that some screen readers skip or misread ("de\ufb01nite" -> "definite")
+LIGATURES = str.maketrans({
+    "\ufb00": "ff", "\ufb01": "fi", "\ufb02": "fl", "\ufb03": "ffi", "\ufb04": "ffl", "\ufb05": "st", "\ufb06": "st",
+})
+
+
 def _join_lines(lines: Sequence[str]) -> str:
     out = ""
     for ln in lines:
@@ -332,7 +339,7 @@ def _join_lines(lines: Sequence[str]) -> str:
             out += ln
         else:
             out += " " + ln
-    return re.sub(r"\s+", " ", out).strip()
+    return re.sub(r"\s+", " ", out.translate(LIGATURES)).strip()
 
 
 def _rect_overlap_ratio(inner: Sequence[float], outer: Sequence[float]) -> float:
@@ -348,8 +355,13 @@ def _union(a: Sequence[float], b: Sequence[float]) -> Tuple[float, float, float,
     return (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
 
 
-def _glyph_anomalies(txt: str) -> Set[str]:
+def _glyph_anomalies(txt: str, font: str = "") -> Set[str]:
     found: Set[str] = set()
+    # Wingdings/Webdings and the Symbol bullet are list markers, not damaged math. Other Symbol
+    # glyphs stay flagged: the same code range holds integrals and sums.
+    txt = txt.replace("\uf0b7", "")
+    if any(k in _norm_font(font) for k in ("wingdings", "webdings")):
+        txt = re.sub("[\ue000-\uf8ff]", "", txt)
     if "න" in txt:
         found.add("sinhala_integral_corruption_U+0DB1")
     if "�" in txt:
@@ -397,7 +409,7 @@ def _to_text_block(raw: Dict[str, Any]) -> Optional[TextBlock]:
             if stripped and stripped not in BULLET_CHARS:
                 max_size = max(max_size, size)
             total_chars += len(stripped)
-            anomalies |= _glyph_anomalies(txt)
+            anomalies |= _glyph_anomalies(txt, sp.get("font", ""))
             if _is_math_font(sp.get("font", "")):
                 math_font_chars += len(stripped)
             flags = int(sp.get("flags", 0))
@@ -752,9 +764,16 @@ def _looks_tabular(raw_blocks: List[Dict[str, Any]], page: "fitz.Page") -> bool:
 def _page_images(page: "fitz.Page") -> List[Tuple[Tuple[float, float, float, float], int]]:
     """(bbox, xref) for every placed image. Avoids get_image_info(xrefs=True), which md5-hashes pixels."""
     out: List[Tuple[Tuple[float, float, float, float], int]] = []
+    seen: Set[Tuple[Any, ...]] = set()
     try:
         for img in page.get_images(full=True):
             for r in page.get_image_rects(img[0]):
+                # get_image_rects matches by content, so identical images under different xrefs
+                # each return every placement: keep one entry per placement and pixel size.
+                key = (round(r.x0, 1), round(r.y0, 1), round(r.x1, 1), round(r.y1, 1), img[2], img[3])
+                if key in seen:
+                    continue
+                seen.add(key)
                 if r.width > 1 and r.height > 1:
                     out.append(((r.x0, r.y0, r.x1, r.y1), img[0]))
         if not out:  # inline images have no xref
@@ -1364,10 +1383,17 @@ def _inspect_pdf_doc(doc: "fitz.Document", document_id: str) -> InspectionResult
                         element_id=f"p{page_num}-h-{sub_counter}", block_type="heading", text=tb.text,
                     )))
                 else:
-                    para_counter += 1
-                    blocks.append((idx_of[id(tb)], 0.0, SlideBlock(
-                        element_id=f"p{page_num}-p-{para_counter}", block_type="paragraph", text=tb.text,
-                    )))
+                    parts = split_list_lines(tb.lines)
+                    if not any(part.info for part in parts):
+                        parts = [TextPart(tb.text)]
+                    for sub_order, part in enumerate(parts):
+                        para_counter += 1
+                        blocks.append((idx_of[id(tb)], sub_order / 1000.0, SlideBlock(
+                            element_id=f"p{page_num}-p-{para_counter}",
+                            block_type="paragraph",
+                            text=_join_lines(part.text.split("\n")),
+                            **(part.info.block_fields() if part.info else {}),
+                        )))
                 diag.clean += 1
 
             # --- Images
