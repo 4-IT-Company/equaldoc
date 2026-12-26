@@ -34,6 +34,7 @@ from schemas import (
     SlideBlock,
     SlideDocument,
 )
+from parsers.charts import chart_table, chart_title
 from parsers.lists import ListInfo, TextPart, autonumber_marker, split_list_lines
 from parsers.omml_to_latex import classify_formula_complexity, omml_to_latex
 
@@ -2040,15 +2041,13 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                     for chart_ref in shp.element.xpath(".//c:chart", namespaces=NS):
                         chart_counter += 1
                         rid = chart_ref.get(f"{{{NS['r']}}}id")
-                        chart_title = None
+                        title: Optional[str] = None
+                        table = None
                         if rid and rid in rels:
                             _, c_target = rels[rid]
                             if c_target in z.namelist():
                                 c_tree = etree.fromstring(z.read(c_target))
-                                c_txt = "".join(
-                                    c_tree.xpath(".//c:title//a:t/text()", namespaces=NS)
-                                ).strip()
-                                chart_title = c_txt or None
+                                title, table = chart_title(c_tree), chart_table(c_tree)
 
                         cid = f"s{idx}-chart-{chart_counter}"
                         stats.charts_detected += 1
@@ -2057,7 +2056,7 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                             SlideBlock(
                                 element_id=cid,
                                 block_type="chart",
-                                text=chart_title or f"Chart {chart_counter}",
+                                text=title or f"Chart {chart_counter}",
                             )
                         )
                         issues.append(
@@ -2067,9 +2066,17 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                                 issue_type="chart_image",
                                 wcag_ref="1.1.1",
                                 extraction_origin="heuristic_candidate",
-                                region_meta={"bbox_emu": [shp.x, shp.y, shp.cx, shp.cy]},
-                                context_text=chart_title or semantic_title_text or f"Slide {idx}",
-                                draft_alt_text=chart_title,
+                                region_meta={
+                                    "bbox_emu": [shp.x, shp.y, shp.cx, shp.cy],
+                                    **({"chart_table": table} if table else {}),
+                                },
+                                context_text=title or semantic_title_text or f"Slide {idx}",
+                                draft_alt_text=(
+                                    f"{table['chart_type'].capitalize()} chart: {table['caption']}. "
+                                    "The values are in the data table."
+                                    if table
+                                    else title
+                                ),
                                 confidence_score=0.8,
                             )
                         )
@@ -2237,13 +2244,6 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
             if non_dec_pics_on_slide > 0 and body_text_chars == 0 and not has_any_title:
                 stats.image_only_slides += 1
                 slide_has_issues = True
-                issues.append(
-                    IssueDraft(
-                        element_id=f"s{idx}-image-only",
-                        page_number=idx,
-                        issue_type="image_only_slide",
-                        wcag_ref="1.1.1",
-                        extraction_origin="heuristic_candidate",
                 # A lone full-slide picture is the slide's content, not a background to skip.
                 if non_dec_pics_on_slide == 1:
                     for issue in issues:
@@ -2253,6 +2253,13 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                             issue.quality_note = "; ".join(other_notes) or None
                             stats.suggested_decorative_images -= 1
                             decorative_issue_by_hash.pop(issue.image_sha256, None)
+                issues.append(
+                    IssueDraft(
+                        element_id=f"s{idx}-image-only",
+                        page_number=idx,
+                        issue_type="image_only_slide",
+                        wcag_ref="1.1.1",
+                        extraction_origin="heuristic_candidate",
                         region_meta={"non_decorative_images": non_dec_pics_on_slide},
                         context_text=semantic_title_text or title_candidate or f"Slide {idx}",
                         confidence_score=1.0,
