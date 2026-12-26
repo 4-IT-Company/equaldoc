@@ -6,6 +6,8 @@ import { DEMO_ACCOUNTS } from "@/lib/demo-auth";
 import {
   canChangeWorkspaceMode,
   canCreateWorkspace,
+  canDeleteDocument,
+  DELETE_DENIED_MESSAGE,
   canManageCourseMembers,
   canPublishDocument,
   canReadAndFlag,
@@ -385,7 +387,23 @@ function mapIssueRowToInspectionItem(
       typeof meta.merged_blocks === "number" ? meta.merged_blocks : undefined,
     checks: parseChecks(meta.checks),
     docCheckTotals: parseChecks(meta.doc_check_totals),
+    draftState:
+      meta.draft_state === "pending" ||
+      meta.draft_state === "done" ||
+      meta.draft_state === "failed"
+        ? meta.draft_state
+        : null,
   };
+}
+
+function summarizeImageDrafts(
+  items: readonly DocumentInspectionItem[]
+): Pick<CourseDocumentItem, "imageDrafts"> {
+  const requested = items.filter((i) => i.draftState);
+  if (requested.length === 0) return {};
+  const done = requested.filter((i) => i.draftState !== "pending").length;
+  const failed = requested.filter((i) => i.draftState === "failed").length;
+  return { imageDrafts: { total: requested.length, done, failed } };
 }
 
 function mapDocumentRowToCourseDoc(
@@ -455,7 +473,9 @@ function mapDocumentRowToCourseDoc(
         : "Author Authorized",
     uploadedBy:
       (row.uploaded_by && userNameById.get(row.uploaded_by)) || "Course Staff",
+    ...(row.uploaded_by ? { uploadedById: row.uploaded_by } : {}),
     updatedAt: formatRelativeTime(row.updated_at || row.created_at),
+    ...summarizeImageDrafts(items),
   };
 }
 
@@ -1262,6 +1282,7 @@ export async function saveInspectedDocumentToSupabase(params: {
         other_slides: item.otherSlides ?? null,
         merged_blocks: item.mergedBlocks ?? null,
         checks: item.checks ?? null,
+        draft_state: item.draftState ?? null,
         doc_check_totals: {
           equations: params.document.equationsTotal,
           images: params.document.imagesTotal,
@@ -1329,7 +1350,8 @@ export async function saveInspectedDocumentToSupabase(params: {
       id: docId,
       courseId,
       weekLabel,
-      updatedAt: "Just inspected",
+      uploadedById: params.userId,
+      updatedAt: "Just now",
     },
     items: persistedItems,
   };
@@ -1850,7 +1872,7 @@ export async function verifyAndPublishSupabaseDocument(params: {
   const supabase = await getUserSupabaseClient(params.client);
   const { data: docRow } = await supabase
     .from("documents")
-    .select("id, course_id, title, slide_or_page_count")
+    .select("id, course_id, title, file_name, slides_json")
     .eq("id", params.documentId)
     .maybeSingle();
 
@@ -1948,7 +1970,11 @@ export async function verifyAndPublishSupabaseDocument(params: {
 
   const htmlContent = buildAccessibleHtmlBundle({
     docTitle: String(docRow.title || "Accessible Lecture"),
+    fileName: docRow.file_name ? String(docRow.file_name) : undefined,
     publishedVersion: nextVersion,
+    slides: Array.isArray(docRow.slides_json)
+      ? (docRow.slides_json as SlideDocument[])
+      : [],
     items,
   });
   const bundlePath = `${resolvedCourseId}/${params.documentId}/accessible-v${nextVersion}.html`;
@@ -2017,6 +2043,92 @@ export async function verifyAndPublishSupabaseDocument(params: {
       ? { state: await loadSupabaseWorkspaceState(params.userId, supabase) }
       : {}),
   };
+}
+
+async function listStoredFiles(
+  supabase: SupabaseClient,
+  folder: string
+): Promise<string[]> {
+  const paths: string[] = [];
+  const pageSize = 100;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.storage
+      .from(EQUADOC_STORAGE_BUCKET)
+      .list(folder, { limit: pageSize, offset });
+    if (error) throw new Error(error.message);
+    for (const entry of data ?? []) {
+      const path = `${folder}/${entry.name}`;
+      // Folders come back without an id
+      if (entry.id) paths.push(path);
+      else paths.push(...(await listStoredFiles(supabase, path)));
+    }
+    if (!data || data.length < pageSize) return paths;
+  }
+}
+
+/**
+ * Permanently deletes a deck. The row goes first: Postgres RLS decides who may delete, and
+ * its cascades remove issues, fixes, versions and student reports. Stored files follow.
+ */
+async function deleteSupabaseDocument(
+  userId: string,
+  docId: string,
+  supabase: SupabaseClient
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const { data: docRow } = isValidUuid(docId)
+    ? await supabase
+        .from("documents")
+        .select("id, course_id, uploaded_by")
+        .eq("id", docId)
+        .maybeSingle()
+    : { data: null };
+  if (!docRow) {
+    return { ok: false, status: 404, error: "This deck no longer exists." };
+  }
+
+  const courseId = String(docRow.course_id);
+  const actor = await resolveSupabaseCourseActor(userId, courseId, supabase);
+  if (
+    !actor?.isMember ||
+    !canDeleteDocument(actor.role, actor.workspaceMode, {
+      isUploader: docRow.uploaded_by === userId,
+      isCourseCreator: actor.isCreator,
+    })
+  ) {
+    return { ok: false, status: 403, error: DELETE_DENIED_MESSAGE };
+  }
+
+  const { data: removed, error: deleteErr } = await supabase
+    .from("documents")
+    .delete()
+    .eq("id", docId)
+    .select("id");
+  if (deleteErr || !removed || removed.length === 0) {
+    return {
+      ok: false,
+      status: deleteErr ? 500 : 403,
+      error: deleteErr?.message ?? DELETE_DENIED_MESSAGE,
+    };
+  }
+
+  try {
+    const paths = await listStoredFiles(supabase, `${courseId}/${docId}`);
+    for (let i = 0; i < paths.length; i += 100) {
+      const { error } = await supabase.storage
+        .from(EQUADOC_STORAGE_BUCKET)
+        .remove(paths.slice(i, i + 100));
+      if (error) throw new Error(error.message);
+    }
+  } catch (err) {
+    console.error(`stored files left for deleted deck ${docId}:`, err);
+    return {
+      ok: false,
+      status: 500,
+      error:
+        "The deck was deleted, but some of its stored files could not be removed.",
+    };
+  }
+  return { ok: true };
 }
 
 export async function applySupabaseWorkspaceMutation(
@@ -2271,6 +2383,15 @@ export async function applySupabaseWorkspaceMutation(
         meta.flag_note = mutation.patch.flagNote;
       } else if (mutation.patch.status === "verified") {
         delete meta.flag_note;
+      }
+      if (
+        meta.draft_state === "pending" &&
+        (mutation.patch.latexOrText !== undefined ||
+          mutation.patch.isDecorative ||
+          mutation.patch.status === "verified")
+      ) {
+        // A person settled this picture, so the background draft must not overwrite it
+        meta.draft_state = "done";
       }
       if (mutation.patch.verifiedBy !== undefined) {
         meta.verified_by_name = mutation.patch.verifiedBy;
@@ -2588,6 +2709,16 @@ export async function applySupabaseWorkspaceMutation(
       if (updErr) {
         return rejectForbidden(updErr.message);
       }
+      break;
+    }
+
+    case "delete_document": {
+      const deleted = await deleteSupabaseDocument(
+        userId,
+        mutation.docId,
+        supabase
+      );
+      if (!deleted.ok) return rejectWith(deleted.status, deleted.error);
       break;
     }
 

@@ -9,7 +9,6 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -59,7 +58,6 @@ import {
 } from "@/lib/mock-data";
 import {
   addCourseMemberInStore,
-  recordUploadedDocumentInStore,
   removeCourseMemberInStore,
   selectCourseById,
   selectDocumentsByCourseId,
@@ -145,7 +143,6 @@ export function CourseMembersClient({
   openFlagCount: initialOpenFlagCount,
   initialSession = null,
 }: CourseMembersClientProps) {
-  const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
   const inviteDialogRef = useRef<HTMLDialogElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -1420,11 +1417,6 @@ export function CourseMembersClient({
         uploaderName={session.user.full_name}
         workspaceMode={workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, items) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, items);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </>
   );

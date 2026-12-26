@@ -60,6 +60,12 @@ export interface SlideBlock {
   inline_math_ids: string[];
   is_decorative: boolean;
   image_sha256: string | null;
+  /** Set on paragraph and math blocks that are list items; absent on decks parsed before lists. */
+  list_level?: number | null;
+  list_ordered?: boolean;
+  /** HTML ol type: "1", "a", "A", "i" or "I". */
+  list_marker?: string | null;
+  list_start?: number | null;
 }
 
 export interface SlideDocument {
@@ -116,6 +122,8 @@ export interface IssueDraft {
     /** PPTX: a repeated decorative picture reported once for all slides it appears on. */
     occurrences?: number;
     other_slides?: number[];
+    /** Set by vision=defer: the picture still needs /worker/draft-images. */
+    draft_pending?: boolean;
     [key: string]: unknown;
   };
   image_sha256: string | null;
@@ -130,6 +138,14 @@ export interface IssueDraft {
   needs_manual_edit: boolean;
   /** PDF only: corrupted (broken text layer), needs_fix (missing semantics) or clean. */
   diagnostic_status?: DiagnosticStatus | null;
+}
+
+export interface DraftImagesResponse {
+  issues: IssueDraft[];
+  /** Element ids the AI quota left undrafted. */
+  remaining: string[];
+  retry_after_seconds: number | null;
+  daily_limit_reached: boolean;
 }
 
 export interface InspectionStats {

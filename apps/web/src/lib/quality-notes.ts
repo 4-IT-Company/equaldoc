@@ -80,17 +80,17 @@ export function formatHumanQualityNote(rawNote: string | null | undefined): stri
   }
   if (lower.includes("vision_error:quota_exceeded") && hints.length === 0) {
     hints.push(
-      "Automated AI draft hit the Vision API quota limit; verify or enter a concise description manually below."
+      "The AI limit was reached before this image was described. Write a short description below, or ask for the missing drafts again."
     );
   }
-  if (lower.includes("vision_error:timeout") && hints.length === 0) {
+  if (/vision_error:(timeout|time_limit)/.test(lower) && hints.length === 0) {
     hints.push(
-      "Automated AI draft timed out contacting Gemini Vision; enter or verify a concise description manually below."
+      "The AI took too long to describe this image. Write a short description below, or ask for the missing drafts again."
     );
   }
   if (lower.includes("vision_error") && hints.length === 0) {
     hints.push(
-      "Automated AI draft was unavailable for this element; enter a concise description manually below."
+      "The AI could not describe this image. Write a short description below."
     );
   }
 

@@ -89,6 +89,24 @@ export function canUploadDocument(
   return workspaceMode === "private_accommodation";
 }
 
+export const DELETE_DENIED_MESSAGE =
+  "You can't delete this deck. In a class, only lecturers and teaching assistants can. In a private study room, only the person who uploaded it or created the room can.";
+
+/**
+ * Classrooms: Lecturers and TAs. Private Study: only the uploader or the room's creator.
+ * Mirrors the documents DELETE policy in Postgres.
+ */
+export function canDeleteDocument(
+  role: CourseRole,
+  workspaceMode: WorkspaceMode,
+  owns: { isUploader: boolean; isCourseCreator: boolean }
+): boolean {
+  if (workspaceMode === "private_accommodation") {
+    return owns.isUploader || owns.isCourseCreator;
+  }
+  return role === "lecturer" || role === "assistant";
+}
+
 /** Side-by-Side verification & editing is limited to Lecturer, TA, and Volunteer. */
 export function canReviewAndEdit(role: CourseRole): boolean {
   return role === "lecturer" || role === "assistant" || role === "volunteer";

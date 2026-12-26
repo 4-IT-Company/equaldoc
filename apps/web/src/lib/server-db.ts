@@ -7,6 +7,8 @@ import { DEMO_ROLE_COOKIE_NAME } from "@/lib/demo-auth";
 import {
   canChangeWorkspaceMode,
   canCreateWorkspace,
+  canDeleteDocument,
+  DELETE_DENIED_MESSAGE,
   canManageCourseMembers,
   canPublishDocument,
   canResolveFlags,
@@ -424,8 +426,12 @@ export function mapWorkerIssueToItem(params: {
   const suggestedDecorative =
     Boolean(issue.suggested_decorative) || figureKind === "decorative";
 
+  const draftPending = Boolean(issue.region_meta.draft_pending);
+
   let latexOrText = "";
-  if (isFormulaIssue(issue.issue_type)) {
+  if (draftPending) {
+    latexOrText = ""; // filled in by the background drafts; never a placeholder to verify
+  } else if (isFormulaIssue(issue.issue_type)) {
     latexOrText = validatedLatex ?? issue.draft_latex ?? "";
   } else if (issue.issue_type === "missing_title") {
     latexOrText =
@@ -512,6 +518,7 @@ export function mapWorkerIssueToItem(params: {
         ? issue.region_meta.merged_blocks
         : undefined,
     checks: parseChecks(issue.region_meta.checks),
+    draftState: draftPending ? "pending" : null,
   };
 }
 
@@ -542,6 +549,7 @@ export async function buildDocumentFromWorkerInspection(params: {
   const equationsTotal = totals.equations;
   const imagesTotal = totals.images;
   const headingsTotal = totals.titles;
+  const draftsPending = items.filter((i) => i.draftState === "pending").length;
   const existingCount = (await getServerDocumentsByCourseId(courseId)).length;
   const {
     readinessScore: computedReadiness,
@@ -573,7 +581,10 @@ export async function buildDocumentFromWorkerInspection(params: {
         ? "Private Study"
         : "Author Authorized",
     uploadedBy: uploaderName,
-    updatedAt: "Just inspected",
+    updatedAt: "Just now",
+    ...(draftsPending > 0
+      ? { imageDrafts: { total: draftsPending, done: 0, failed: 0 } }
+      : {}),
   };
 }
 
@@ -648,6 +659,7 @@ export type ServerWorkspaceMutation =
       patch: Partial<DocumentInspectionItem>;
     }
   | { type: "publish_document"; courseId: string; docId: string }
+  | { type: "delete_document"; courseId: string; docId: string }
   | {
       type: "submit_student_flag";
       courseId: string;
@@ -1252,6 +1264,36 @@ export async function applyServerWorkspaceMutation(
               : m
           ),
         },
+      };
+      break;
+    }
+
+    case "delete_document": {
+      const targetCourse = await getServerCourseById(mutation.courseId);
+      if (
+        !canDeleteDocument(fallbackActorRole, targetCourse.workspaceMode, {
+          isUploader: true,
+          isCourseCreator: true,
+        })
+      ) {
+        return { state: db, error: DELETE_DENIED_MESSAGE, status: 403 };
+      }
+      const { docId } = mutation;
+      next = {
+        ...db,
+        customDocuments: db.customDocuments.filter((d) => d.id !== docId),
+        itemsByDocId: Object.fromEntries(
+          Object.entries(db.itemsByDocId).filter(([id]) => id !== docId)
+        ),
+        slidesByDocId: Object.fromEntries(
+          Object.entries(db.slidesByDocId).filter(([id]) => id !== docId)
+        ),
+        flagsByCourseId: Object.fromEntries(
+          Object.entries(db.flagsByCourseId).map(([id, flags]) => [
+            id,
+            flags.filter((f) => f.documentId !== docId),
+          ])
+        ),
       };
       break;
     }

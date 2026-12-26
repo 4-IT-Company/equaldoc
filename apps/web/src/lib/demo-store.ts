@@ -911,6 +911,41 @@ export function recordUploadedDocumentInStore(
   }));
 }
 
+/** Merges background image drafts into the deck, leaving everything else as it is. */
+export function applyImageDraftsInStore(
+  docId: string,
+  imageDrafts: { total: number; done: number; failed: number },
+  updates: readonly { id: string; patch: Partial<DocumentInspectionItem> }[]
+): void {
+  const patchById = new Map(updates.map((u) => [u.id, u.patch]));
+  updateState((prev) => ({
+    ...prev,
+    customDocuments: prev.customDocuments.map((d) =>
+      d.id === docId ? { ...d, imageDrafts } : d
+    ),
+    itemsByDocId: prev.itemsByDocId[docId]
+      ? {
+          ...prev.itemsByDocId,
+          [docId]: prev.itemsByDocId[docId].map((item) => {
+            const patch = patchById.get(item.id);
+            return patch ? { ...item, ...patch } : item;
+          }),
+        }
+      : prev.itemsByDocId,
+  }));
+}
+
+export function deleteDocumentInStore(
+  courseId: string,
+  docId: string
+): Promise<WorkspaceMutationResult> {
+  // Not optimistic: a deck should only leave the list once it is really gone
+  return persistMutationToServer(
+    { type: "delete_document", courseId, docId },
+    { syncBack: true }
+  );
+}
+
 export function updateInspectionItemInStore(params: {
   courseId: string;
   docId: string;

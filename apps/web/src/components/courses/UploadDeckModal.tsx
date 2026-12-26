@@ -16,12 +16,9 @@ import {
   FileText,
   X,
 } from "lucide-react";
-import type {
-  CourseDocumentItem,
-  DocumentInspectionItem,
-} from "@/lib/mock-data";
-import type { InspectionStats, SlideDocument } from "@/types/worker";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useRouter } from "next/navigation";
+import { ROUTES } from "@/lib/routes";
+import { startUpload } from "@/lib/upload-jobs";
 import { cn } from "@/lib/utils";
 
 export interface SelectedUploadFile {
@@ -38,11 +35,6 @@ export interface UploadDeckModalProps {
   uploaderName: string;
   workspaceMode: "classroom_official" | "private_accommodation";
   onClose: () => void;
-  onUploaded: (
-    newDocument: CourseDocumentItem,
-    slides?: SlideDocument[],
-    items?: DocumentInspectionItem[]
-  ) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -61,9 +53,8 @@ function deriveTitleFromFilename(fileName: string): string {
 }
 
 /**
- * Native `<dialog>` Upload Lecture Deck modal matching the uploaded reference
- * layout 1:1 (centered header, dashed dropzone, selected file card with flush
- * bottom-edge progress bar, single Module Title input, and centered Cancel/Upload).
+ * Picks a deck and closes. The upload itself runs in lib/upload-jobs.ts and shows its
+ * progress in the course's deck list, so the site stays usable meanwhile.
  */
 export function UploadDeckModal({
   open,
@@ -72,8 +63,8 @@ export function UploadDeckModal({
   uploaderName,
   workspaceMode,
   onClose,
-  onUploaded,
 }: UploadDeckModalProps) {
+  const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -82,9 +73,7 @@ export function UploadDeckModal({
   );
   const [moduleTitle, setModuleTitle] = useState("");
   const [isDragging, setIsDragging] = useState(false);
-  const [progress, setProgress] = useState(0);
-  const [statusStep, setStatusStep] = useState<string | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
+  const [isLoadingSample, setIsLoadingSample] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Sync native showModal() / close()
@@ -125,7 +114,7 @@ export function UploadDeckModal({
       pressedOutside = isOutside(e);
     };
     const onUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e) && !isUploading) {
+      if (pressedOutside && isOutside(e)) {
         dialog.close();
       }
     };
@@ -136,14 +125,11 @@ export function UploadDeckModal({
       dialog.removeEventListener("pointerdown", onDown);
       dialog.removeEventListener("pointerup", onUp);
     };
-  }, [isUploading]);
+  }, []);
 
   const resetState = () => {
     setSelectedFile(null);
     setModuleTitle("");
-    setProgress(0);
-    setStatusStep(null);
-    setIsUploading(false);
     setError(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -151,19 +137,17 @@ export function UploadDeckModal({
   const applyFile = (file: File) => {
     const lower = file.name.toLowerCase();
     if (!lower.endsWith(".pptx") && !lower.endsWith(".pdf")) {
-      setError("Only .pptx or .pdf lecture decks are supported.");
+      setError("Choose a PowerPoint (.pptx) or PDF file.");
       return;
     }
     if (file.size > 50 * 1024 * 1024) {
-      setError("File exceeds the 50MB upload limit.");
+      setError("This file is larger than the 50 MB limit.");
       return;
     }
 
     const fileType: "pptx" | "pdf" = lower.endsWith(".pptx") ? "pptx" : "pdf";
     setSelectedFile({ name: file.name, sizeBytes: file.size, fileType, file });
     setModuleTitle((prev) => prev.trim() || deriveTitleFromFilename(file.name));
-    setProgress(35);
-    setStatusStep("Ready for automated accessibility checks");
     setError(null);
   };
 
@@ -181,17 +165,13 @@ export function UploadDeckModal({
 
   const handleLoadSampleArtifact = async (sampleType: "pptx" | "pdf") => {
     setError(null);
-    setStatusStep(
-      sampleType === "pptx"
-        ? "Loading synthetic_stem_demo.pptx binary..."
-        : "Loading synthetic_stem_demo.pdf binary..."
-    );
+    setIsLoadingSample(true);
     try {
       const response = await fetch(`/api/documents/sample?type=${sampleType}`, {
         cache: "no-store",
       });
       if (!response.ok) {
-        throw new Error(`Sample artifact unavailable (${response.status})`);
+        throw new Error("sample unavailable");
       }
       const blob = await response.blob();
       const sampleName =
@@ -213,209 +193,39 @@ export function UploadDeckModal({
       });
       setModuleTitle(
         sampleType === "pptx"
-          ? "Synthetic STEM Demo: Integrals, RSA & Native Tables"
-          : "Legacy PDF Demo: Corrupted Integral Glyphs (U+0DB1)"
+          ? "Sample: Integrals, RSA and Tables"
+          : "Sample: PDF with a Damaged Integral"
       );
-      setProgress(48);
-      setStatusStep(
-        sampleType === "pptx"
-          ? "Sample .pptx deck ready • Native slide math & table extractor"
-          : "Sample .pdf file ready • Equation scanner & 216 DPI cropper"
-      );
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not load sample STEM file."
-      );
-      setStatusStep(null);
+    } catch {
+      setError("The sample file could not be loaded. Please try again.");
+    } finally {
+      setIsLoadingSample(false);
     }
   };
 
   const handleRemoveFile = () => {
     setSelectedFile(null);
-    setProgress(0);
-    setStatusStep(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     if (!selectedFile) {
-      setError("Select a .pptx or .pdf file (or load a sample deck) first.");
+      setError("Choose a PowerPoint or PDF file first.");
       return;
     }
-
-    const title =
-      moduleTitle.trim() || deriveTitleFromFilename(selectedFile.name);
-    const docId =
-      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-        ? crypto.randomUUID()
-        : `${title
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .slice(0, 28)}-${Date.now().toString().slice(-4)}`;
-
-    setError(null);
-    setIsUploading(true);
-    setProgress(65);
-    setStatusStep(
-      selectedFile.fileType === "pptx"
-        ? "Extracting slide formulas, alt text, and headings..."
-        : "Scanning PDF equations, 216 DPI crops, and headings..."
-    );
-
-    try {
-      const urlRes = await fetch("/api/documents/upload-url", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          courseId,
-          documentId: docId,
-          fileName: selectedFile.name,
-          fileSize: selectedFile.sizeBytes,
-        }),
-      });
-      const urlPayload = (await urlRes.json().catch(() => ({}))) as {
-        mode?: "supabase_signed_upload" | "offline_multipart";
-        documentId?: string;
-        storagePath?: string;
-        token?: string;
-        error?: string;
-      };
-      if (!urlRes.ok) {
-        setIsUploading(false);
-        setProgress(35);
-        setStatusStep(null);
-        setError(
-          urlPayload.error ||
-            `Could not authorize lecture upload (HTTP ${urlRes.status}).`
-        );
-        return;
-      }
-
-      let response: Response;
-      if (
-        urlPayload.mode === "supabase_signed_upload" &&
-        urlPayload.storagePath &&
-        urlPayload.token
-      ) {
-        setProgress(48);
-        setStatusStep("Uploading lecture file directly to encrypted storage...");
-        const supabase = createSupabaseBrowserClient();
-        const contentType =
-          selectedFile.file.type ||
-          (selectedFile.fileType === "pdf"
-            ? "application/pdf"
-            : "application/vnd.openxmlformats-officedocument.presentationml.presentation");
-        const { error: storageErr } = await supabase.storage
-          .from("equadoc-slides")
-          .uploadToSignedUrl(
-            urlPayload.storagePath,
-            urlPayload.token,
-            selectedFile.file,
-            { contentType }
-          );
-        if (storageErr) {
-          setIsUploading(false);
-          setProgress(35);
-          setStatusStep(null);
-          setError(`Direct storage upload failed: ${storageErr.message}`);
-          return;
-        }
-
-        setProgress(70);
-        setStatusStep(
-          selectedFile.fileType === "pptx"
-            ? "Extracting slide formulas, alt text, and headings..."
-            : "Scanning PDF equations, 216 DPI crops, and headings..."
-        );
-
-        response = await fetch("/api/documents/inspect", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            storagePath: urlPayload.storagePath,
-            courseId,
-            courseCode,
-            documentId: urlPayload.documentId || docId,
-            title,
-            fileName: selectedFile.name,
-            uploaderName,
-            workspaceMode,
-          }),
-        });
-      } else {
-        const formData = new FormData();
-        formData.append("file", selectedFile.file, selectedFile.name);
-        formData.append("courseId", courseId);
-        formData.append("courseCode", courseCode);
-        formData.append("documentId", docId);
-        formData.append("title", title);
-        formData.append("uploaderName", uploaderName);
-        formData.append("workspaceMode", workspaceMode);
-
-        response = await fetch("/api/documents/inspect", {
-          method: "POST",
-          body: formData,
-        });
-      }
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        document?: CourseDocumentItem;
-        slides?: SlideDocument[];
-        items?: DocumentInspectionItem[];
-        stats?: InspectionStats;
-        error?: string;
-        hint?: string;
-      };
-
-      if (!response.ok || !payload.document) {
-        setIsUploading(false);
-        setProgress(35);
-        setStatusStep(null);
-        const friendlyFallback =
-          response.status === 413
-            ? "File exceeds the 4.5 MB cloud serverless upload cap. Run via Docker offline or localhost for larger decks up to 50 MB."
-            : response.status === 504
-              ? "Worker inspection timed out while scanning PDF/Vision. Please try again."
-              : `Worker inspection failed (HTTP ${response.status}).`;
-        setError(
-          payload.error
-            ? `${payload.error}${payload.hint ? ` — ${payload.hint}` : ""}`
-            : friendlyFallback
-        );
-        return;
-      }
-
-      const eqCount =
-        (payload.stats?.omml_formulas ?? 0) +
-        (payload.stats?.bitmap_formulas ?? 0);
-      setProgress(100);
-      setStatusStep(
-        `FastAPI inspected ${payload.document.slideCount} slides • ${eqCount} equations • ${payload.items?.length ?? 0} issues`
-      );
-
-      const createdDoc = payload.document;
-      const parsedSlides = payload.slides ?? [];
-      const parsedItems = payload.items ?? [];
-
-      window.setTimeout(() => {
-        onUploaded(createdDoc, parsedSlides, parsedItems);
-        resetState();
-        onClose();
-      }, 320);
-    } catch (err) {
-      setIsUploading(false);
-      setProgress(35);
-      setStatusStep(null);
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to reach /api/documents/inspect."
-      );
-    }
+    startUpload({
+      courseId,
+      courseCode,
+      title: moduleTitle.trim() || deriveTitleFromFilename(selectedFile.name),
+      fileType: selectedFile.fileType,
+      file: selectedFile.file,
+      uploaderName,
+      workspaceMode,
+    });
+    resetState();
+    onClose();
+    router.push(ROUTES.courseDetail(courseId));
   };
 
   const closedByProps = { closedby: "any" } as Record<string, string>;
@@ -426,15 +236,13 @@ export function UploadDeckModal({
       aria-labelledby="upload-deck-modal-title"
       onClose={() => {
         if (dialogRef.current) dialogRef.current.returnValue = "";
-        if (!isUploading) {
-          resetState();
-          onClose();
-        }
+        resetState();
+        onClose();
       }}
       {...closedByProps}
       className="m-auto w-[calc(100%-2rem)] max-w-[33rem] rounded-[22px] border border-[#E4E2DC] bg-white p-6 text-[#16181A] shadow-[0_28px_60px_-14px_rgba(22,24,26,0.24)] sm:p-8"
     >
-      {/* Centered Header (1:1 Reference Structure) */}
+      {/* Centered Header */}
       <div className="text-center">
         <h2
           id="upload-deck-modal-title"
@@ -443,12 +251,12 @@ export function UploadDeckModal({
           Upload Lecture Deck
         </h2>
         <p className="mt-1 text-[0.875rem] font-medium text-[#5C646D]">
-          Inspect .pptx or .pdf slides for MathML and WCAG 2.2 AA readiness
+          You can keep working while it uploads.
         </p>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="mt-6 space-y-5">
-        {/* Dashed Drag-and-Drop Zone (1:1 Reference Style in Ocean Teal #0B5D6B) */}
+        {/* Dashed Drag-and-Drop Zone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -487,30 +295,32 @@ export function UploadDeckModal({
           </label>
 
           <p className="mt-1 text-[0.8125rem] text-[#5C646D]">
-            PPTX or PDF lecture slides (max. 50MB)
+            PowerPoint (.pptx) or PDF, up to 50 MB
           </p>
 
           <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
+              disabled={isLoadingSample}
               onClick={() => void handleLoadSampleArtifact("pptx")}
-              className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1.5 rounded-full border border-[#0B5D6B]/25 bg-white px-3 py-1 text-[0.75rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#E6F2F4]"
+              className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1.5 rounded-full border border-[#0B5D6B]/25 bg-white px-3 py-1 text-[0.8125rem] font-semibold text-[#0B5D6B] transition-colors hover:bg-[#E6F2F4]"
             >
               <FilePlus2 aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Load Synthetic Deck (.pptx)</span>
+              <span>Try a sample PowerPoint</span>
             </button>
             <button
               type="button"
+              disabled={isLoadingSample}
               onClick={() => void handleLoadSampleArtifact("pdf")}
-              className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1.5 rounded-full border border-[#D4D1C9] bg-white px-3 py-1 text-[0.75rem] font-semibold text-[#5C646D] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
+              className="inline-flex min-h-[2rem] cursor-pointer items-center gap-1.5 rounded-full border border-[#D4D1C9] bg-white px-3 py-1 text-[0.8125rem] font-semibold text-[#5C646D] transition-colors hover:border-[#0B5D6B] hover:text-[#0B5D6B]"
             >
               <FileText aria-hidden="true" className="h-3.5 w-3.5" />
-              <span>Load Corrupted PDF (.pdf)</span>
+              <span>Try a sample PDF</span>
             </button>
           </div>
         </div>
 
-        {/* Selected / Uploading File Card with Flush Bottom-Edge Progress Line (1:1 Reference) */}
+        {/* Selected / Uploading File Card */}
         {selectedFile && (
           <div className="relative overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#F3F6F7] px-4 py-3">
             <div className="flex items-center justify-between gap-3">
@@ -526,14 +336,12 @@ export function UploadDeckModal({
                   <p className="truncate text-[0.875rem] font-semibold text-[#16181A]">
                     {selectedFile.name}
                   </p>
-                  <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
+                  <p className="mt-0.5 text-[0.8125rem] text-[#5C646D]">
                     {formatFileSize(selectedFile.sizeBytes)}
-                    {statusStep ? ` • ${statusStep}` : ""}
                   </p>
                 </div>
               </div>
 
-              {!isUploading && (
                 <button
                   type="button"
                   onClick={handleRemoveFile}
@@ -542,39 +350,18 @@ export function UploadDeckModal({
                 >
                   <X aria-hidden="true" className="h-4 w-4" />
                 </button>
-              )}
             </div>
 
-            {selectedFile.sizeBytes > 4.2 * 1024 * 1024 && (
-              <p className="mt-2 rounded-[8px] border border-[#D97706]/30 bg-[#FEF3C7] px-3 py-1.5 text-[0.75rem] font-medium text-[#92400E]">
-                Large deck (&gt;4.2 MB): works natively on localhost &amp; Docker; cloud serverless deployments cap uploads near 4.5 MB.
-              </p>
-            )}
-
-            {/* Flush 3px Bottom-Edge Progress Bar */}
-            <div
-              role="progressbar"
-              aria-label="Upload and inspection progress"
-              aria-valuenow={progress}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="absolute inset-x-0 bottom-0 h-[3px] bg-[#DCE4E6]"
-            >
-              <div
-                className="h-full bg-[#0B5D6B] transition-[width] duration-300"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
           </div>
         )}
 
-        {/* Single Clean Metadata Input (1:1 Position of TIN Input in Reference) */}
+        {/* Single Clean Metadata Input */}
         <div>
           <label
             htmlFor="upload-module-title"
             className="mb-1.5 block text-[0.8125rem] font-semibold text-[#16181A]"
           >
-            Module / Lecture Title
+            Deck title
           </label>
           <input
             id="upload-module-title"
@@ -601,11 +388,10 @@ export function UploadDeckModal({
           </p>
         )}
 
-        {/* Centered Footer Actions (1:1 Reference "Cancel" + "Upload") */}
+        {/* Centered Footer Actions */}
         <div className="flex items-center justify-center gap-4 pt-2">
           <button
             type="button"
-            disabled={isUploading}
             onClick={() => {
               resetState();
               onClose();
@@ -616,10 +402,9 @@ export function UploadDeckModal({
           </button>
           <button
             type="submit"
-            disabled={isUploading}
             className="min-h-[2.875rem] min-w-[8.5rem] cursor-pointer rounded-[10px] bg-[#0B5D6B] px-7 py-2.5 text-[0.9375rem] font-semibold text-white shadow-[0_10px_20px_-4px_rgba(11,93,107,0.38)] transition-colors hover:bg-[#084853] disabled:cursor-wait disabled:opacity-75"
           >
-            {isUploading ? "Inspecting..." : "Upload"}
+            Upload
           </button>
         </div>
       </form>

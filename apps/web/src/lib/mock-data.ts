@@ -77,7 +77,10 @@ export interface CourseDocumentItem {
   publishedVersion?: number;
   rightsLabel: "Author Authorized" | "Private Study";
   uploadedBy: string;
+  uploadedById?: string;
   updatedAt: string;
+  /** AI image descriptions requested at upload, and how many are settled. */
+  imageDrafts?: { total: number; done: number; failed: number };
 }
 
 /**
@@ -693,6 +696,8 @@ export interface DocumentInspectionItem {
   otherSlides?: number[];
   mergedBlocks?: number;
   chartTableNote?: string | null;
+  /** AI description of this picture: still queued, written, or not possible. */
+  draftState?: "pending" | "done" | "failed" | null;
   /** Readiness checks verifying this item settles (worker region_meta.checks) */
   checks?: { equations: number; images: number; titles: number };
   /** The document's readiness check totals, kept on each stored issue (Supabase rows) */

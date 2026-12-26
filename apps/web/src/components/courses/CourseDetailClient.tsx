@@ -22,11 +22,18 @@ import {
   Plus,
   Search,
   Sigma,
+  Trash2,
   Upload,
   Users,
 } from "lucide-react";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
+import { DeleteDeckDialog } from "@/components/courses/DeleteDeckDialog";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
+import {
+  UploadingDecks,
+  UploadJobProgress,
+} from "@/components/courses/UploadProgress";
+import { useResumeImageDrafts, useUploadJobs } from "@/lib/upload-jobs";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
   AnimatedCounter,
@@ -40,6 +47,7 @@ import {
 } from "@/components/courses/use-workspace-session";
 import { type DemoSession } from "@/lib/demo-auth";
 import {
+  canDeleteDocument,
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
@@ -50,7 +58,6 @@ import {
   type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
-  recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentsByCourseId,
   selectFlagsByCourseId,
@@ -123,6 +130,12 @@ export function CourseDetailClient({
   );
 
   const allowUpload = caps.canUpload;
+  const { jobs } = useUploadJobs();
+  const hasActiveUpload = jobs.some((j) => j.courseId === course.id && !j.ready);
+  const jobByDocId = new Map(jobs.map((job) => [job.id, job]));
+  useResumeImageDrafts(documents, caps.canReview);
+  const [deckToDelete, setDeckToDelete] = useState<CourseDocumentItem | null>(null);
+  const [deletedTitle, setDeletedTitle] = useState<string | null>(null);
   const allowReview = caps.canReview;
   const isStudent = !allowReview;
 
@@ -245,7 +258,7 @@ export function CourseDetailClient({
   useWorkspaceEntrance(mainRef);
 
   const featuredDocId = documents[0]?.id ?? course.featuredDocId;
-  const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), []);
+  const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), [setIsUploadOpen]);
   const { openMobileMenu } = useWorkspaceShell({
     activeNav: "courses",
     currentCourseId: course.id,
@@ -500,6 +513,12 @@ export function CourseDetailClient({
             </div>
           )}
 
+          <p role="status" className="sr-only">
+            {deletedTitle ? `${deletedTitle} was deleted.` : ""}
+          </p>
+
+          <UploadingDecks courseId={course.id} />
+
           {sampleError && (
             <div
               role="alert"
@@ -595,7 +614,9 @@ export function CourseDetailClient({
             data-tour="course-decks-table"
             className={cn(
               "overflow-hidden rounded-[16px] border border-[#E4E2DC] bg-white shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)]",
-              documents.length === 0 ? "mt-6" : "mt-4"
+              documents.length === 0 ? "mt-6" : "mt-4",
+              // The deck being uploaded is already shown above
+              documents.length === 0 && hasActiveUpload && "hidden"
             )}
           >
             {filteredDocs.length === 0 ? (
@@ -734,6 +755,9 @@ export function CourseDetailClient({
                                   <span aria-hidden="true">&bull;</span>
                                   <span>{doc.updatedAt}</span>
                                 </div>
+                                {jobByDocId.has(doc.id) && (
+                                  <UploadJobProgress job={jobByDocId.get(doc.id)!} />
+                                )}
                               </div>
                             </div>
                           </th>
@@ -924,6 +948,20 @@ export function CourseDetailClient({
                                   </Link>
                                 </>
                               )}
+                              {canDeleteDocument(effectiveRole, course.workspaceMode, {
+                                isUploader: doc.uploadedById === session.user.id,
+                                isCourseCreator,
+                              }) && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDeckToDelete(doc)}
+                                  aria-label={`Delete deck ${doc.title}`}
+                                  title="Delete deck"
+                                  className="inline-flex min-h-[2.25rem] min-w-[2.25rem] cursor-pointer items-center justify-center rounded-[9px] border border-[#D4D1C9] bg-white text-[#5C646D] transition-colors hover:border-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                                >
+                                  <Trash2 aria-hidden="true" className="h-4 w-4" />
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>
@@ -936,7 +974,19 @@ export function CourseDetailClient({
           </div>
         </main>
 
-      {/* Native <dialog> Pop-Up Upload Lecture Deck Modal */}
+      <DeleteDeckDialog
+        courseId={course.id}
+        deck={deckToDelete}
+        onClose={() => setDeckToDelete(null)}
+        onDeleted={(deck) => {
+          setDeletedTitle(deck.title);
+          setLastUploadedDoc((last) => (last?.id === deck.id ? null : last));
+          // The row and its button are gone, so return the keyboard to the page heading
+          requestAnimationFrame(() => document.getElementById("main-content")?.focus());
+          router.refresh();
+        }}
+      />
+
       <UploadDeckModal
         open={isUploadOpen}
         courseId={course.id}
@@ -944,12 +994,6 @@ export function CourseDetailClient({
         uploaderName={session.user.full_name}
         workspaceMode={course.workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, items) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, items);
-          setLastUploadedDoc(newDoc);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </>
   );

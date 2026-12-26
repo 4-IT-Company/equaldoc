@@ -1,5 +1,8 @@
+import { describeItem } from "@/lib/item-text";
 import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { summarizeFormulaStructure } from "@/lib/formula-risk";
+import type { InlineSegment } from "@/lib/inline-math";
+import { groupOcrBlocks, type ReaderList } from "@/lib/reader-lists";
 import {
   buildSemanticTableHtml,
   escapeHtml,
@@ -81,11 +84,9 @@ function renderFormulaBundleHtml(latex: string, headingId: string): string {
   </details>`;
 }
 
-/** Paragraph text with inline formulas as MathML in their place in the sentence. */
-function renderParagraphSegmentsHtml(
-  block: Extract<UnifiedReaderBlock, { kind: "paragraph" }>
-): string {
-  return block.segments
+/** Text with inline formulas as MathML in their place in the sentence. */
+function renderSegmentsHtml(segments: readonly InlineSegment[]): string {
+  return segments
     .map((seg) => {
       if (seg.type === "text") return escapeHtml(seg.text);
       const compiled = compileLatexToMathML(seg.latex, {
@@ -99,6 +100,26 @@ function renderParagraphSegmentsHtml(
     .join("");
 }
 
+/**
+ * Lists keep native list semantics. role="list" restores them in Safari, which drops them
+ * when CSS removes the marker; the bullet itself is a CSS shape, so it is never spoken.
+ */
+function renderListsHtml(lists: readonly ReaderList[]): string {
+  return lists
+    .map((list) => {
+      const items = list.items
+        .map(
+          (item) =>
+            `<li>${renderSegmentsHtml(item.segments)}${renderListsHtml(item.children)}</li>`
+        )
+        .join("\n");
+      return list.ordered
+        ? `<ol class="eq-list" type="${list.marker}" start="${list.start}">${items}</ol>`
+        : `<ul class="eq-list" role="list">${items}</ul>`;
+    })
+    .join("\n");
+}
+
 function renderUnifiedBlockHtml(
   block: UnifiedReaderBlock,
   slideNumber: number,
@@ -109,11 +130,9 @@ function renderUnifiedBlockHtml(
     case "subheading":
       return `<h3 class="eq-subheading">${escapeHtml(block.text)}</h3>`;
     case "paragraph":
-      return `<p class="eq-para">${renderParagraphSegmentsHtml(block)}</p>`;
+      return `<p class="eq-para">${renderSegmentsHtml(block.segments)}</p>`;
     case "list":
-      return `<ul class="eq-list">${block.items
-        .map((it) => `<li>${escapeHtml(it)}</li>`)
-        .join("")}</ul>`;
+      return renderListsHtml(block.lists);
     case "table": {
       const html = buildSemanticTableHtml({
         caption: `Slide ${slideNumber}: ${slideTitle}`,
@@ -140,7 +159,7 @@ function renderUnifiedBlockHtml(
           : "";
       return `<figure class="eq-figure">
         ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-        <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(item.latexOrText)}${longDescHtml}</figcaption>
+        <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}${longDescHtml}</figcaption>
         ${tableHtml}
       </figure>`;
     }
@@ -152,8 +171,14 @@ function renderUnifiedBlockHtml(
       const item = block.item;
       const ocrHtml =
         item.ocrTextBlocks && item.ocrTextBlocks.length > 0
-          ? `<div class="eq-ocr-wrap">${item.ocrTextBlocks
-              .map((ocr) => {
+          ? `<div class="eq-ocr-wrap">${groupOcrBlocks(item.ocrTextBlocks)
+              .map((group) => {
+                if (group.type === "list") {
+                  return `<ul class="eq-list" role="list">${group.items
+                    .map(({ block: li }) => `<li>${escapeHtml(li.text)}</li>`)
+                    .join("\n")}</ul>`;
+                }
+                const ocr = group.block;
                 if (ocr.type === "formula") {
                   return renderFormulaBundleHtml(ocr.text, headingId);
                 }
@@ -164,7 +189,7 @@ function renderUnifiedBlockHtml(
               })
               .join("\n")}</div>`
           : "";
-      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(item.latexOrText)}</figcaption></figure>`;
+      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeItem(item))}</figcaption></figure>`;
     }
   }
 }
@@ -279,7 +304,7 @@ export function buildAccessibleHtmlBundle(
   ${heading}
   <figure class="eq-figure">
     ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
-    <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(item.latexOrText)}</figcaption>
+    <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}</figcaption>
     ${tableHtml}
   </figure>
 </section>`;
@@ -375,10 +400,16 @@ export function buildAccessibleHtmlBundle(
     .eq-tag { background: var(--eq-inset); border: 1px solid var(--eq-border); color: var(--eq-muted); padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 600; }
     .eq-card h2 { margin: 0.25rem 0 0.5rem; font-size: 1.25rem; }
     .eq-subheading { margin: 1rem 0 0.35rem; font-size: 1.05rem; color: var(--eq-ink); }
-    .eq-para { margin: 0.5rem 0 0; }
+    .eq-para { margin: 0.5rem 0 0; white-space: pre-line; }
     .eq-math-inline { padding-inline: 0.14em; }
     .eq-muted { color: var(--eq-muted); }
-    .eq-list { margin: 0.5rem 0 0; padding-left: 1.35rem; display: grid; gap: 0.25rem; }
+    .eq-list { margin: 0.6rem 0 0; padding-left: 1.6rem; }
+    .eq-list li { margin: 0.35rem 0; padding-left: 0.2rem; }
+    .eq-list .eq-list { margin-top: 0.35rem; }
+    ul.eq-list { list-style: none; }
+    ul.eq-list > li { position: relative; }
+    ul.eq-list > li::before { content: ""; position: absolute; left: -1rem; top: 0.65em; width: 0.4rem; height: 0.4rem; border: 1.5px solid var(--eq-teal); border-radius: 50%; background: var(--eq-teal); }
+    ul.eq-list ul.eq-list > li::before { background: transparent; }
     .eq-notes { margin-top: 0.9rem; background: var(--eq-inset); border: 1px solid var(--eq-border); border-radius: 10px; padding: 0.65rem 0.9rem; font-size: 0.9rem; }
     .eq-notes summary { cursor: pointer; font-weight: 600; color: var(--eq-teal); }
     .eq-notes p { margin: 0.45rem 0 0; white-space: pre-line; }

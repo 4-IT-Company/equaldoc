@@ -6,7 +6,13 @@ import {
   type InlineSegment,
   type MarkerResolution,
 } from "@/lib/inline-math";
-import type { SlideDocument } from "@/types/worker";
+import {
+  flattenLists,
+  nestListItems,
+  type FlatListItem,
+  type ReaderList,
+} from "@/lib/reader-lists";
+import type { SlideBlock, SlideDocument } from "@/types/worker";
 
 export type UnifiedReaderBlock =
   | { kind: "subheading"; id: string; text: string }
@@ -18,7 +24,7 @@ export type UnifiedReaderBlock =
       /** Text and inline-math segments in reading order */
       segments: InlineSegment[];
     }
-  | { kind: "list"; id: string; items: string[] }
+  | { kind: "list"; id: string; lists: ReaderList[] }
   | {
       kind: "table";
       id: string;
@@ -104,6 +110,36 @@ function appendItemAsBlock(
   void slideNumber;
 }
 
+interface ListRun {
+  items: FlatListItem[];
+  /** Equation cards that belong to the run; shown after it so the list stays whole. */
+  after: UnifiedReaderBlock[];
+}
+
+function listFieldsOf(block: SlideBlock): Omit<FlatListItem, "id" | "text" | "segments"> | null {
+  if (typeof block.list_level !== "number") return null;
+  return {
+    level: Math.max(0, block.list_level),
+    ordered: Boolean(block.list_ordered),
+    marker: block.list_marker ?? null,
+    start: block.list_start ?? null,
+  };
+}
+
+function flushListRun(run: ListRun, blocks: UnifiedReaderBlock[]): void {
+  const { items, after } = run;
+  if (items.length === 1 && !items[0].ordered) {
+    // "List with 1 item" adds noise and no structure
+    const [only] = items;
+    blocks.push({ kind: "paragraph", id: only.id, text: only.text, segments: only.segments });
+  } else if (items.length > 0) {
+    blocks.push({ kind: "list", id: `list-${items[0].id}`, lists: nestListItems(items) });
+  }
+  blocks.push(...after);
+  run.items = [];
+  run.after = [];
+}
+
 /**
  * Unifies full `SlideDocument[]` AST reading order with remediated/verified
  * `DocumentInspectionItem[]` records so /read and Export HTML5 present complete
@@ -160,9 +196,18 @@ export function buildUnifiedSlideReaderModel(params: {
     const blocks: UnifiedReaderBlock[] = [];
     const inlineFormulaItems: DocumentInspectionItem[] = [];
     let skippedPrimaryHeading = false;
+    const run: ListRun = { items: [], after: [] };
+    // Top-level numbering continues when an equation on its own line splits a numbered list
+    let numbered = 0;
 
     for (const block of slide.blocks ?? []) {
       const bType = block.block_type;
+      const listFields = listFieldsOf(block);
+      if (!listFields || bType !== "paragraph") flushListRun(run, blocks);
+      if (!listFields) numbered = 0;
+      else if (listFields.level === 0) {
+        numbered = listFields.ordered ? (listFields.start ?? numbered + 1) : 0;
+      }
 
       if (bType === "heading") {
         const text = stripMathMarkers(block.text ?? "");
@@ -241,6 +286,20 @@ export function buildUnifiedSlideReaderModel(params: {
         );
         // Only emit the paragraph when real words surround the markers; pure-formula
         // lines with draft items render only their interactive formula cards below.
+        if (hasSurroundingText && plainText && listFields) {
+          const startsRun = run.items.length === 0;
+          run.items.push({
+            id: `blk-${slideNum}-${block.element_id}`,
+            text: plainText,
+            segments,
+            ...listFields,
+            start:
+              listFields.start ??
+              (startsRun && listFields.ordered && listFields.level === 0 ? numbered : null),
+          });
+          run.after.push(...formulaBlocksAfter);
+          continue;
+        }
         if (hasSurroundingText && plainText) {
           blocks.push({
             kind: "paragraph",
@@ -260,10 +319,21 @@ export function buildUnifiedSlideReaderModel(params: {
               .filter((line: string) => line.length > 0)
           : [];
         if (cleanItems.length > 0) {
+          const id = `blk-${slideNum}-${block.element_id}`;
           blocks.push({
             kind: "list",
-            id: `blk-${slideNum}-${block.element_id}`,
-            items: cleanItems,
+            id,
+            lists: nestListItems(
+              cleanItems.map((text: string, idx: number) => ({
+                id: `${id}-${idx}`,
+                text,
+                segments: [{ type: "text", text }],
+                level: 0,
+                ordered: false,
+                marker: null,
+                start: null,
+              }))
+            ),
           });
         }
         continue;
@@ -355,6 +425,8 @@ export function buildUnifiedSlideReaderModel(params: {
       }
     }
 
+    flushListRun(run, blocks);
+
     if (imageOnlyItem && !imageOnlyItem.isDecorative) {
       const hasOcrBlocks =
         Array.isArray(imageOnlyItem.ocrTextBlocks) &&
@@ -404,6 +476,10 @@ export function buildUnifiedSlideReaderModel(params: {
         b.kind === "clean_math" ||
         (b.kind === "paragraph" &&
           b.segments.some((seg) => seg.type === "math")) ||
+        (b.kind === "list" &&
+          flattenLists(b.lists).some((li) =>
+            li.segments.some((seg) => seg.type === "math")
+          )) ||
         (b.kind === "image_only_item" &&
           Boolean(
             b.item.ocrTextBlocks?.some((ocr) => ocr.type === "formula")

@@ -9,7 +9,6 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowLeft,
@@ -34,6 +33,7 @@ import {
   X,
 } from "lucide-react";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
+import { describeItem } from "@/lib/item-text";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
@@ -59,7 +59,6 @@ import {
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
-  recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentById,
   selectFlagsByCourseId,
@@ -78,6 +77,8 @@ import {
 } from "@/lib/slide-reader";
 import { buildMathCatSpeechPreview, compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
+import { flattenLists, groupOcrBlocks } from "@/lib/reader-lists";
+import { ReaderListView, ReaderSegments } from "@/components/courses/ReaderListView";
 import type { SlideDocument } from "@/types/worker";
 import { isFormulaIssue, type ReaderReportCategory } from "@/types/database";
 
@@ -233,7 +234,6 @@ export function AccessibleReaderClient({
   initialSession = null,
   isAuthenticatedSession = false,
 }: AccessibleReaderClientProps) {
-  const router = useRouter();
   const mainRef = useRef<HTMLElement>(null);
   const outlineListRef = useRef<HTMLOListElement>(null);
   const flagDialogRef = useRef<HTMLDialogElement>(null);
@@ -450,10 +450,16 @@ export function AccessibleReaderClient({
           if (blk.kind === "clean_math") {
             compileLatex(blk.id, blk.latex);
           }
-          if (blk.kind === "paragraph") {
-            blk.segments.forEach((seg, idx) => {
+          const inline =
+            blk.kind === "paragraph"
+              ? [blk]
+              : blk.kind === "list"
+                ? flattenLists(blk.lists)
+                : [];
+          for (const part of inline) {
+            part.segments.forEach((seg, idx) => {
               if (seg.type === "math") {
-                compileLatex(`${blk.id}-inline-${idx}`, seg.latex, false);
+                compileLatex(`${part.id}-inline-${idx}`, seg.latex, false);
               }
             });
           }
@@ -1369,48 +1375,31 @@ export function AccessibleReaderClient({
                           <p
                             key={block.id}
                             className={cn(
-                              "mt-3 text-pretty",
+                              "mt-3 whitespace-pre-line text-pretty",
                               bodySizeClass,
                               highContrast ? "text-[#000000]" : "text-[#16181A]"
                             )}
                           >
-                            {block.segments.map((seg, idx) => {
-                              if (seg.type === "text") return seg.text;
-                              const mathMl = compiledMathMap.get(
-                                `${block.id}-inline-${idx}`
-                              );
-                              return mathMl ? (
-                                <span
-                                  key={`${block.id}-m-${idx}`}
-                                  className="equadoc-math-inline"
-                                  dangerouslySetInnerHTML={{ __html: mathMl }}
-                                />
-                              ) : (
-                                <code
-                                  key={`${block.id}-m-${idx}`}
-                                  className="font-mono text-[0.9em]"
-                                >
-                                  {seg.latex}
-                                </code>
-                              );
-                            })}
+                            <ReaderSegments
+                              id={block.id}
+                              segments={block.segments}
+                              mathById={compiledMathMap}
+                            />
                           </p>
                         );
 
                       case "list":
                         return (
-                          <ul
+                          <ReaderListView
                             key={block.id}
+                            lists={block.lists}
+                            mathById={compiledMathMap}
                             className={cn(
-                              "mt-3 list-disc space-y-1.5 pl-5",
+                              "mt-3",
                               bodySizeClass,
                               highContrast ? "text-[#000000]" : "text-[#16181A]"
                             )}
-                          >
-                            {block.items.map((bullet, bIdx) => (
-                              <li key={`${block.id}-li-${bIdx}`}>{bullet}</li>
-                            ))}
-                          </ul>
+                          />
                         );
 
                       case "table":
@@ -1557,7 +1546,7 @@ export function AccessibleReaderClient({
                                 <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                   Figure description
                                 </span>
-                                {item.latexOrText}
+                                {describeItem(item)}
                                 {item.longDescription &&
                                   item.longDescription.length > 0 && (
                                     <details className="mt-2.5 rounded-[8px] border border-[#E4E2DC] bg-white px-3 py-2 text-[0.8125rem]">
@@ -1696,7 +1685,29 @@ export function AccessibleReaderClient({
 
                             {ocrBlocks.length > 0 ? (
                               <div className="space-y-2.5 rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5] p-4">
-                                {ocrBlocks.map((ocr, oIdx) => {
+                                {groupOcrBlocks(ocrBlocks).map((group) => {
+                                  if (group.type === "list") {
+                                    return (
+                                      <ul
+                                        key={`${item.id}-ocr-list-${group.items[0].index}`}
+                                        role="list"
+                                        className={cn(
+                                          "reader-list",
+                                          bodySizeClass,
+                                          highContrast
+                                            ? "text-[#000000]"
+                                            : "text-[#16181A]"
+                                        )}
+                                      >
+                                        {group.items.map(({ block: li, index }) => (
+                                          <li key={`${item.id}-ocr-${index}`}>
+                                            {li.text}
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    );
+                                  }
+                                  const { block: ocr, index: oIdx } = group;
                                   if (ocr.type === "formula") {
                                     const mml = compiledMathMap.get(
                                       `${item.id}-ocr-${oIdx}`
@@ -1768,7 +1779,7 @@ export function AccessibleReaderClient({
                                 <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                   Slide image description
                                 </span>
-                                {item.latexOrText}
+                                {describeItem(item)}
                               </figcaption>
                             </figure>
 
@@ -2080,7 +2091,7 @@ export function AccessibleReaderClient({
                                 />
                               ) : (
                                 <code className="font-mono text-[0.875rem]">
-                                  {item.latexOrText}
+                                  {describeItem(item)}
                                 </code>
                               )}
                             </div>
@@ -2153,7 +2164,7 @@ export function AccessibleReaderClient({
                               <span className="mb-1 block font-mono text-[0.6875rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                 Figure description
                               </span>
-                              {item.latexOrText}
+                              {describeItem(item)}
                             </figcaption>
 
                             {item.chartTable &&
@@ -2463,11 +2474,6 @@ export function AccessibleReaderClient({
         uploaderName={session.user.full_name}
         workspaceMode={course.workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, uploadedItems) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, uploadedItems);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </div>
   );

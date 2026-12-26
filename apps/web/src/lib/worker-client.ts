@@ -1,7 +1,9 @@
 import type {
+  DraftImagesResponse,
   ExtractChartResponse,
   HealthResponse,
   InspectionResult,
+  IssueDraft,
   RetryFormulaRequest,
   RetryFormulaResponse,
 } from "@/types/worker";
@@ -52,7 +54,7 @@ function getInspectTimeoutMs(): number {
   if (Number.isFinite(raw) && raw >= 15_000 && raw <= 240_000) {
     return Math.round(raw);
   }
-  return process.env.VERCEL === "1" ? 120_000 : 55_000;
+  return process.env.VERCEL === "1" ? 240_000 : 120_000;
 }
 
 /**
@@ -109,12 +111,15 @@ export async function inspectDocumentWithWorker(params: {
   fileType: "pptx" | "pdf";
   file: Blob;
   fileName: string;
+  /** Return once the slides are read; pictures come back marked draft_pending. */
+  deferVision?: boolean;
 }): Promise<InspectionResult> {
   const baseUrl = getWorkerBaseUrl();
   const formData = new FormData();
   formData.append("document_id", params.documentId);
   formData.append("file_type", params.fileType);
   formData.append("file", params.file, params.fileName);
+  if (params.deferVision) formData.append("vision", "defer");
 
   const timeoutMs = getInspectTimeoutMs();
   const controller = new AbortController();
@@ -153,6 +158,28 @@ export async function inspectDocumentWithWorker(params: {
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Drafts a small batch of pictures. The worker stops at the first quota refusal. */
+export async function draftImagesWithWorker(
+  issues: IssueDraft[]
+): Promise<DraftImagesResponse> {
+  const response = await fetch(`${getWorkerBaseUrl()}/worker/draft-images`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...workerAuthHeaders() },
+    body: JSON.stringify({ issues }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(100_000),
+  });
+  if (!response.ok) {
+    const body = await response.text().catch(() => "");
+    throw new WorkerHttpError(
+      response.status,
+      body,
+      `Worker /worker/draft-images returned ${response.status}`
+    );
+  }
+  return (await response.json()) as DraftImagesResponse;
 }
 
 /**

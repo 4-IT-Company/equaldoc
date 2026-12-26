@@ -8,6 +8,7 @@ import {
   WorkspaceSidebar,
   type LockedSidebarNavId,
 } from "@/components/courses/WorkspaceSidebar";
+import { UploadAnnouncer } from "@/components/courses/UploadProgress";
 import { ROUTES } from "@/lib/routes";
 
 export type WorkspaceNavId =
@@ -452,6 +453,7 @@ export function WorkspaceLayoutShell({
         />
       )}
       <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+      <UploadAnnouncer />
 
       {/* Animated Bottom-Right Pop-Up Notification for Locked Workspace Navigation */}
       <AnimatePresence>

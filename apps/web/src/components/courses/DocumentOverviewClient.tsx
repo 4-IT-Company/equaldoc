@@ -24,9 +24,14 @@ import {
   ShieldCheck,
   Sigma,
   Table2,
+  Trash2,
 } from "lucide-react";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
+import { DeleteDeckDialog } from "@/components/courses/DeleteDeckDialog";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
+import { DeckImageDrafts } from "@/components/courses/UploadProgress";
+import { describeItem } from "@/lib/item-text";
+import { useResumeImageDrafts } from "@/lib/upload-jobs";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
   AnimatedCounter,
@@ -40,6 +45,7 @@ import {
 } from "@/components/courses/use-workspace-session";
 import { type DemoSession } from "@/lib/demo-auth";
 import {
+  canDeleteDocument,
   getCourseRoleCapabilities,
   resolveClientCourseRole,
 } from "@/lib/rbac";
@@ -51,7 +57,6 @@ import {
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
-  recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentById,
   selectFlagsByCourseId,
@@ -196,6 +201,13 @@ export function DocumentOverviewClient({
   const allowPublish = caps.canPublish;
   const allowUpload = caps.canUpload;
   const isStudent = !allowEdit;
+  const allowDelete = canDeleteDocument(effectiveRole, course.workspaceMode, {
+    isUploader: doc.uploadedById === session.user.id,
+    isCourseCreator,
+  });
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const docAsList = useMemo(() => [doc], [doc]);
+  useResumeImageDrafts(docAsList, allowEdit);
 
   const pendingEquationsFromDeck = Math.max(
     0,
@@ -389,7 +401,7 @@ export function DocumentOverviewClient({
     ? `${ROUTES.documentReview(course.id, doc.id)}?item=${encodeURIComponent(firstPendingItem.id)}`
     : ROUTES.documentReview(course.id, doc.id);
 
-  const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), []);
+  const handleOpenUploadModal = useCallback(() => setIsUploadOpen(true), [setIsUploadOpen]);
   const { openMobileMenu } = useWorkspaceShell({
     activeNav: "courses",
     currentCourseId: course.id,
@@ -653,8 +665,20 @@ export function DocumentOverviewClient({
                     )}
                   </>
                 )}
+                {allowDelete && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDeleteOpen(true)}
+                    className="inline-flex min-h-[2.625rem] cursor-pointer items-center gap-1.5 rounded-[10px] border border-[#D4D1C9] bg-white px-3.5 py-2 text-[0.8125rem] font-semibold text-[#5C646D] transition-colors hover:border-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+                  >
+                    <Trash2 aria-hidden="true" className="h-4 w-4" />
+                    <span>Delete deck</span>
+                  </button>
+                )}
               </div>
             </div>
+
+            {allowEdit && <DeckImageDrafts doc={doc} />}
 
             {/* 2. GitHub PR Checks Style Preflight Strip */}
             <div
@@ -1208,7 +1232,7 @@ export function DocumentOverviewClient({
                             ) : (
                               <div className="space-y-1.5">
                                 <p className="text-[0.8125rem] leading-[1.45] text-[#16181A]">
-                                  {item.latexOrText}
+                                  {describeItem(item)}
                                 </p>
                                 {item.chartTable && item.chartTable.headers.length > 0 && (
                                   <span className="inline-flex items-center gap-1 rounded-[6px] border border-[#0B5D6B]/20 bg-[#E6F2F4] px-2 py-0.5 font-mono text-[0.6875rem] font-semibold text-[#0B5D6B]">
@@ -1314,6 +1338,12 @@ export function DocumentOverviewClient({
         </main>
 
       {/* Native <dialog> Upload Lecture Deck Modal (Accessible from Sidebar CTA) */}
+      <DeleteDeckDialog
+        courseId={course.id}
+        deck={isDeleteOpen ? doc : null}
+        onClose={() => setIsDeleteOpen(false)}
+        onDeleted={() => router.replace(ROUTES.courseDetail(course.id))}
+      />
       <UploadDeckModal
         open={isUploadOpen}
         courseId={course.id}
@@ -1321,11 +1351,6 @@ export function DocumentOverviewClient({
         uploaderName={session.user.full_name}
         workspaceMode={course.workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, items) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, items);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </>
   );

@@ -34,6 +34,8 @@ import {
 import { ChartTableEditorCard } from "@/components/courses/ChartTableEditorCard";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
+import { DeckImageDrafts } from "@/components/courses/UploadProgress";
+import { useResumeImageDrafts } from "@/lib/upload-jobs";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import {
   useWorkspaceEntrance,
@@ -58,7 +60,6 @@ import {
   type DocumentInspectionItem,
 } from "@/lib/mock-data";
 import {
-  recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentById,
   selectFlagsByCourseId,
@@ -327,13 +328,9 @@ export function DocumentReviewClient({
     isCourseCreator
   );
 
-  const [draftById, setDraftById] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    for (const item of initialItems) {
-      initial[item.id] = item.latexOrText;
-    }
-    return initial;
-  });
+  // Only what the reviewer typed: other items show their current text, so AI descriptions
+  // that arrive in the background appear without overwriting an edit.
+  const [draftById, setDraftById] = useState<Record<string, string>>({});
 
   const [queueTab, setQueueTab] = useState<QueueTab>("all");
   const [selectedId, setSelectedId] = useState<string>(() => {
@@ -368,6 +365,8 @@ export function DocumentReviewClient({
   const allowPublish = caps.canPublish;
   const allowUpload = caps.canUpload;
   const isStudent = !allowEdit;
+  const docAsList = useMemo(() => [doc], [doc]);
+  useResumeImageDrafts(docAsList, allowEdit);
 
   const filteredItems = useMemo(() => {
     if (queueTab === "action") {
@@ -1206,6 +1205,8 @@ export function DocumentReviewClient({
           data-eq-stage
           className="mx-auto w-full max-w-[76rem] flex-1 px-4 py-5 lg:px-6"
         >
+          {allowEdit && <DeckImageDrafts doc={doc} />}
+
           {/* Page H1 Heading (Semantic Target for Skip Link) */}
           <div
             data-eq-enter
@@ -1449,6 +1450,13 @@ export function DocumentReviewClient({
                         </div>
                       )}
                     </div>
+
+                    {activeItem.draftState === "pending" && (
+                      <p className="mt-2.5 rounded-[8px] border border-[#0B5D6B]/25 bg-[#F3F8F9] px-3 py-2 text-[0.8125rem] font-medium text-[#0B5D6B]">
+                        No AI draft yet. One is being written, or you can write the
+                        description yourself now.
+                      </p>
+                    )}
 
                     {formatHumanQualityNote(activeItem.qualityNote) && (
                       <p className="mt-2.5 rounded-[8px] border border-[#D97706]/30 bg-[#FEF3C7]/55 px-3 py-2 text-[0.75rem] font-medium leading-[1.45] text-[#92400E]">
@@ -2023,11 +2031,6 @@ export function DocumentReviewClient({
         uploaderName={session.user.full_name}
         workspaceMode={course.workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, uploadedItems) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, uploadedItems);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </>
   );

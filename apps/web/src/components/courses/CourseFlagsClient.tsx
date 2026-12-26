@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
@@ -47,7 +46,6 @@ import {
   type CourseMemberItem,
 } from "@/lib/mock-data";
 import {
-  recordUploadedDocumentInStore,
   selectCourseById,
   selectDocumentsByCourseId,
   selectFlagsByCourseId,
@@ -90,7 +88,6 @@ export function CourseFlagsClient({
   initialMembers = [],
   initialSession = null,
 }: CourseFlagsClientProps) {
-  const router = useRouter();
   const { session } = useWorkspaceSession({
     initialSession,
     defaultSession: DEFAULT_SESSION,
@@ -952,11 +949,6 @@ export function CourseFlagsClient({
         uploaderName={session.user.full_name}
         workspaceMode={course.workspaceMode}
         onClose={() => setIsUploadOpen(false)}
-        onUploaded={(newDoc, slides, items) => {
-          recordUploadedDocumentInStore(course.id, newDoc, slides, items);
-          setIsUploadOpen(false);
-          router.push(ROUTES.documentOverview(course.id, newDoc.id));
-        }}
       />
     </>
   );

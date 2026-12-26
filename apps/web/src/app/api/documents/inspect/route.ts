@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { canUploadDocument } from "@/lib/rbac";
+import { canReviewAndEdit, canUploadDocument } from "@/lib/rbac";
 import {
   buildDocumentFromWorkerInspection,
   buildFallbackSamplePptxInspection,
@@ -60,6 +60,18 @@ function compactItemsForCloudResponse(
   );
 }
 
+/** What the person uploading can act on; the technical reason goes to the server log. */
+function friendlyInspectError(message: string): string {
+  if (/timed out/i.test(message)) {
+    return "Reading this deck took too long. Please try again. If it keeps happening, split the deck into smaller files.";
+  }
+  if (/returned 4(00|22)|corrupted|not a valid zip/i.test(message)) {
+    return "This file could not be read. Open it in PowerPoint or a PDF reader, save a new copy, and upload that.";
+  }
+  if (/returned 413/.test(message)) return "This file is larger than the 50 MB limit.";
+  return "The deck could not be processed right now. Your file is fine to upload again in a minute.";
+}
+
 const FORMULA_RETRY_CONCURRENCY = 4;
 
 /** Maps items with at most `limit` in flight; output order matches input order. */
@@ -97,6 +109,7 @@ export async function POST(request: Request) {
 
   try {
     let authenticatedUserId: string | null = null;
+    let deferVision = false;
     if (isSupabaseServerConfigured()) {
       userSupabase = await createSupabaseServerClient();
       const {
@@ -181,6 +194,8 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+      // The drafts route needs reviewer rights, and the local JSON fallback cannot resume
+      deferVision = canReviewAndEdit(actor.role);
     } else {
       const fallbackRole = resolveRequestFallbackRole(request);
       const serverCourse = await getServerCourseById(courseId);
@@ -301,6 +316,7 @@ export async function POST(request: Request) {
         fileType,
         file: fileEntry,
         fileName,
+        deferVision,
       });
     } catch (workerErr) {
       if (allowOfflineFallback && fileType === "pptx") {
@@ -439,14 +455,8 @@ export async function POST(request: Request) {
         .remove([storagePathToCleanup])
         .catch(() => undefined);
     }
-    const message =
-      err instanceof Error ? err.message : "Failed to inspect uploaded document";
-    return NextResponse.json(
-      {
-        error: message,
-        hint: `Ensure FastAPI worker is reachable at ${getWorkerBaseUrl()} with valid WORKER_API_TOKEN.`,
-      },
-      { status: 502 }
-    );
+    const message = err instanceof Error ? err.message : String(err);
+    console.error(`inspect failed (worker ${getWorkerBaseUrl()}): ${message}`);
+    return NextResponse.json({ error: friendlyInspectError(message) }, { status: 502 });
   }
 }
