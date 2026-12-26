@@ -131,11 +131,12 @@ const REPORT_CATEGORIES: readonly {
   },
 ] as const;
 
-function ReaderFigureSvg({ courseId }: { courseId: string }) {
+function ReaderFigureSvg({ courseId, label }: { courseId: string; label: string }) {
   if (courseId === "crypto-sec") {
     return (
       <svg
-        aria-hidden="true"
+        role="img"
+        aria-label={label}
         viewBox="0 0 360 150"
         className="h-auto w-full max-w-[26rem]"
       >
@@ -169,7 +170,8 @@ function ReaderFigureSvg({ courseId }: { courseId: string }) {
   if (courseId === "iot-arduino") {
     return (
       <svg
-        aria-hidden="true"
+        role="img"
+        aria-label={label}
         viewBox="0 0 360 150"
         className="h-auto w-full max-w-[26rem]"
       >
@@ -196,7 +198,8 @@ function ReaderFigureSvg({ courseId }: { courseId: string }) {
 
   return (
     <svg
-      aria-hidden="true"
+      role="img"
+      aria-label={label}
       viewBox="0 0 360 150"
       className="h-auto w-full max-w-[26rem]"
     >
@@ -1221,7 +1224,7 @@ export function AccessibleReaderClient({
                                     <span className="text-[#0A5C44]">
                                       Copied LaTeX
                                       <span className="sr-only">
-                                        {" "}
+                                        {"\u00a0"}
                                         for Slide {opts.slideNumber}
                                       </span>
                                     </span>
@@ -1232,7 +1235,7 @@ export function AccessibleReaderClient({
                                     <span>
                                       Copy LaTeX
                                       <span className="sr-only">
-                                        {" "}
+                                        {"\u00a0"}
                                         for Slide {opts.slideNumber}
                                       </span>
                                     </span>
@@ -1250,7 +1253,7 @@ export function AccessibleReaderClient({
                                   <span>
                                     Flag Element
                                     <span className="sr-only">
-                                      {" "}
+                                      {"\u00a0"}
                                       on Slide {opts.slideNumber}
                                     </span>
                                   </span>
@@ -1518,7 +1521,7 @@ export function AccessibleReaderClient({
                                   <span>
                                     Flag Element
                                     <span className="sr-only">
-                                      {" "}
+                                      {"\u00a0"}
                                       on Slide {slide.slideNumber}
                                     </span>
                                   </span>
@@ -1533,11 +1536,11 @@ export function AccessibleReaderClient({
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img
                                     src={item.cropImageBase64}
-                                    alt=""
+                                    alt={`Figure on slide ${slide.slideNumber}`}
                                     className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
                                   />
                                 ) : (
-                                  <ReaderFigureSvg courseId={course.id} />
+                                  <ReaderFigureSvg courseId={course.id} label={`Figure on slide ${slide.slideNumber}`} />
                                 )}
                               </div>
                               )}
@@ -1680,7 +1683,7 @@ export function AccessibleReaderClient({
                                   <span>
                                     Flag Element
                                     <span className="sr-only">
-                                      {" "}
+                                      {"\u00a0"}
                                       on Slide {slide.slideNumber}
                                     </span>
                                   </span>
@@ -1769,7 +1772,7 @@ export function AccessibleReaderClient({
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
                                     src={item.cropImageBase64}
-                                    alt=""
+                                    alt={`Figure on slide ${slide.slideNumber}`}
                                     className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
                                   />
                                 </div>
@@ -1819,7 +1822,16 @@ export function AccessibleReaderClient({
                         cardSurfaceClass
                       )}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <h2
+                        id={slide.headingId}
+                        tabIndex={-1}
+                        className="text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
+                      >
+                        <span className="sr-only">Slide {slide.slideNumber}: </span>
+                        {slide.title}
+                      </h2>
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span aria-hidden="true" className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
                             Slide {slide.slideNumber}
@@ -1855,22 +1867,13 @@ export function AccessibleReaderClient({
                             <span>
                               Flag Slide Heading
                               <span className="sr-only">
-                                {" "}
+                                {"\u00a0"}
                                 on Slide {slide.slideNumber}
                               </span>
                             </span>
                           </button>
                         )}
                       </div>
-
-                      <h2
-                        id={slide.headingId}
-                        tabIndex={-1}
-                        className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
-                      >
-                        <span className="sr-only">Slide {slide.slideNumber}: </span>
-                        {slide.title}
-                      </h2>
 
                       {slide.blocks.length > 0 ? (
                         slide.blocks.map((block) => renderSlideBlock(block))
@@ -1935,8 +1938,18 @@ export function AccessibleReaderClient({
                           cardSurfaceClass
                         )}
                       >
-                        {/* Slide Meta & Student Actions Row */}
-                        <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        {/* Semantic H2 Heading for Screen Reader Outline */}
+                        <h2
+                          id={`reader-heading-${item.id}`}
+                          tabIndex={-1}
+                          className="text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
+                        >
+                          <span className="sr-only">Slide {item.slideNumber}: </span>
+                          {item.slideTitle}
+                        </h2>
+
+                        {/* Slide Meta & Student Actions Row, after the heading so it is read as part of this slide */}
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <span aria-hidden="true" className="rounded-[7px] bg-[#16181A] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
                               Slide {item.slideNumber}
@@ -2006,7 +2019,7 @@ export function AccessibleReaderClient({
                                     <span className="text-[#0A5C44]">
                                       Copied LaTeX
                                       <span className="sr-only">
-                                        {" "}
+                                        {"\u00a0"}
                                         for Slide {item.slideNumber}
                                       </span>
                                     </span>
@@ -2020,7 +2033,7 @@ export function AccessibleReaderClient({
                                     <span>
                                       Copy LaTeX
                                       <span className="sr-only">
-                                        {" "}
+                                        {"\u00a0"}
                                         for Slide {item.slideNumber}
                                       </span>
                                     </span>
@@ -2039,7 +2052,7 @@ export function AccessibleReaderClient({
                                 <span>
                                   Flag Element
                                   <span className="sr-only">
-                                    {" "}
+                                    {"\u00a0"}
                                     on Slide {item.slideNumber}
                                   </span>
                                 </span>
@@ -2047,16 +2060,6 @@ export function AccessibleReaderClient({
                             )}
                           </div>
                         </div>
-
-                        {/* Semantic H2 Heading for Screen Reader Outline */}
-                        <h2
-                          id={`reader-heading-${item.id}`}
-                          tabIndex={-1}
-                          className="mt-3 text-balance text-[1.25rem] font-bold leading-[1.3] tracking-[-0.015em] focus:outline-none focus-visible:outline-[3px]"
-                        >
-                          <span className="sr-only">Slide {item.slideNumber}: </span>
-                          {item.slideTitle}
-                        </h2>
 
                         {item.contextCaption &&
                           item.contextCaption.trim().toLowerCase() !==
@@ -2153,11 +2156,11 @@ export function AccessibleReaderClient({
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
                                   src={item.cropImageBase64}
-                                  alt=""
+                                  alt={`Figure on slide ${item.slideNumber}`}
                                   className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
                                 />
                               ) : (
-                                <ReaderFigureSvg courseId={course.id} />
+                                <ReaderFigureSvg courseId={course.id} label={`Figure on slide ${item.slideNumber}`} />
                               )}
                             </div>
                             )}
