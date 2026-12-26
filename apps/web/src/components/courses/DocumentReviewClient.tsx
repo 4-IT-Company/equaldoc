@@ -1427,7 +1427,7 @@ export function DocumentReviewClient({
                         </div>
                       ) : isFormula ? (
                         sourceCompile?.valid && sourceCompile.mathml ? (
-                          <div className="overflow-x-auto py-3">
+                          <div tabIndex={0} role="group" aria-label="Equation in the slide file" className="overflow-x-auto py-3">
                             <div
                               className="mx-auto w-max px-1 text-[0.9375rem] text-[#16181A] sm:text-[1.125rem]"
                               dangerouslySetInnerHTML={{

@@ -802,7 +802,11 @@ export function CourseFlagsClient({
                             </p>
 
                             {flag.isFormula && renderedMathMl ? (
-                              <div className="mt-2 w-0 min-w-full overflow-x-auto rounded-[8px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.875rem] text-[#16181A]">
+                              <div
+                                tabIndex={0}
+                                role="group"
+                                aria-label={`Reported equation on slide ${flag.slideNumber}`}
+                                className="mt-2 w-0 min-w-full overflow-x-auto rounded-[8px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.875rem] text-[#16181A]">
                                 <div
                                   className="w-max"
                                   dangerouslySetInnerHTML={{
