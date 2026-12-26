@@ -1371,6 +1371,8 @@ export interface DemoDocSeedInput {
   slides: SlideDocument[];
   items: DocumentInspectionItem[];
   publish: boolean;
+  /** This deck's own source file, when it is not the shared one. */
+  fileBuffer?: Buffer;
 }
 
 /**
@@ -1629,7 +1631,7 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
         document: { ...entry.document, courseId: entry.courseId },
         slides: entry.slides,
         items: entry.items,
-        fileBuffer: params.fileBuffer,
+        fileBuffer: entry.fileBuffer ?? params.fileBuffer,
         contentType: params.contentType,
         client: admin,
       });
@@ -1684,9 +1686,9 @@ export async function seedFullDemoWorkspaceInSupabase(params: {
 
       // Attach 1 Open Student Flag on MA1201 Week 1 (flagged formula item)
       if (!res.publish && res.courseId === finalCalcId) {
-        const flaggedFormula =
-          res.saved.items.find((i) => i.status === "flagged_by_student") ??
-          res.saved.items.find((i) => isFormulaIssue(i.issueType));
+        const flaggedFormula = res.saved.items.find(
+          (i) => i.status === "flagged_by_student"
+        );
         if (flaggedFormula) {
           reportInserts.push({
             id: randomUUID(),

@@ -202,7 +202,7 @@ export function CoursesDashboardClient({
             ? "workspace refreshed"
             : "offline sample";
       showToast(
-        `Loaded full demo: 2 courses, 3 .pptx decks, all 4 member roles, and student flags (${modeHint}).`
+        `Loaded full demo: 2 courses, 4 .pptx decks, all 4 member roles, and student flags (${modeHint}).`
       );
       router.refresh();
     } catch (err) {

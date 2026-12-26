@@ -297,7 +297,7 @@ export function CourseCardGrid({
           </div>
 
           <p className="mt-5 font-mono text-[0.75rem] text-[#5C646D]">
-            Full Demo loads 2 courses (Official + Private), 3 .pptx decks, 4 user roles, and student flags
+            Full Demo loads 2 courses (Official + Private), 4 .pptx decks, 4 user roles, and student flags
           </p>
         </div>
       ) : courses.length === 0 ? (

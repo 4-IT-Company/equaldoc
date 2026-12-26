@@ -21,12 +21,21 @@ import {
 import { isSupabaseServerConfigured } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { seedFullDemoWorkspaceInSupabase } from "@/lib/supabase/workspace-repo";
+import { RSA_SAMPLE, reviewRsaSampleItems } from "@/lib/rsa-sample-review";
 import { compileLatexToMathML } from "@/lib/temml";
 import { inspectDocumentWithWorker } from "@/lib/worker-client";
 import { isFormulaIssue } from "@/types/database";
 import type { InspectionResult, SlideDocument } from "@/types/worker";
 
 export const maxDuration = 60;
+
+function locateRsaSamplePath(): string | null {
+  const candidates = [
+    path.resolve(process.cwd(), "samples", RSA_SAMPLE.pptx),
+    path.resolve(process.cwd(), "apps", "web", "samples", RSA_SAMPLE.pptx),
+  ];
+  return candidates.find((p) => fs.existsSync(p)) ?? null;
+}
 
 function locateSamplePptxPath(): string | null {
   const candidates = [
@@ -103,7 +112,7 @@ function deriveInitials(fullName: string): string {
  * Seeds a complete, realistic multi-user demo workspace directly into
  * Supabase PostgreSQL + Private Storage (or local JSON fallback):
  * - 2 courses (`MA1201` Official Classroom & `IF3120` Private Accommodation)
- * - 3 real `.pptx` decks (In-Review + Published) with OpenXML & Temml MathML
+ * - 4 real `.pptx` decks (In-Review + Published) with OpenXML & Temml MathML
  * - All 4 collaborator roles (Lecturer, Teaching Assistant, Volunteer, Student)
  * - 1 Open + 1 Resolved student flag in the triage queue
  */
@@ -273,6 +282,7 @@ export async function POST() {
     const doc1Id = randomUUID();
     const doc2Id = randomUUID();
     const doc3Id = randomUUID();
+    const doc4Id = randomUUID();
 
     let baseInspection: InspectionResult;
     let inspectionMode: "live_worker" | "offline_fallback" = "offline_fallback";
@@ -292,6 +302,23 @@ export async function POST() {
       }
     } else {
       baseInspection = buildFallbackSamplePptxInspection(doc1Id);
+    }
+
+    // The RSA lesson: published in the study room, partly checked in the class
+    const rsaPath = locateRsaSamplePath();
+    const rsaBuffer = rsaPath ? fs.readFileSync(rsaPath) : undefined;
+    let rsaInspection: InspectionResult | null = null;
+    if (rsaBuffer && inspectionMode === "live_worker") {
+      try {
+        rsaInspection = await inspectDocumentWithWorker({
+          documentId: doc3Id,
+          fileType: "pptx",
+          file: new Blob([rsaBuffer], { type: contentType }),
+          fileName: RSA_SAMPLE.pptx,
+        });
+      } catch {
+        rsaInspection = null; // the study room falls back to the STEM sample
+      }
     }
 
     const calcCourseTemplate: CourseCardItem = {
@@ -369,24 +396,54 @@ export async function POST() {
     doc2Record.status = "published";
     doc2Record.readinessScore = 100;
 
-    const items3 = preparePublishedItems(
-      buildMappedItemsForDoc(doc3Id, baseInspection),
-      "Rayhan Agnan Kusuma"
-    );
+    const items3 = rsaInspection
+      ? reviewRsaSampleItems(buildMappedItemsForDoc(doc3Id, rsaInspection), {
+          reviewerName: "Rayhan Agnan Kusuma",
+          leaveSomeToCheck: false,
+        })
+      : preparePublishedItems(
+          buildMappedItemsForDoc(doc3Id, baseInspection),
+          "Rayhan Agnan Kusuma"
+        );
+    const inspection3 = rsaInspection ?? baseInspection;
+    const fileBuffer3 = rsaInspection ? rsaBuffer : fileBuffer;
     const doc3Record = await buildDocumentFromWorkerInspection({
       courseId: crypCourseId,
       documentId: doc3Id,
-      title: "RSA Modular Arithmetic & Normal Proofs",
+      title: rsaInspection
+        ? RSA_SAMPLE.title
+        : "RSA Modular Arithmetic & Normal Proofs",
       fileName: "if3120_rsa_private_accommodation.pptx",
       fileType: "pptx",
       uploaderName: "Rayhan Agnan Kusuma",
       workspaceMode: "private_accommodation",
-      inspection: baseInspection,
+      inspection: inspection3,
       items: items3,
     });
     doc3Record.weekLabel = "Week 1";
     doc3Record.status = "published";
     doc3Record.readinessScore = 100;
+
+    const items4 = rsaInspection
+      ? reviewRsaSampleItems(buildMappedItemsForDoc(doc4Id, rsaInspection), {
+          reviewerName: "Evan Christian Nainggolan (TA)",
+          leaveSomeToCheck: true,
+        })
+      : [];
+    const doc4Record = rsaInspection
+      ? await buildDocumentFromWorkerInspection({
+          courseId: calcCourseId,
+          documentId: doc4Id,
+          title: RSA_SAMPLE.title,
+          fileName: RSA_SAMPLE.pptx,
+          fileType: "pptx",
+          uploaderName: "Evan Christian Nainggolan",
+          workspaceMode: "classroom_official",
+          inspection: rsaInspection,
+          items: items4,
+        })
+      : null;
+    if (doc4Record) doc4Record.weekLabel = "Week 3";
 
     if (supabaseConfigured && userId) {
       const supaResult = await seedFullDemoWorkspaceInSupabase({
@@ -419,10 +476,23 @@ export async function POST() {
           {
             courseId: crypCourseId,
             document: doc3Record,
-            slides: baseInspection.slides,
+            slides: inspection3.slides,
             items: items3,
             publish: true,
+            fileBuffer: fileBuffer3,
           },
+          ...(doc4Record && rsaInspection
+            ? [
+                {
+                  courseId: calcCourseId,
+                  document: doc4Record,
+                  slides: rsaInspection.slides,
+                  items: items4,
+                  publish: false,
+                  fileBuffer: rsaBuffer,
+                },
+              ]
+            : []),
         ],
         fileBuffer,
         contentType,
@@ -585,14 +655,26 @@ export async function POST() {
       }
     }
 
+    if (!calcHasDocs && doc4Record && rsaInspection) {
+      await saveInspectedDocumentToServerDb({
+        courseId: calcCourseId,
+        document: doc4Record,
+        slides: rsaInspection.slides,
+        items: items4,
+        userId,
+        fileBuffer: rsaBuffer,
+        contentType,
+      });
+    }
+
     if (!crypHasDocs) {
       await saveInspectedDocumentToServerDb({
         courseId: crypCourseId,
         document: doc3Record,
-        slides: baseInspection.slides,
+        slides: inspection3.slides,
         items: items3,
         userId,
-        fileBuffer,
+        fileBuffer: fileBuffer3,
         contentType,
       });
 
