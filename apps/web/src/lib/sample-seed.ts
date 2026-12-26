@@ -136,6 +136,7 @@ export async function seedOneSamplePptxDeck(
   formData.append("uploaderName", session.user.full_name);
   formData.append("workspaceMode", targetCourse.workspaceMode);
   formData.append("allowOfflineFallback", "true");
+  if (!autoPublishForStudent) formData.append("sampleReview", "true");
 
   const inspectRes = await fetch("/api/documents/inspect", {
     method: "POST",

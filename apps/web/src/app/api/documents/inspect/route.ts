@@ -1,6 +1,9 @@
+import fs from "node:fs";
+import path from "node:path";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { canReviewAndEdit, canUploadDocument } from "@/lib/rbac";
+import { RSA_SAMPLE, reviewRsaSampleItems } from "@/lib/rsa-sample-review";
 import {
   buildDocumentFromWorkerInspection,
   buildFallbackSamplePptxInspection,
@@ -72,6 +75,12 @@ function friendlyInspectError(message: string): string {
   return "The deck could not be processed right now. Your file is fine to upload again in a minute.";
 }
 
+/** True only for our own bundled sample, byte for byte, so no other deck can skip review. */
+function isBundledRsaSample(upload: Buffer): boolean {
+  const samplePath = path.join(process.cwd(), "samples", RSA_SAMPLE.pptx);
+  return fs.existsSync(samplePath) && fs.readFileSync(samplePath).equals(upload);
+}
+
 const FORMULA_RETRY_CONCURRENCY = 4;
 
 /** Maps items with at most `limit` in flight; output order matches input order. */
@@ -110,6 +119,7 @@ export async function POST(request: Request) {
   try {
     let authenticatedUserId: string | null = null;
     let deferVision = false;
+    let isReviewer = false;
     if (isSupabaseServerConfigured()) {
       userSupabase = await createSupabaseServerClient();
       const {
@@ -195,9 +205,11 @@ export async function POST(request: Request) {
         );
       }
       // The drafts route needs reviewer rights, and the local JSON fallback cannot resume
-      deferVision = canReviewAndEdit(actor.role);
+      isReviewer = canReviewAndEdit(actor.role);
+      deferVision = isReviewer;
     } else {
       const fallbackRole = resolveRequestFallbackRole(request);
+      isReviewer = canReviewAndEdit(fallbackRole);
       const serverCourse = await getServerCourseById(courseId);
       const effectiveMode =
         serverCourse?.workspaceMode ?? workspaceMode;
@@ -402,6 +414,19 @@ export async function POST(request: Request) {
       mapIssue
     );
 
+    // The "Sample deck" button asks for our sample to arrive mostly checked, with three items left.
+    const items =
+      readField("sampleReview") === "true" &&
+      isReviewer &&
+      inspectionMode === "live_worker" &&
+      fileBuffer &&
+      isBundledRsaSample(fileBuffer)
+        ? reviewRsaSampleItems(mappedItems, {
+            reviewerName: uploaderName,
+            leaveSomeToCheck: true,
+          })
+        : mappedItems;
+
     // 3. Build Document record & persist on Supabase Postgres + Private Storage (or local JSON fallback)
     const builtDocument = await buildDocumentFromWorkerInspection({
       courseId,
@@ -412,14 +437,14 @@ export async function POST(request: Request) {
       uploaderName,
       workspaceMode,
       inspection,
-      items: mappedItems,
+      items,
     });
 
     const persisted = await saveInspectedDocumentToServerDb({
       courseId,
       document: builtDocument,
       slides: inspection.slides,
-      items: mappedItems,
+      items,
       userId: authenticatedUserId,
       fileBuffer,
       existingStoragePath,
