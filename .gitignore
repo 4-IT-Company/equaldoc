@@ -67,3 +67,6 @@ evidence/pilot-formula/artifacts/*.pptx
 supabase/.temp/
 
 .vercel
+
+# Competition submission files (images, write-up, video script)
+/submission/
