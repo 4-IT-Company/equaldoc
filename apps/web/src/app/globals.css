@@ -302,7 +302,25 @@ dialog[open]::backdrop {
   max-inline-size: 100%;
 }
 
-@container (width < 820px) {
+/* Row buttons: one line in the table, larger touch targets in stacked cards */
+@container (width >= 900px) {
+  .equadoc-row-actions {
+    flex-wrap: nowrap;
+  }
+}
+
+@container (900px <= width < 1060px) {
+  .equadoc-row-actions-wide {
+    flex-wrap: wrap;
+  }
+}
+
+@container (width < 900px) {
+  .equadoc-row-actions > * {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
   .equadoc-responsive-table,
   .equadoc-responsive-table tbody,
   .equadoc-responsive-table tr,

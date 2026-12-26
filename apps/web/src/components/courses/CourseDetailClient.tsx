@@ -884,7 +884,7 @@ export function CourseDetailClient({
                             data-label="Actions"
                             className="px-5 py-4 align-middle whitespace-nowrap"
                           >
-                            <div className="flex flex-wrap items-center justify-start gap-2 md:justify-end">
+                            <div className="equadoc-row-actions flex flex-wrap items-center justify-end gap-2">
                               {isStudent ? (
                                 <Link
                                   href={ROUTES.documentRead(course.id, doc.id)}

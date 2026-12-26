@@ -872,7 +872,7 @@ export function CourseFlagsClient({
                                 />
                               </Link>
                             ) : (
-                              <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                              <div className="equadoc-row-actions equadoc-row-actions-wide flex flex-wrap items-center justify-end gap-2">
                                 <Link
                                   href={reviewHref}
                                   className={cn(

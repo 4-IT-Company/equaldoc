@@ -1173,7 +1173,7 @@ export function CourseMembersClient({
                             className="px-5 py-4 align-middle whitespace-nowrap md:text-right"
                           >
                             {canManageAccess && !isCurrentUser ? (
-                              <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                              <div className="equadoc-row-actions flex flex-wrap items-center justify-end gap-2">
                                 <select
                                   id={`role-${member.id}`}
                                   name={`role-${member.id}`}
