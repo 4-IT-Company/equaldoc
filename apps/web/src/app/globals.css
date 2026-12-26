@@ -296,12 +296,13 @@ dialog[open]::backdrop {
 
 /* Container-query responsive table (modern-web-guidance: responsive-table) */
 .equadoc-table-wrapper {
+  position: relative;
   container-type: inline-size;
   overflow-x: auto;
   max-inline-size: 100%;
 }
 
-@container (width < 720px) {
+@container (width < 820px) {
   .equadoc-responsive-table,
   .equadoc-responsive-table tbody,
   .equadoc-responsive-table tr,
@@ -328,6 +329,14 @@ dialog[open]::backdrop {
   .equadoc-responsive-table tbody td {
     padding: 0.375rem 0;
     border: 0;
+  }
+
+  .equadoc-responsive-table tbody td {
+    text-align: left;
+  }
+
+  .equadoc-responsive-table tbody td > div {
+    justify-content: flex-start;
   }
 
   .equadoc-responsive-table tbody td[data-label]::before {

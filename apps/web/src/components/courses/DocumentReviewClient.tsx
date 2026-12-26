@@ -1954,7 +1954,7 @@ export function DocumentReviewClient({
                     </p>
 
                     {!isStudent && (
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                         {isFormula && !liveCompile?.valid && (
                           <button
                             type="button"

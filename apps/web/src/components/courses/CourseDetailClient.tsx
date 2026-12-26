@@ -370,7 +370,7 @@ export function CourseDetailClient({
             data-eq-enter
             className="rounded-[18px] border border-[#E4E2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)] lg:p-6"
           >
-            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+            <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-center">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-[7px] bg-[#0B5D6B] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-white">
@@ -448,7 +448,7 @@ export function CourseDetailClient({
             <nav
               aria-label="Course sections"
               data-tour="course-subtabs"
-              className="mt-5 -mb-5 flex items-center gap-1 overflow-x-auto border-t border-[#ECEAE4] pt-2 lg:-mb-6"
+              className="mt-5 -mb-5 flex flex-wrap items-center gap-1 border-t border-[#ECEAE4] pt-2 lg:-mb-6"
             >
               {subTabs.map((tab) => {
                 const Icon = tab.icon;
@@ -884,7 +884,7 @@ export function CourseDetailClient({
                             data-label="Actions"
                             className="px-5 py-4 align-middle whitespace-nowrap"
                           >
-                            <div className="flex flex-wrap items-center justify-start gap-2 md:flex-nowrap md:justify-end">
+                            <div className="flex flex-wrap items-center justify-start gap-2 md:justify-end">
                               {isStudent ? (
                                 <Link
                                   href={ROUTES.documentRead(course.id, doc.id)}

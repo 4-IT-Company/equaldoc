@@ -483,7 +483,7 @@ export function DocumentOverviewClient({
             data-eq-enter
             className="rounded-[18px] border border-[#E4E2DC] bg-white p-5 shadow-[0_2px_10px_-4px_rgba(22,24,26,0.05)] lg:p-6"
           >
-            <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-start">
+            <div className="flex flex-col justify-between gap-5 xl:flex-row xl:items-start">
               {/* Left: Deck Metadata */}
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1208,7 +1208,7 @@ export function DocumentOverviewClient({
                               <div className="space-y-1.5">
                                 {renderedMathMl ? (
                                   <div
-                                    className="overflow-x-auto rounded-[9px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.9375rem] text-[#16181A]"
+                                    className="w-0 min-w-full overflow-x-auto rounded-[9px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.9375rem] text-[#16181A]"
                                     dangerouslySetInnerHTML={{
                                       __html: renderedMathMl,
                                     }}
@@ -1218,7 +1218,7 @@ export function DocumentOverviewClient({
                                     Formula syntax needs manual edit
                                   </div>
                                 )}
-                                <code className="block truncate font-mono text-[0.75rem] text-[#5C646D]">
+                                <code className="block w-0 min-w-full truncate font-mono text-[0.75rem] text-[#5C646D]">
                                   {item.latexOrText}
                                 </code>
                               </div>
@@ -1278,7 +1278,7 @@ export function DocumentOverviewClient({
                             )}
 
                             {item.verifiedBy && item.status === "verified" && (
-                              <div className="mt-1 text-[0.75rem] font-medium text-[#5C646D]">
+                              <div className="mt-1 text-[0.75rem] font-medium whitespace-normal text-[#5C646D]">
                                 by {item.verifiedBy}
                               </div>
                             )}

@@ -704,7 +704,7 @@ export function CourseMembersClient({
             {/* Course Sub-Navigation Tabs */}
             <nav
               aria-label="Course sections"
-              className="mt-5 -mb-5 flex items-center gap-1 overflow-x-auto border-t border-[#ECEAE4] pt-2 lg:-mb-6"
+              className="mt-5 -mb-5 flex flex-wrap items-center gap-1 border-t border-[#ECEAE4] pt-2 lg:-mb-6"
             >
               {subTabs.map((tab) => {
                 const Icon = tab.icon;
@@ -1101,7 +1101,7 @@ export function CourseMembersClient({
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-0.5 font-mono text-[0.75rem] text-[#5C646D]">
+                                <div className="mt-0.5 font-mono text-[0.75rem] [overflow-wrap:anywhere] text-[#5C646D]">
                                   {member.email}
                                 </div>
                               </div>
@@ -1173,7 +1173,7 @@ export function CourseMembersClient({
                             className="px-5 py-4 align-middle whitespace-nowrap md:text-right"
                           >
                             {canManageAccess && !isCurrentUser ? (
-                              <div className="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
+                              <div className="flex flex-wrap items-center gap-2 md:justify-end">
                                 <select
                                   id={`role-${member.id}`}
                                   name={`role-${member.id}`}

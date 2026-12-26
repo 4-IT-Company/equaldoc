@@ -440,7 +440,7 @@ export function CourseFlagsClient({
             {/* Course Sub-Navigation Tabs */}
             <nav
               aria-label="Course sections"
-              className="mt-5 -mb-5 flex items-center gap-1 overflow-x-auto border-t border-[#ECEAE4] pt-2 lg:-mb-6"
+              className="mt-5 -mb-5 flex flex-wrap items-center gap-1 border-t border-[#ECEAE4] pt-2 lg:-mb-6"
             >
               {subTabs.map((tab) => {
                 const Icon = tab.icon;
@@ -802,7 +802,7 @@ export function CourseFlagsClient({
                             </p>
 
                             {flag.isFormula && renderedMathMl ? (
-                              <div className="mt-2 overflow-x-auto rounded-[8px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.875rem] text-[#16181A]">
+                              <div className="mt-2 w-0 min-w-full overflow-x-auto rounded-[8px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.875rem] text-[#16181A]">
                                 <div
                                   className="w-max"
                                   dangerouslySetInnerHTML={{
@@ -843,7 +843,7 @@ export function CourseFlagsClient({
                                   <span>Resolved</span>
                                 </span>
                                 {flag.resolvedBy && (
-                                  <div className="mt-1 text-[0.75rem] font-medium text-[#5C646D]">
+                                  <div className="mt-1 text-[0.75rem] font-medium whitespace-normal text-[#5C646D]">
                                     by {flag.resolvedBy}
                                   </div>
                                 )}
@@ -868,7 +868,7 @@ export function CourseFlagsClient({
                                 />
                               </Link>
                             ) : (
-                              <div className="flex flex-wrap items-center gap-2 md:flex-nowrap md:justify-end">
+                              <div className="flex flex-wrap items-center gap-2 md:justify-end">
                                 <Link
                                   href={reviewHref}
                                   className={cn(
