@@ -28,7 +28,8 @@ The decks are private, so [the script](./evidence/audit/audit_pptx.py) saves tot
 2. **Review** each item beside the original. Symbols that are easy to misread are highlighted. There is no "approve all" for equations.
 3. **Publish.** The database itself refuses to publish while any equation is unchecked.
 4. **Read** in the browser, or download one HTML file that works offline.
-5. **Report.** A student can send any element back to the reviewers, and the fix ships as a new version.
+5. **Follow the reasoning.** Step through a solution one line at a time, with a plain reason for each. A reviewer approves the steps first.
+6. **Report.** A student can send any element back to the reviewers, and the fix ships as a new version.
 
 ## How it compares
 
@@ -48,8 +49,10 @@ Based on their public pages in December 2026; see [sources](./evidence/sources.m
 | [PDF parser](./evidence/pilot-pdf-accuracy/RESULTS.md), 27 synthetic pages | Equations found: 6 of 15 before our changes, 15 of 15 after |
 | [Real course files](./evidence/pilot-pdf-accuracy/REAL_CORPUS.md), 48 files | 0 crashes |
 | [Automated accessibility check](./evidence/a11y-audit/AXE_AUDIT_REPORT.md), 9 screens | 0 WCAG 2.2 AA violations found by axe-core |
+| [Scripted NVDA and MathCAT test](./evidence/nvda/FINDINGS.md) | Equations read as mathematics; faults found and fixed |
+| Field session with a blind community | A fully blind member read the actual formula with NVDA (earlier version) |
 
-**Not measured yet:** how many planted mistakes reviewers catch ([test kit](./evidence/seeded-errors/)), and sessions with blind students. Valid MathML is not proof that an equation is *right*, which is why a person checks each one.
+**Not measured yet:** how many planted mistakes reviewers catch ([test kit](./evidence/seeded-errors/)), and a controlled study with blind students. Valid MathML is not proof that an equation is *right*, which is why a person checks each one.
 
 ## Known limits
 
@@ -71,7 +74,7 @@ EqualDoc began as [Equadoc](https://github.com/Rkaaaa404/equadoc), built by the 
 - A complete database setup, so the project can be deployed from scratch.
 - The EqualDoc name and new landing page copy.
 
-**Next (not built):** Equation Walkthrough, where a student steps through a solution one line at a time and hears what changed and why.
+- Equation Walkthrough, and fixes from a scripted NVDA test.
 
 ## Quick Start & Setup
 
