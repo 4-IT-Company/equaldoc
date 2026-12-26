@@ -244,8 +244,13 @@ export function buildAccessibleHtmlBundle(
       })
       .join("\n");
   } else {
-    const activeItems = params.items.filter((i) => !i.isDecorative);
-    const nativeTables = extractNativeSlideTables(params.slides ?? []);
+    // Stored order is not slide order, so sort to match the on-screen reader.
+    const activeItems = params.items
+      .filter((i) => !i.isDecorative)
+      .sort((a, b) => a.slideNumber - b.slideNumber);
+    const nativeTables = extractNativeSlideTables(params.slides ?? []).sort(
+      (a, b) => a.slideIndex - b.slideIndex
+    );
 
     const tocEntries: { href: string; label: string }[] = activeItems.map(
       (item, idx) => ({
