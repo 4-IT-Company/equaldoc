@@ -402,7 +402,8 @@ export function buildUnifiedSlideReaderModel(params: {
           consumedItemIds.add(matched.id);
           if (!matched.isDecorative) {
             blocks.push({
-              kind: "visual_item",
+              // An equation saved as a picture is read as an equation, never as its code
+              kind: isFormulaIssue(matched.issueType) ? "formula_item" : "visual_item",
               id: `item-${matched.id}`,
               item: matched,
             });
