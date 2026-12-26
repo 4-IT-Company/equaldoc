@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { ROUTES } from "@/lib/routes";
+import { RSA_SAMPLE } from "@/lib/rsa-sample-review";
 import { startUpload } from "@/lib/upload-jobs";
 import { cn } from "@/lib/utils";
 
@@ -177,8 +178,8 @@ export function UploadDeckModal({
       const blob = await response.blob();
       const sampleName =
         sampleType === "pptx"
-          ? "synthetic_stem_demo.pptx"
-          : "synthetic_stem_demo.pdf";
+          ? RSA_SAMPLE.pptx
+          : RSA_SAMPLE.pdf;
       const file = new File([blob], sampleName, {
         type:
           sampleType === "pptx"
@@ -194,8 +195,8 @@ export function UploadDeckModal({
       });
       setModuleTitle(
         sampleType === "pptx"
-          ? "Sample: Integrals, RSA and Tables"
-          : "Sample: PDF with a Damaged Integral"
+          ? `Sample: ${RSA_SAMPLE.title}`
+          : `Sample PDF: ${RSA_SAMPLE.title}`
       );
     } catch {
       setError("The sample file could not be loaded. Please try again.");

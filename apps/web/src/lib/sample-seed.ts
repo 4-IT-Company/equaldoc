@@ -11,6 +11,7 @@ import type {
   CourseDocumentItem,
   DocumentInspectionItem,
 } from "@/lib/mock-data";
+import { RSA_SAMPLE } from "@/lib/rsa-sample-review";
 import type { SlideDocument } from "@/types/worker";
 
 export const SAMPLE_STARTER_COURSE_TEMPLATE: CourseCardItem = {
@@ -53,7 +54,7 @@ export interface SeedSamplePptxResult {
 
 /**
  * Adds strictly 1 starter course (if none provided) + 1 real .pptx deck
- * (`synthetic_stem_demo.pptx`) inspected via POST /api/documents/inspect
+ * (the RSA sample lesson) inspected via POST /api/documents/inspect
  * (live FastAPI OpenXML + Temml, or deterministic offline fallback if port 8000 is off).
  */
 export async function seedOneSamplePptxDeck(
@@ -107,14 +108,14 @@ export async function seedOneSamplePptxDeck(
       throw new Error("Sample artifact endpoint returned non-OK status");
     }
     const blob = await sampleRes.blob();
-    sampleFile = new File([blob], "synthetic_stem_demo.pptx", {
+    sampleFile = new File([blob], RSA_SAMPLE.pptx, {
       type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     });
   } catch {
     // Allow inspect route's offline fallback to construct the 1-PPTX deck cleanly
     sampleFile = new File(
       [new Uint8Array([80, 75, 3, 4])],
-      "synthetic_stem_demo.pptx",
+      RSA_SAMPLE.pptx,
       {
         type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       }
@@ -124,8 +125,8 @@ export async function seedOneSamplePptxDeck(
   const nextDeckNumber = existingDeckCount + 1;
   const deckTitle =
     nextDeckNumber === 1
-      ? "Definite Integrals, RSA & Native Tables (Sample .pptx)"
-      : `STEM Practice Deck #${nextDeckNumber} (Sample .pptx)`;
+      ? `Sample: ${RSA_SAMPLE.title}`
+      : `Sample ${nextDeckNumber}: ${RSA_SAMPLE.title}`;
 
   const formData = new FormData();
   formData.append("file", sampleFile, sampleFile.name);

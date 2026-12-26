@@ -1,44 +1,26 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
+import { RSA_SAMPLE } from "@/lib/rsa-sample-review";
 
 /**
  * GET /api/documents/sample?type=pptx|pdf
- * Streams the real copyright-safe synthetic STEM demo binary from
- * equadoc/evidence/pilot-formula/artifacts/ so 1-click sample uploads execute
- * 100% real parsing through the Python FastAPI worker.
+ * Streams our own sample lesson (evidence/sample-deck), so one-click samples
+ * go through the same worker as any upload.
  */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const typeParam = (searchParams.get("type") || "pptx").toLowerCase();
   const isPdf = typeParam === "pdf";
 
-  const fileName = isPdf
-    ? "synthetic_stem_demo.pdf"
-    : "synthetic_stem_demo.pptx";
+  const fileName = isPdf ? RSA_SAMPLE.pdf : RSA_SAMPLE.pptx;
   const contentType = isPdf
     ? "application/pdf"
     : "application/vnd.openxmlformats-officedocument.presentationml.presentation";
 
-  // Locate bundled samples (Vercel Root Directory = apps/web) or repo evidence artifacts
   const candidates = [
     path.resolve(process.cwd(), "samples", fileName),
-    path.resolve(
-      process.cwd(),
-      "..",
-      "..",
-      "evidence",
-      "pilot-formula",
-      "artifacts",
-      fileName
-    ),
-    path.resolve(
-      process.cwd(),
-      "evidence",
-      "pilot-formula",
-      "artifacts",
-      fileName
-    ),
+    path.resolve(process.cwd(), "apps", "web", "samples", fileName),
   ];
 
   const foundPath = candidates.find((p) => fs.existsSync(p));
