@@ -62,43 +62,66 @@ export function compileLatexToMathML(
   }
 }
 
+const SPOKEN_COMMANDS: Record<string, string> = {
+  equiv: "is congruent to",
+  approx: "is about",
+  neq: "is not equal to",
+  ne: "is not equal to",
+  leq: "is at most",
+  le: "is at most",
+  geq: "is at least",
+  ge: "is at least",
+  mid: "divides",
+  bmod: "mod",
+  cdot: "times",
+  times: "times",
+  bullet: "times",
+  oplus: "XOR",
+  to: "approaches",
+  infty: "infinity",
+  varphi: "phi",
+  Delta: "delta",
+  cos: "cosine",
+  sin: "sine",
+  ln: "natural log of",
+  log: "log of",
+  ...Object.fromEntries(
+    ["exp", "phi", "sigma", "mu", "pi", "theta", "alpha", "beta", "gamma", "lambda"].map(
+      (name) => [name, name]
+    )
+  ),
+};
+
 /**
  * Generates a readable spoken English preview approximating NVDA + MathCAT
  * speech output so sighted reviewers & students can inspect how expressions read aloud.
  */
 export function buildMathCatSpeechPreview(latex: string): string {
   let cleaned = latex
+    .replace(/\\(?:operatorname|mathrm|text)\*?\{([^{}]*)\}/g, " $1 ")
+    .replace(/\\(?:left|right|bigl?|bigr|Bigl?|Bigr|displaystyle|quad|qquad)(?![a-zA-Z])|\\[,;:! ]/g, " ")
     .replace(/\\iint_\{([^}]+)\}/g, "double integral over $1 of ")
     .replace(/\\int_\{([^}]+)\}\^\{([^}]+)\}/g, "integral from $1 to $2 of ")
     .replace(/\\sum_\{([^}]+)\}\^\{([^}]+)\}/g, "sum from $1 to $2 of ")
+    .replace(/\\prod_\{([^}]+)\}\^\{([^}]+)\}/g, "product from $1 to $2 of ")
+    .replace(/\\sum_\{([^}]+)\}/g, "sum over $1 of ")
+    .replace(/\\prod_\{([^}]+)\}/g, "product over $1 of ")
     .replace(/\\lim_\{([^}]+)\}/g, "limit as $1 of ")
-    .replace(/\\exp/g, "exp")
-    .replace(/\\sqrt\{([^}]+)\}/g, "square root of $1, end root")
-    .replace(/\\pmod\{([^}]+)\}/g, " mod $1 ")
-    .replace(/\\equiv/g, " is congruent to ")
-    .replace(/\\cdot/g, " times ")
-    .replace(/\\to/g, " approaches ")
-    .replace(/\\infty/g, "infinity")
-    .replace(/\\sigma/g, "sigma")
-    .replace(/\\mu/g, "mu")
-    .replace(/\\pi/g, "pi")
-    .replace(/\\theta/g, "theta")
-    .replace(/\\alpha/g, "alpha")
-    .replace(/\\beta/g, "beta")
-    .replace(/\\Delta/g, "delta ")
-    .replace(/\\oplus/g, " XOR ")
-    .replace(/\\bullet/g, " times ")
-    .replace(/\\cos/g, " cosine ")
-    .replace(/\\sin/g, " sine ")
-    .replace(/\\left|\\right|\\bigl|\\bigr|\\quad|\\,|\\;/g, " ");
+    .replace(/\\vec\{([^}]+)\}/g, " vector $1 ")
+    .replace(/\\pmod\s*\{([^}]+)\}/g, " mod $1 ")
+    .replace(/\\([a-zA-Z]+)/g, (whole, name: string) =>
+      name in SPOKEN_COMMANDS ? ` ${SPOKEN_COMMANDS[name]} ` : whole
+    );
 
   cleaned = cleaned
-    .replace(/\^2/g, " squared")
-    .replace(/\^\{([^}]+)\}/g, " to the power of $1")
-    .replace(/_\{([^}]+)\}/g, " sub $1")
-    .replace(/_([a-zA-Z0-9])\^\*/g, " sub $1 star")
-    .replace(/([a-zA-Z0-9])\^\*/g, "$1 star")
-    .replace(/_([a-zA-Z0-9])/g, " sub $1");
+    .replace(/\^(?:2(?!\d)|\{2\})/g, " squared ")
+    .replace(/\^\{([^}]+)\}/g, " to the power of $1 ")
+    .replace(/_\{([^}]+)\}/g, " sub $1 ")
+    .replace(/_([a-zA-Z0-9])\^\*/g, " sub $1 star ")
+    .replace(/([a-zA-Z0-9])\^\*/g, "$1 star ")
+    .replace(/_([a-zA-Z0-9])/g, " sub $1 ")
+    .replace(/\^([a-zA-Z0-9])/g, " to the power of $1 ")
+    .replace(/\\sqrt\{([^{}]+)\}/g, " square root of $1, end root ");
 
   // Resolve innermost \frac{num}{den} passes cleanly even when nested or beside symbols
   for (let pass = 0; pass < 3; pass += 1) {
@@ -109,12 +132,16 @@ export function buildMathCatSpeechPreview(latex: string): string {
   }
 
   cleaned = cleaned
+    .replace(/\((\w+)\) over /g, "$1 over ")
+    .replace(/ over \((\w+)\)/g, " over $1")
     .replace(/\\frac\s*/g, "")
     .replace(/[{}]/g, "")
     .replace(/\\/g, "")
     .replace(/=/g, " equals ")
     .replace(/\+/g, " plus ")
     .replace(/\s+/g, " ")
+    .replace(/\( /g, "(")
+    .replace(/ ([),])/g, "$1")
     .trim();
 
   return cleaned || "Empty expression";
