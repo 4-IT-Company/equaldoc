@@ -1208,7 +1208,7 @@ export function DocumentOverviewClient({
                               <div className="space-y-1.5">
                                 {renderedMathMl ? (
                                   <div
-                                    className="w-0 min-w-full overflow-x-auto rounded-[9px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.9375rem] text-[#16181A]"
+                                    className="overflow-x-auto rounded-[9px] border border-[#ECEAE4] bg-[#FAF9F5] px-3 py-2 text-[0.9375rem] text-[#16181A]"
                                     dangerouslySetInnerHTML={{
                                       __html: renderedMathMl,
                                     }}
