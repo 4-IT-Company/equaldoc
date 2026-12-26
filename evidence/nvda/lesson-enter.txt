@@ -1,0 +1,12 @@
+[ctrl+home] same page link Skip to main content
+[h] main landmark complementary landmark Slide outline navigation landmark SLIDE OUTLINE heading level 2
+[h] Chapter 4: Definite Integrals & Area Between Curves heading level 1
+[h] Slide 4: Riemann Sum Limit Definition region Slide 4:Riemann Sum Limit Definition heading level 2
+[h] Slide 8: Area Between Two Intersecting Curves region Slide 8:Area Between Two Intersecting Curves heading level 2
+[down] Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 - x^2 and the
+[down] x-axis.
+[down] figure eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths
+[enter] math | eigh
+[down] zoomed in all of the way  eigh
+[right] is equal to
+[esc] eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths

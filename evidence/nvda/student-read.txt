@@ -1,0 +1,175 @@
+[b] main landmark EqualDoc platform overview complementary landmark Workflow preview slides grouping Show preview 1 of 3: Slide 8 • Definite Integral button
+[b] Show preview 2 of 3: Page 1 • Legacy PDF Crop button current
+[b] Show preview 3 of 3: Slide 10 • STEM Data & Figure button current
+[b] Welcome form Forgot password? button
+[b] Show password toggle button not pressed
+[b] Sign in button
+[b] Create Account button
+[b] Teaching AssistantEvan C. • TA button
+[b] Peer VolunteerRayhan A. • Volunteer button
+[b] Student ReaderRayka D. • Reader button
+[enter] unavailable | unavailable | Welcome to EqualDoc. Spotlight opened on the top-right Guidebook icon with two help modes: Interactive Page Tour or Written Guide. | Ever feel lost? Open the Guidebook icon here. dialog This top-right bookmark icon is always available on every workspace page and gives you two ways to learn: | Start Page Tour button | Ever feel lost? Open the Guidebook icon here. | button Start Page Tour
+[esc] Welcome guide closed. | Welcome guide closed. | banner landmark Open role guidebook and page tour button
+[k] main landmark Classroom Courses region Introduction to Smart Cities link heading level 3
+[enter] unknown | SC1001: Introduction to Smart Cities | EqualDoc document | out of region main landmark busy Loading workspace… | SC1001: Introduction to Smart Cities | EqualDoc
+[k] main landmark Course sections navigation landmark Lecture Decks (1) visited same page link current page
+[k] Student Flags (0) link
+[k] Members & Access link
+[k] Lecture decks and accessibility readiness in SC1001 region Lecture decks and accessibility readiness in SC1001 table with 2 rows and 5 columns row 2 LECTURE DECK column 1 Smart Cities: Technology That Helps People link
+[enter] unknown | Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc document | out of table out of region main landmark busy Loading workspace… | Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc
+[ctrl+home] link Skip to main content
+[down] Primary workspace navigation complementary landmark link EqualDoc home
+[down] Workspace navigation landmark MENU
+[down] button Collapse sidebar
+[down] list with 4 items visited link Courses
+[down] visited same page link current page Accessible Reader
+[down] link Student Flags
+[down] link Members & Access
+[down] out of list banner landmark Breadcrumbs navigation landmark list with 3 items visited link Courses
+[down] visited link SC1001
+[down] visited same page link current page Week 1 Reader
+[down] v1
+[down] out of list Reader text size grouping toggle button pressed 100%
+[down] toggle button not pressed 115%
+[down] toggle button not pressed 130%
+[down] out of grouping toggle button not pressed High Contrast
+[down] Demo role switcher grouping toggle button not pressed TA
+[down] toggle button not pressed Volunteer
+[down] toggle button pressed Reader
+[down] toggle button not pressed Lecturer
+[down] out of grouping link Download
+[down] button Open role guidebook and page tour
+[down] main landmark complementary landmark Slide outline navigation landmark heading level 2 SLIDE OUTLINE
+[down] 12 slides
+[down] list with 12 items button current location S1Smart Cities: Technology That Helps People
+[down] button S2What Is a Smart City?
+[down] button S3More People Live in Cities
+[down] button S4How Many People Is That?
+[down] button S5Five Questions to Ask
+[down] button S6How a Flood Warning Works
+[down] button S7Everyone Has a Part
+[down] button S8Singapore: More Time to Cross
+[down] button S9Seoul: Help with Screens
+[down] button S10Barcelona: An Old District Changes
+[down] button S11Notes: Is Our Street Easy for Everyone?
+[down] button S12What to Remember
+[down] out of list button expanded Screen reader keys
+[down] list with 3 items H
+[down] Jump between slides.
+[down] Enter
+[down] Explore an equation term by term.
+[down] G
+[down] Jump between described images.
+[down] out of list SC1001Week 1
+[down] heading level 1 Smart Cities: Technology That Helps People
+[down] 12 Slides • 0 equations • 7 images
+[down] region heading level 2 Slide 1:Smart Cities: Technology That Helps People
+[down] A short lesson about cities, tools and the people who use them
+[down] out of region region heading level 2 Slide 2:What Is a Smart City?
+[down] list with 2 items A smart city uses information to make daily life better
+[down] list with 2 items Buses arrive when the sign says they will
+[down] A broken street light is fixed before anyone complains
+[down] out of list The technology is a tool, not the goal
+[down] list with 2 items A city full of cameras and apps is not smart if nobody is helped
+[down] A simple idea can be smart if it solves a real problem
+[down] out of list out of list out of region region heading level 2 Slide 3:More People Live in Cities
+[down] button Flag Elementon Slide 3
+[down] figure caption FIGURE DESCRIPTIONBar chart. The share of people living in cities and towns rises from 30% in 1950
+[down] to 55% in 2018, and is projected to reach 68% in 2050.
+[down] out of caption Data table for Slide 3: Share of the world's people living in cities and towns (%) region table with 4 rows and 2 columns caption Share of the world's people living in cities and towns (%)
+[down] out of caption row 1 column 1 Category
+[down] column 2 Share of people (%)
+[down] row 2 Category column 1 1950
+[down] Share of people (%) column 2 30
+[down] row 3 Category column 1 2018
+[down] Share of people (%) column 2 55
+[down] row 4 Category column 1 2050 (projected)
+[down] Share of people (%) column 2 68
+[down] out of table out of region out of figure Source: United Nations, World Urbanization Prospects 2018
+[down] out of region region heading level 2 Slide 4:How Many People Is That?
+[down] button Flag Elementon Slide 4
+[down] figure caption FIGURE DESCRIPTIONBar chart. The number of people living in cities and towns grows from 0.75
+[down] billion in 1950 to 4.2 billion in 2018, and is projected to reach 6.7 billion in 2050.
+[down] out of caption Data table for Slide 4: People living in cities and towns region table with 4 rows and 2 columns caption People living in cities and towns
+[down] out of caption row 1 column 1 Year
+[down] column 2 People (billions)
+[down] row 2 Year column 1 1950
+[down] People (billions) column 2 0.75
+[down] row 3 Year column 1 2018
+[down] People (billions) column 2 4.2
+[down] row 4 Year column 1 2050 (projected)
+[down] People (billions) column 2 6.7
+[down] out of table out of region out of figure Source: United Nations, World Urbanization Prospects 2018
+[down] out of region region heading level 2 Slide 5:Five Questions to Ask
+[down] When someone calls a project smart, ask:
+[down] list with 5 items 1. What problem does it solve?
+[down] 2. Who needs it, and were they asked?
+[down] 3. Who runs it and pays for it?
+[down] 4. What technology does it use, and is that enough?
+[down] 5. How will we know that it worked?
+[down] out of list out of region region heading level 2 Slide 6:How a Flood Warning Works
+[down] button Flag Elementon Slide 6
+[down] figure caption FIGURE DESCRIPTIONDiagram of a flood warning in five steps, from a river sensor to people reaching
+[down] a safe place.
+[down] button collapsed Detailed Visual Breakdown
+[down] out of caption out of figure out of region region heading level 2 Slide 7:Everyone Has a Part
+[down] Slide 7 data table region table with 5 rows and 3 columns caption Structured data table from Slide 7: Everyone Has a Part
+[down] out of caption row 1 column 1 Group
+[down] column 2 What they bring
+[down] column 3 Example
+[down] row 2 Group column 1 Residents
+[down] What they bring column 2 They know the problem best
+[down] Example column 3 Report a flooded road
+[down] row 3 Group column 1 City government
+[down] What they bring column 2 Plans, rules and services
+[down] Example column 3 Send a repair team
+[down] row 4 Group column 1 Companies
+[down] What they bring column 2 Tools and skilled workers
+[down] Example column 3 Build the warning app
+[down] row 5 Group column 1 Universities
+[down] What they bring column 2 Research and fair testing
+[down] Example column 3 Check that warnings arrive in time
+[down] out of table out of region out of region region heading level 2 Slide 8:Singapore: More Time to Cross
+[down] list with 3 items Some people need longer to cross the road
+[down] At many crossings, they can tap a card on the pole
+[down] list with 2 items It is for older people and people with disabilities
+[down] The green light then stays on for 3 to 13 seconds more
+[down] out of list It is a small change that people notice every day
+[down] out of list button Flag Elementon Slide 8
+[down] figure caption FIGURE DESCRIPTIONDrawing of a person with a cane at a crossing. They hold a card up to a reader on
+[down] the traffic light pole, and the green walking figure is lit.
+[down] out of caption out of figure out of region region heading level 2 Slide 9:Seoul: Help with Screens
+[down] list with 4 items Many shops and stations now use touch screens
+[down] Some older people find them hard to use
+[down] In 2022 the city began sending out digital guides
+[down] list with 2 items They walk around stations, markets and large shops
+[down] They show people how to use the screens and their phones
+[down] out of list Sometimes the smart part is a person
+[down] out of list out of region region heading level 2 Slide 10:Barcelona: An Old District Changes
+[down] list with 3 items Poblenou was once full of factories
+[down] In 2000 the city approved a plan called 22@
+[down] list with 2 items It covers about 200 hectares of old industrial land
+[down] It makes room for offices, homes, parks and research
+[down] out of list Changing a place where people already live is hard
+[down] list with 1 item Residents, businesses and the city must agree on what matters
+[down] out of list out of list out of region region button Flag Slide Headingon Slide 11
+[down] heading level 2 Slide 11:Notes: Is Our Street Easy for Everyone?
+[down] button Flag Elementon Slide 11
+[down] figure caption FIGURE DESCRIPTIONPhoto of handwritten notes on lined paper. The full text is on this slide.
+[down] out of caption out of figure button Flag Elementon Slide 11
+[down] figure caption SLIDE IMAGE DESCRIPTIONClass walk: is our street easy for everyone? 1. The bus stop has no spoken
+[down] announcements. 2. The crossing has no sound signal. 3. The library has a ramp. Good! First step:
+[down] ask the people who use the street.
+[down] out of caption out of figure out of region region heading level 2 Slide 12:What to Remember
+[down] list with 4 items Start with a problem, not with a gadget
+[down] Ask the people who will use it
+[down] Check whether it worked, and for whom
+[down] A city is smart when more people can use it
+[down] out of list out of region visited link Back to SC1001 Lecture Decks
+[down] link Document Overview
+[down] Welcome guide closed.
+[down] clickable Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc
+[down] Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc
+[down] Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc
+[down] Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc
+[down] Reader: Smart Cities: Technology That Helps People — SC1001 | EqualDoc

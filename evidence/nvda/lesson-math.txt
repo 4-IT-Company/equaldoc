@@ -1,0 +1,42 @@
+[line] Definite integral as the limit of Riemann sums over uniform partition width.
+[insert+alt+m] Not math
+[down] figure the limit as  n  approaches  infinity     of  the sum from  i  is equal to  1 to  n of  f  of  open paren   x sub  i super times  close paren  delta x is equal to  the integral from  eigh to  b of  f  of   x d x
+[right] S
+[right] t
+[down] out of figure out of region region button Copy LaTeXfor Slide 8
+[right] o
+[down] heading level 2 Slide 8:Area Between Two Intersecting Curves
+[right] l
+[up] button Copy LaTeXfor Slide 8
+[right] o
+[up] out of region region figure Structure:Equation with a definite integral from a to b, a sum, a limit
+[right] t
+[esc] (silent)
+[line] Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 - x^2 and the
+[insert+alt+m] Not math
+[down] x-axis.
+[right] dash
+[right] a
+[down] figure eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths
+[right] S
+[down] out of figure out of region region heading level 2 Slide 9:Shaded Region Between Parabola and Line
+[right] l
+[up] out of region region figure Structure:Equation with a fraction, 2 integrals, exponents and a minus sign
+[right] t
+[up] eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths
+[right] S
+[esc] (silent)
+[line] figure v  is equal to  pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[insert+alt+m] math | v
+[down] zoomed in all of the way  v
+[right] is equal to
+[right] pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[down] pi
+[right] the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[down] the integral from  eigh to  b of
+[right] open bracket   f  of   x  close bracket squared  d x
+[up] the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[right] end of math
+[up] pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[right] end of math
+[esc] v  is equal to  pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x

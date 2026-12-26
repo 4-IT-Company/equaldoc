@@ -1,0 +1,4 @@
+[ctrl+home] same page link Skip to main content
+[g] main landmark Slide 9: Shaded Region Between Parabola and Line region figure Figure on slide 9 graphic
+[g] Slide 22: Cylindrical Shell Slice Geometry region figure Figure on slide 22 graphic
+[g] no next graphic

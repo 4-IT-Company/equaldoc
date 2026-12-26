@@ -1,0 +1,106 @@
+[b] main landmark EqualDoc platform overview complementary landmark Workflow preview slides grouping Show preview 1 of 3: Slide 8 • Definite Integral button current
+[b] Show preview 2 of 3: Page 1 • Legacy PDF Crop button
+[b] Show preview 3 of 3: Slide 10 • STEM Data & Figure button
+[b] Welcome form Forgot password? button
+[b] Show password toggle button not pressed
+[b] Sign in button
+[b] Create Account button
+[b] Teaching AssistantEvan C. • TA button
+[enter] unavailable | Ever feel lost? Open the Guidebook icon here. dialog This top-right bookmark icon is always available on every workspace page and gives you two ways to learn: | Start Page Tour button | Ever feel lost? Open the Guidebook icon here. | button Start Page Tour | Welcome to EqualDoc. Spotlight opened on the top-right Guidebook icon with two help modes: Interactive Page Tour or Written Guide.
+[esc] Welcome guide closed. | clickable | banner landmark Open role guidebook and page tour button
+[k] main landmark Continue Reviewing region Resume Review link
+[k] Resume Review link
+[k] Classroom Courses region Introduction to Smart Cities link heading level 3
+[k] Open Course link
+[k] Calculus II: Definite Integrals & Polar Coordinates link heading level 3
+[enter] unknown | document | out of region main landmark busy Loading workspace…
+[k] banner landmark Breadcrumbs navigation landmark list with 2 items Courses visited link
+[k] MA1201 visited same page link current page
+[k] main landmark Course sections navigation landmark Lecture Decks (3) visited same page link current page
+[k] Student Flags (1) link
+[k] Members & Access link
+[k] Lecture decks and accessibility readiness in MA1201 region Lecture decks and accessibility readiness in MA1201 table with 4 rows and 5 columns row 2 LECTURE DECK column 1 Taylor Series & Numerical Error Bounds link
+[k] ACTIONS column 5 OverviewTaylor Series & Numerical Error Bounds link
+[k] ReaderTaylor Series & Numerical Error Bounds link
+[k] row 3 LECTURE DECK column 1 How RSA Keeps Messages Private link
+[enter] unknown | How RSA Keeps Messages Private — MA1201 | EqualDoc document | out of table out of region main landmark busy Loading workspace… | How RSA Keeps Messages Private — MA1201 | EqualDoc
+[ctrl+home] link Skip to main content
+[down] Primary workspace navigation complementary landmark link EqualDoc home
+[down] Workspace navigation landmark MENU
+[down] button Collapse sidebar
+[down] list with 5 items visited link current page Courses
+[down] link Review Queue
+[down] link Accessible Reader
+[down] link Student Flags1
+[down] link Members & Access
+[down] out of list heading level 2 Upload New Deck
+[down] Upload .pptx or .pdf lecture slides for accessibility checks.
+[down] button Upload Slides
+[down] banner landmark Breadcrumbs navigation landmark list with 3 items visited link Courses
+[down] visited link MA1201
+[down] visited same page link current page Week 3
+[down] out of list Demo role switcher grouping toggle button pressed TA
+[down] toggle button not pressed Volunteer
+[down] toggle button not pressed Reader
+[down] toggle button not pressed Lecturer
+[down] out of grouping link Reader
+[down] button Open role guidebook and page tour
+[down] main landmark .PPTXAuthor AuthorizedIn Review
+[down] heading level 1 How RSA Keeps Messages Private
+[down] 12 SlidesUploaded by Evan Christian NainggolanUpdated 4h ago
+[down] link Start Review (3)
+[down] button Publish Locked (2 Eq.)
+[down] button Delete deck
+[down] Equations
+[down] 2 of 13 equations still need checking.
+[down] Image descriptions
+[down] 2 of 7 diagrams awaiting alt-text review.
+[down] Headings & Student Flags
+[down] 12/12 slide titles • 0 open flags.
+[down] Accessibility audit summary region Accessibility readinessIn review91%12 slidesEquations12/13verified
+[down] 2 blocking equations
+[down] Visual Alt-Text5/7described
+[down] 2 figures missing alt-text
+[down] Headings & Flags12/12titles
+[down] 1 image-only • 0 flags
+[down] out of region Filter inspected document elements grouping toggle button pressed All (21)
+[down] toggle button not pressed Action Required (3)
+[down] toggle button not pressed Equations (14)
+[down] toggle button not pressed Visuals & Titles (7)
+[down] toggle button not pressed Verified (18)
+[down] out of grouping search landmark Filter slide elements by slide number, topic, or LaTeX
+[down] edit Filter slides or LaTeX...
+[down] region table with 22 rows and 5 columns caption Items to check in How RSA Keeps Messages Private
+[down] out of caption row 1 column 1 SLIDE
+[down] column 2 ITEM
+[down] column 3 ACCESSIBLE VERSION
+[down] column 4 STATUS
+[down] column 5 ACTION
+[down] row 2 SLIDE column 1 Slide 2
+[down] What Is RSA?
+[down] What Is RSA?
+[down] ITEM column 2 Technical Figure AI Draft
+[down] ACCESSIBLE VERSION column 3 Corner ornament (marked decorative).
+[down] Detected as a repeated or ornamental slide decoration — safe to mark as decorative so screen
+[down] readers skip it.
+[down] STATUS column 4 Verified
+[down] by Evan Christian Nainggolan
+[down] ACTION column 5 link Inspectslide 2, Technical Figure
+[down] row 3 SLIDE column 1 Slide 3
+[down] Making a Key Pair
+[down] Multiply them: n=pq
+[down] ITEM column 2 Slide Equation Native Slide Math
+[down] ACCESSIBLE VERSION column 3 n  is equal to   p q
+[down] n=pq
+[down] STATUS column 4 Verified
+[down] by Evan Christian Nainggolan
+[down] ACTION column 5 link Inspectslide 3, Slide Equation
+[down] row 4 SLIDE column 1 Slide 3
+[down] Making a Key Pair
+[down] Work out Euler's totient: \\phi \\left( n \\right)=\\left( p-1 \\right)\\left( q-1 \\right)
+[down] ITEM column 2 Slide Equation Native Slide Math
+[down] ACCESSIBLE VERSION column 3 phi  of   n  is equal to  open paren   p  minus  1  close paren  times  open paren   q  minus  1  close paren
+[down] \phi \left( n \right)=\left( p-1 \right)\left( q-1 \right)
+[down] STATUS column 4 Verified
+[down] by Evan Christian Nainggolan
+[down] blank

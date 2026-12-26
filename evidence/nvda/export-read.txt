@@ -1,0 +1,221 @@
+[ctrl+home] same page link Skip to lecture content
+[down] banner landmark MA1201 • Edition v1
+[down] heading level 1 Chapter 4: Definite Integrals & Area Between Curves
+[down] Slide outline navigation landmark heading level 2 SLIDE OUTLINE (8 SECTIONS)
+[down] list with 8 items 1.  same page link Slide 8: Area Between Two Intersecting Curves
+[down] 2.  same page link Slide 14: Disk Method Volume of Revolution
+[down] 3.  same page link Slide 19: Washer Method Outer and Inner Radii
+[down] 4.  same page link Slide 27: Arc Length of a Smooth Plane Curve
+[down] 5.  same page link Slide 22: Cylindrical Shell Slice Geometry
+[down] 6.  same page link Slide 4: Riemann Sum Limit Definition
+[down] 7.  same page link Slide 9: Shaded Region Between Parabola and Line
+[down] 8.  same page link Slide 33: Surface Area of Revolution
+[down] out of list main landmark region heading level 2 Slide 8: Area Between Two Intersecting Curves
+[down] Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 - x^2 and the
+[down] x-axis.
+[down] figure eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths
+[down] caption Structure:  Equation with a fraction, 2 integrals, exponents and a minus sign
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] out of region region heading level 2 Slide 14: Disk Method Volume of Revolution
+[down] Solid of revolution formed by rotating y = f(x) around the horizontal x-axis.
+[down] figure v  is equal to  pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[down] caption Structure:  Equation with a definite integral from a to b, exponents
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] out of region region heading level 2 Slide 19: Washer Method Outer and Inner Radii
+[down] Volume between the outer radius 4 - x^2 and inner radius 2 - x, drafted from an equation screenshot
+[down] and corrected by a reviewer.
+[down] figure v  is equal to  pi   the integral from 0 to 2 of  open paren  open paren  4  minus   x squared  close paren squared  minus  open paren  2  minus   x  close paren squared  close paren  times   d x
+[down] caption Structure:  Equation with a definite integral from 0 to 2, exponents and a minus sign
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] out of region region heading level 2 Slide 27: Arc Length of a Smooth Plane Curve
+[down] Differential arc-length integral for continuously differentiable y(x) on [a, b].
+[down] figure l  is equal to  the integral from  eigh to  b of  the square root of 1  plus  open paren   d y over  d x  close paren squared  d x
+[down] caption Structure:  Equation with a fraction, a definite integral from a to b, a square root
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] out of region region heading level 2 Slide 22: Cylindrical Shell Slice Geometry
+[down] figure Technical diagram illustrating shell radius and differential wall thickness.
+[down] caption Figure description:  3D diagram of a thin cylindrical shell of radius x, height f(x), and thickness
+[down] dx centered around the y-axis.
+[down] out of caption out of figure out of region region heading level 2 Slide 4: Riemann Sum Limit Definition
+[down] Definite integral as the limit of Riemann sums over uniform partition width.
+[down] figure the limit as  n  approaches  infinity     of  the sum from  i  is equal to  1 to  n of  f  of  open paren   x sub  i super times  close paren  delta x is equal to  the integral from  eigh to  b of  f  of   x d x
+[down] caption Structure:  Equation with a definite integral from a to b, a sum, a limit
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] out of region region heading level 2 Slide 9: Shaded Region Between Parabola and Line
+[down] figure Coordinate graph paired with Slide 8 area calculation.
+[down] caption Figure description:  Cartesian plot showing upward line y = 3x intersecting downward parabola y = 4
+[down] - x^2 at x = 1; region shaded in teal from x = 0 to x = 2.
+[down] out of caption out of figure out of region region heading level 2 Slide 33: Surface Area of Revolution
+[down] Lateral frustum surface area integrated from x = a to x = b.
+[down] figure s  is equal to  2   pi   the integral from  eigh to  b of  f  of   x  times  the square root of 1  plus  open bracket   f prime   of   x  close bracket squared  d x
+[down] caption Structure:  Equation with a definite integral from a to b, a square root, exponents
+[down] out of caption out of figure button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source
+[down] button collapsed LaTeX Source

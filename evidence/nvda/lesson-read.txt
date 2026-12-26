@@ -1,0 +1,73 @@
+[ctrl+home] same page link Skip to main content
+[down] banner landmark link Back to Home
+[down] Sample Accessible Lesson
+[down] Reader text size grouping toggle button pressed 100%
+[down] toggle button not pressed 115%
+[down] toggle button not pressed 130%
+[down] out of grouping toggle button not pressed High Contrast
+[down] link Download
+[down] link Sign In to Workspace
+[down] main landmark complementary landmark Slide outline navigation landmark heading level 2 SLIDE OUTLINE
+[down] 8sections
+[down] list with 8 items button current location S4Riemann Sum Limit Definition
+[down] button S8Area Between Two Intersecting Curves
+[down] button S9Shaded Region Between Parabola and Line
+[down] button S14Disk Method Volume of Revolution
+[down] button S19Washer Method Outer and Inner Radii
+[down] button S22Cylindrical Shell Slice Geometry
+[down] button S27Arc Length of a Smooth Plane Curve
+[down] button S33Surface Area of Revolution
+[down] out of list button expanded Screen reader keys
+[down] list with 3 items H
+[down] Jump between slides.
+[down] Enter
+[down] Explore an equation term by term.
+[down] G
+[down] Jump between described images.
+[down] out of list MA1201Week 4
+[down] heading level 1 Chapter 4: Definite Integrals & Area Between Curves
+[down] 8Excerpted Slides •6equations • 2images
+[down] region button Copy LaTeXfor Slide 4
+[down] heading level 2 Slide 4:Riemann Sum Limit Definition
+[down] Definite integral as the limit of Riemann sums over uniform partition width.
+[down] figure the limit as  n  approaches  infinity     of  the sum from  i  is equal to  1 to  n of  f  of  open paren   x sub  i super times  close paren  delta x is equal to  the integral from  eigh to  b of  f  of   x d x
+[down] Structure:Equation with a definite integral from a to b, a sum, a limit
+[down] out of figure out of region region button Copy LaTeXfor Slide 8
+[down] heading level 2 Slide 8:Area Between Two Intersecting Curves
+[down] Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 - x^2 and the
+[down] x-axis.
+[down] figure eigh  is equal to  the integral from 0 to 1 of  3    x d x plus  the integral from 1 to 2 of  open paren  4  minus   x squared  close paren  times   d x is equal to  19 sixths
+[down] Structure:Equation with a fraction, 2 integrals, exponents and a minus sign
+[down] out of figure out of region region heading level 2 Slide 9:Shaded Region Between Parabola and Line
+[down] Coordinate graph paired with Slide 8 area calculation.
+[down] figure caption FIGURE DESCRIPTIONCartesian plot showing upward line y = 3x intersecting downward parabola y = 4 -
+[down] x^2 at x = 1; region shaded in teal from x = 0 to x = 2.
+[down] out of caption out of figure out of region region button Copy LaTeXfor Slide 14
+[down] heading level 2 Slide 14:Disk Method Volume of Revolution
+[down] Solid of revolution formed by rotating y = f(x) around the horizontal x-axis.
+[down] figure v  is equal to  pi   the integral from  eigh to  b of  open bracket   f  of   x  close bracket squared  d x
+[down] Structure:Equation with a definite integral from a to b, exponents
+[down] out of figure out of region region button Copy LaTeXfor Slide 19
+[down] heading level 2 Slide 19:Washer Method Outer and Inner Radii
+[down] Volume between the outer radius 4 - x^2 and inner radius 2 - x, drafted from an equation screenshot
+[down] and corrected by a reviewer.
+[down] figure v  is equal to  pi   the integral from 0 to 2 of  open paren  open paren  4  minus   x squared  close paren squared  minus  open paren  2  minus   x  close paren squared  close paren  times   d x
+[down] Structure:Equation with a definite integral from 0 to 2, exponents and a minus sign
+[down] out of figure out of region region heading level 2 Slide 22:Cylindrical Shell Slice Geometry
+[down] Technical diagram illustrating shell radius and differential wall thickness.
+[down] figure caption FIGURE DESCRIPTION3D diagram of a thin cylindrical shell of radius x, height f(x), and thickness dx
+[down] centered around the y-axis.
+[down] out of caption out of figure out of region region button Copy LaTeXfor Slide 27
+[down] heading level 2 Slide 27:Arc Length of a Smooth Plane Curve
+[down] Differential arc-length integral for continuously differentiable y(x) on [a, b].
+[down] figure l  is equal to  the integral from  eigh to  b of  the square root of 1  plus  open paren   d y over  d x  close paren squared  d x
+[down] Structure:Equation with a fraction, a definite integral from a to b, a square root
+[down] out of figure out of region region button Copy LaTeXfor Slide 33
+[down] heading level 2 Slide 33:Surface Area of Revolution
+[down] Lateral frustum surface area integrated from x = a to x = b.
+[down] figure s  is equal to  2   pi   the integral from  eigh to  b of  f  of   x  times  the square root of 1  plus  open bracket   f prime   of   x  close bracket squared  d x
+[down] Structure:Equation with a definite integral from a to b, a square root, exponents
+[down] out of figure out of region link Back to MA1201 Lecture Decks
+[down] link Document Overview
+[down] clickable
+[down] blank

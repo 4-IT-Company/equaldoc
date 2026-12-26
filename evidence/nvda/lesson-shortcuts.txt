@@ -1,0 +1,7 @@
+[ctrl+home] same page link Skip to main content
+[h] main landmark complementary landmark Slide outline navigation landmark SLIDE OUTLINE heading level 2
+[h] Chapter 4: Definite Integrals & Area Between Curves heading level 1
+[h] Slide 4: Riemann Sum Limit Definition region Slide 4:Riemann Sum Limit Definition heading level 2
+[g] no next graphic
+[g] no next graphic
+[g] no next graphic
