@@ -43,6 +43,8 @@ import {
   useWorkspaceEntrance,
   useWorkspaceReducedMotion,
 } from "@/components/ui/workspace-motion";
+import { UncheckedBeforePublish } from "@/components/courses/UncheckedBeforePublish";
+import { hasUncheckedEquation } from "@/lib/publish-check";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
   getDefaultDemoSession,
@@ -414,12 +416,7 @@ export function DocumentReviewClient({
       if (item.status === "verified") verified += 1;
       else action += 1;
 
-      if (
-        isFormulaIssue(item.issueType) &&
-        (item.status !== "verified" || !item.temmlCompilePassed)
-      ) {
-        blockingFormulas += 1;
-      }
+      if (hasUncheckedEquation(item)) blockingFormulas += 1;
     }
 
     return {
@@ -625,11 +622,7 @@ export function DocumentReviewClient({
         item.id === activeItem.id ? { ...item, ...verifiedPatch } : item
       );
 
-      const remainingBlocking = updatedItems.filter(
-        (item) =>
-          isFormulaIssue(item.issueType) &&
-          (item.status !== "verified" || !item.temmlCompilePassed)
-      ).length;
+      const remainingBlocking = updatedItems.filter(hasUncheckedEquation).length;
 
       const nextPending = findNextPendingAfter(updatedItems, activeItem.id);
 
@@ -1104,6 +1097,16 @@ export function DocumentReviewClient({
             <WorkspaceGuideButton pageId="document-review" />
           </div>
         </header>
+
+        {allowPublish && (
+          <UncheckedBeforePublish
+            courseId={course.id}
+            docId={doc.id}
+            items={items}
+            published={doc.status === "published"}
+            className="mt-3"
+          />
+        )}
 
         {/* Compact Queue Control Strip */}
         <div

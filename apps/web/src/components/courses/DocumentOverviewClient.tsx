@@ -75,6 +75,8 @@ import {
 import { formatHumanQualityNote } from "@/lib/quality-notes";
 import { compileLatexToMathML } from "@/lib/temml";
 import { cn } from "@/lib/utils";
+import { UncheckedBeforePublish } from "@/components/courses/UncheckedBeforePublish";
+import { hasUncheckedEquation } from "@/lib/publish-check";
 import { isFormulaIssue, type IssueType } from "@/types/database";
 
 type QueueFilter =
@@ -217,8 +219,7 @@ export function DocumentOverviewClient({
     () =>
       items.filter(
         (item) =>
-          isFormulaIssue(item.issueType) &&
-          (item.status !== "verified" || !item.temmlCompilePassed)
+          hasUncheckedEquation(item)
       ),
     [items]
   );
@@ -709,11 +710,11 @@ export function DocumentOverviewClient({
                     Equations
                   </div>
                   <p className="mt-0.5 text-[0.75rem] text-[#5C646D]">
-                    {doc.equationsTotal === 0
-                      ? "No mathematical formulas detected."
-                      : blockingFormulaCount === 0
-                        ? `All ${doc.equationsTotal} equations verified.`
-                        : `${blockingFormulaCount} of ${doc.equationsTotal} equations still need checking.`}
+                    {blockingFormulaCount > 0
+                      ? `${blockingFormulaCount} ${blockingFormulaCount === 1 ? "item with equations still needs" : "items with equations still need"} checking.`
+                      : doc.equationsTotal === 0
+                        ? "No equations waiting to be checked."
+                        : `All ${doc.equationsTotal} equations verified.`}
                   </p>
                 </div>
               </div>
@@ -784,6 +785,16 @@ export function DocumentOverviewClient({
                 </div>
               </div>
             </div>
+
+            {allowPublish && (
+              <UncheckedBeforePublish
+                courseId={course.id}
+                docId={doc.id}
+                items={items}
+                published={doc.status === "published"}
+                className="mt-4"
+              />
+            )}
 
             {/* Live Publish Gatekeeper Feedback Banner */}
             {!isStudent && publishFeedback && (
