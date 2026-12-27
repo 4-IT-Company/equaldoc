@@ -163,12 +163,12 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
           animate={heroVisible(0.44, 0.55)}
           className="mt-3.5 text-[0.8125rem] font-medium text-[#5C646D] sm:mt-4"
         >
-          Have a classroom code or demo account?{" "}
+          Want to try it? No account needed.{" "}
           <Link
             href={ROUTES.login}
             className="font-semibold text-[#0B5D6B] underline underline-offset-4 transition-colors hover:text-[#084853]"
           >
-            Sign in
+            Open the demo
           </Link>
         </motion.p>
 

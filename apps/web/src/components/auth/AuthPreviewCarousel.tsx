@@ -43,16 +43,16 @@ const PREVIEW_CARDS: PreviewCardConfig[] = [
     bannerText: "MathML Validated • Screen-Reader Ready",
     shortcut: "Alt+Shift+A",
     activeChip: "verified",
-    footerNote: "No bulk approval",
+    footerNote: "One by one",
   },
   {
     id: "legacy-pdf-cipher",
     title: "Page 1 • Legacy PDF Crop",
     badge: "PDF Scan → MathML",
-    bannerText: "Formula Symbols Repaired • Auto-Fix Verified",
+    bannerText: "Symbols Repaired • Checked by a Person",
     shortcut: "Alt+Shift+A",
     activeChip: "verified",
-    footerNote: "Print-ready scan",
+    footerNote: "From a PDF",
   },
   {
     id: "semantic-alt-table",
@@ -61,7 +61,7 @@ const PREVIEW_CARDS: PreviewCardConfig[] = [
     bannerText: "Alt-Text & Table Checks Passed",
     shortcut: "Alt+Shift+E",
     activeChip: "verified",
-    footerNote: "Screen-reader ready",
+    footerNote: "With a table",
   },
 ];
 

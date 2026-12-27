@@ -789,7 +789,7 @@ export function AuthFormCard() {
           </div>
 
           <p className="mt-2 text-center font-mono text-[0.75rem] text-[#5C646D]">
-            Instant 1-click role login for demo walkthroughs
+            No account needed. Pick a role to try it.
           </p>
         </div>
         </div>
