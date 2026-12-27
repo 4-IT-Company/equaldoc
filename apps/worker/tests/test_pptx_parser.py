@@ -653,5 +653,10 @@ def test_lone_full_slide_picture_is_content_not_background():
 
     suggested = {i.page_number: i.suggested_decorative for i in result.issues if i.issue_type == "missing_alt"}
     assert suggested == {1: False, 2: True}
+    # The scanned slide's own item carries the picture, so it can be shown and its text read
+    picture, scan = (next(i for i in result.issues if i.page_number == 1 and i.issue_type == t)
+                     for t in ("missing_alt", "image_only_slide"))
+    assert scan.crop_image_base64 and scan.crop_image_base64 == picture.crop_image_base64
+    assert scan.image_sha256 == picture.image_sha256
     assert result.stats.suggested_decorative_images == 1
     assert result.stats.image_only_slides == 1

@@ -2253,6 +2253,13 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                             issue.quality_note = "; ".join(other_notes) or None
                             stats.suggested_decorative_images -= 1
                             decorative_issue_by_hash.pop(issue.image_sha256, None)
+                # The reviewer needs to see the scan, and its text is read from the same picture.
+                pictures = [
+                    i
+                    for i in issues
+                    if i.page_number == idx and i.issue_type == "missing_alt" and not i.suggested_decorative
+                ]
+                scan = pictures[0] if len(pictures) == 1 else None
                 issues.append(
                     IssueDraft(
                         element_id=f"s{idx}-image-only",
@@ -2261,6 +2268,8 @@ def inspect_pptx(file_bytes: bytes, document_id: str) -> InspectionResult:
                         wcag_ref="1.1.1",
                         extraction_origin="heuristic_candidate",
                         region_meta={"non_decorative_images": non_dec_pics_on_slide},
+                        image_sha256=scan.image_sha256 if scan else None,
+                        crop_image_base64=scan.crop_image_base64 if scan else None,
                         context_text=semantic_title_text or title_candidate or f"Slide {idx}",
                         confidence_score=1.0,
                     )
