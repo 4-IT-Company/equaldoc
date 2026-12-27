@@ -121,6 +121,7 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
           EqualDoc helps teaching assistants and peer volunteers turn lecture
           slides and PDFs into web pages that screen readers can read, with
           every equation checked by a person before it reaches students.
+          Equations can also carry the reasoning, step by step.
         </motion.p>
 
         {/* 4. Dual CTA Button Row with Tactile Spring Hover/Tap (0.36s) */}
@@ -148,7 +149,7 @@ function HeroSectionInner({ sampleIntegralMathMl }: HeroSectionClientProps) {
             transition={{ type: "spring", stiffness: 450, damping: 25 }}
           >
             <Link
-              href={ROUTES.documentRead("calc-2", "bab-4-integral")}
+              href={`${ROUTES.documentRead("calc-2", "bab-4-integral")}#reader-heading-calc4-eq-08`}
               className="inline-flex min-h-[3rem] min-w-[11.5rem] items-center justify-center rounded-[10px] border border-[#E2E0D8] bg-white px-[1.625rem] py-3 text-[0.875rem] font-semibold tracking-[-0.01em] text-[#16181A] shadow-[0_2px_6px_rgba(22,24,26,0.04)] transition-colors hover:border-[#CBC8BE] hover:bg-[#FAF9F6]"
             >
               See a sample lesson

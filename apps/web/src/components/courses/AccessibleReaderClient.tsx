@@ -2217,6 +2217,7 @@ export function AccessibleReaderClient({
                             <WalkthroughSteps
                               walkthrough={item.walkthrough}
                               slideNumber={item.slideNumber}
+                              headingId={`reader-heading-${item.id}`}
                             />
                           </div>
                         )}
