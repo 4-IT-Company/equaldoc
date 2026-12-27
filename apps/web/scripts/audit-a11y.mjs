@@ -230,21 +230,27 @@ async function main() {
       await client.runAxe("Accessible Reader Default (/courses/calc-2/read/...)")
     );
 
-    // Toggle High Contrast ON and dismiss Tour/Guide if any before auditing
+    // Same lesson in the most demanding Reading view, with its menu open
     await client.evalAsync(`
+      window.localStorage.setItem("equaldoc_reading_view", JSON.stringify({
+        size: "200", contrast: "dark", font: "atkinson", spacing: "wide"
+      }));
+    `);
+    await client.goto(`${BASE_URL}/courses/calc-2/read/bab-4-integral`);
+    const darkApplied = await client.evalAsync(`
       (() => {
-        const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-          b.textContent && b.textContent.includes("High Contrast")
-        );
-        if (btn && btn.getAttribute("aria-pressed") !== "true") btn.click();
+        document.querySelector('[data-tour="reader-display-controls"]').open = true;
+        return Boolean(document.querySelector('[data-contrast="dark"][data-size="200"]'));
       })()
     `);
+    if (!darkApplied) throw new Error("Reading view settings were not applied.");
     await new Promise((r) => setTimeout(r, 400));
     reports.push(
       await client.runAxe(
-        "Accessible Reader High Contrast (/courses/calc-2/read/...)"
+        "Accessible Reader White on Black, 200% (/courses/calc-2/read/...)"
       )
     );
+    await client.evalAsync(`window.localStorage.removeItem("equaldoc_reading_view")`);
 
     // Sign in via 1-Click Demo Lecturer so /courses, overview, review, flags, members render authenticated UI
     await client.goto(`${BASE_URL}/login`);
