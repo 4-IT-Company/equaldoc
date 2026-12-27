@@ -341,8 +341,13 @@ class VisionService:
         if not candidates:
             raise ValueError(f"Gemini returned empty candidates: {body}")
         text = candidates[0]["content"]["parts"][0]["text"]
-        # Only walkthrough replies are repaired: their prose never needs a \\n or \\t escape.
-        return json.loads(_escape_latex_backslashes(text) if task == "walkthrough" else text)
+        # Walkthrough replies are always repaired: their prose never needs a \\n or \\t escape.
+        if task != "walkthrough":
+            try:
+                return json.loads(text)
+            except json.JSONDecodeError:
+                pass  # usually single-backslash LaTeX; repair it rather than lose the draft
+        return json.loads(_escape_latex_backslashes(text))
 
     async def draft_alt_text(
         self, crop_data_uri: str, image_sha256: Optional[str], context_text: str
