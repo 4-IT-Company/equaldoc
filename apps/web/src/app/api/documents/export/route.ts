@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { createElement } from "react";
 import { ReaderFigureSvg } from "@/components/courses/ReaderFigureSvg";
+import { loadBundleFontCss } from "@/lib/bundle-fonts";
 import { embedPictures } from "@/lib/embed-pictures";
 import { buildAccessibleHtmlBundle } from "@/lib/html-bundle";
 import { canReviewAndEdit } from "@/lib/rbac";
@@ -104,6 +105,7 @@ export async function GET(request: Request) {
       publishedVersion: bundle.document.publishedVersion ?? 1,
       slides: bundle.slides,
       items: await embedPictures(bundle.items),
+      fontCss: await loadBundleFontCss(),
     });
     const fileSlug = sanitizeFileSlug(
       `${courseCode}-${bundle.document.title}`
@@ -178,6 +180,7 @@ export async function GET(request: Request) {
     slides,
     items: await embedPictures(items),
     drawings,
+    fontCss: await loadBundleFontCss(),
   });
   const fileSlug = sanitizeFileSlug(`${course.courseCode}-${doc.title}`);
   const version = doc.publishedVersion ?? 1;

@@ -2,6 +2,10 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  // The export route reads these fonts from disk, so they must ship with it
+  outputFileTracingIncludes: {
+    "/api/documents/export": ["./src/fonts/*.woff2"],
+  },
   // Keep temml server-side compatible and allow Supabase signed URL images
   images: {
     unoptimized: true,

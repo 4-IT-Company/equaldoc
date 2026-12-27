@@ -1,3 +1,4 @@
+import { READING_VIEW_GROUPS, READING_VIEW_STORAGE_KEY } from "@/lib/reading-view";
 import { describeItem, describeScan } from "@/lib/item-text";
 import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { summarizeFormulaStructure } from "@/lib/formula-risk";
@@ -28,6 +29,8 @@ export interface AccessibleHtmlBundleInput {
   items: readonly DocumentInspectionItem[];
   /** Inline SVG by item id, for sample figures that have no picture file. */
   drawings?: Readonly<Record<string, string>>;
+  /** @font-face rules with the fonts inside. Without them, the font choice is left out. */
+  fontCss?: string;
 }
 
 interface ParsedSlideTable {
@@ -79,7 +82,7 @@ function renderWalkthroughHtml(walkthrough: Walkthrough | null | undefined): str
         : step.latex.trim()
           ? `<code>${escapeHtml(step.latex)}</code>`
           : "";
-      return `<li><p>${escapeHtml(step.reason)}</p>${math}</li>`;
+      return `<li><p>${escapeHtml(step.reason)}</p>${math ? `<div class="eq-step-math">${math}</div>` : ""}</li>`;
     })
     .join("");
   const question = walkthrough?.question
@@ -245,6 +248,93 @@ function renderUnifiedBlockHtml(
   }
 }
 
+const READING_VIEW_CSS = `
+    .eq-reading-view { max-width: 56rem; margin: 0 auto 1.25rem; background: var(--eq-card); border: 1px solid var(--eq-border); border-radius: 14px; padding: 0.85rem 1.5rem; }
+    .eq-reading-view summary { cursor: pointer; font-weight: 700; color: var(--eq-teal); }
+    .eq-reading-view form { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 1rem; margin-top: 0.85rem; }
+    .eq-reading-view fieldset { border: 0; margin: 0; padding: 0; }
+    .eq-reading-view legend { font-weight: 700; padding: 0; }
+    .eq-reading-view label { display: flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; }
+    .eq-reading-view input { width: 1.25rem; height: 1.25rem; accent-color: var(--eq-teal); }
+    .eq-reading-view button { justify-self: start; align-self: end; font: inherit; font-weight: 600; min-height: 2.25rem; padding: 0.25rem 1rem; color: var(--eq-ink); background: var(--eq-card); border: 1px solid var(--eq-muted); border-radius: 9px; cursor: pointer; }
+    :root[data-contrast="light"] { --eq-bg: #FFFFFF; --eq-inset: #FFFFFF; --eq-ink: #000000; --eq-muted: #000000; --eq-border: #16181A; }
+    :root[data-contrast="dark"] { color-scheme: dark; --eq-bg: #000000; --eq-card: #000000; --eq-inset: #000000; --eq-ink: #FFFFFF; --eq-muted: #FFFFFF; --eq-border: #FFFFFF; --eq-teal: #8EE6F5; --eq-warn: #FFE066; }
+    @media screen {
+      :root[data-size="130"] .eq-shell { zoom: 1.3; }
+      :root[data-size="160"] .eq-shell { zoom: 1.6; }
+      :root[data-size="200"] .eq-shell { zoom: 2; }
+      @media (max-width: 40rem) {
+        :root:is([data-size="160"], [data-size="200"]) .eq-math-inline { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; }
+        :root:is([data-size="160"], [data-size="200"]) body { padding-inline: 0.5rem; }
+        :root:is([data-size="160"], [data-size="200"]) .eq-shell :is(.eq-header, .eq-toc, .eq-card) { padding-inline: 0.6rem; }
+      }
+    }
+    :root[data-font="atkinson"] { --eq-font: "Atkinson Hyperlegible"; }
+    :root[data-font="opendyslexic"] { --eq-font: "OpenDyslexic"; }
+    :root:is([data-font="atkinson"], [data-font="opendyslexic"]) :is(.eq-shell, .eq-shell .eq-badge, .eq-shell .eq-tag, .eq-shell .eq-header-meta) { font-family: var(--eq-font), system-ui, sans-serif; }
+    :root[data-spacing="wide"] .eq-shell :not(math, math *, code, pre) { letter-spacing: 0.12em; word-spacing: 0.24em; }
+    :root[data-spacing="wide"] .eq-shell :is(p, li, figcaption, td, th) { line-height: 2; }
+    .eq-shell math { letter-spacing: normal; word-spacing: normal; }`;
+
+// Runs in the page head, so a saved view is in place before the lesson is drawn.
+// The menu stays hidden without JavaScript; the lesson itself does not need it.
+const READING_VIEW_SCRIPT = `
+(function () {
+  var key = ${JSON.stringify(READING_VIEW_STORAGE_KEY)};
+  var groups = ${JSON.stringify(
+    Object.fromEntries(
+      READING_VIEW_GROUPS.map((g) => [g.name, g.options.map((o) => o.value)])
+    )
+  )};
+  var root = document.documentElement, view = {}, saved = {};
+  try { saved = Object(JSON.parse(localStorage.getItem(key) || "{}")); } catch (e) {}
+  function apply() { for (var name in groups) root.setAttribute("data-" + name, view[name]); }
+  for (var name in groups) view[name] = groups[name].indexOf(saved[name]) < 0 ? groups[name][0] : saved[name];
+  apply();
+  document.addEventListener("DOMContentLoaded", function () {
+    var menu = document.getElementById("reading-view"), form = menu.querySelector("form");
+    function show() { for (var name in groups) if (form.elements[name]) form.elements[name].value = view[name]; }
+    function save() { apply(); try { localStorage.setItem(key, JSON.stringify(view)); } catch (e) {} }
+    form.addEventListener("change", function (e) { view[e.target.name] = e.target.value; save(); });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      for (var name in groups) view[name] = groups[name][0];
+      show(); save();
+    });
+    menu.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && menu.open) { menu.open = false; menu.querySelector("summary").focus(); }
+    });
+    // A wide equation needs focus before the keyboard can scroll it sideways
+    function markWide() {
+      document.querySelectorAll(".eq-math-render, .eq-math-inline, .eq-step-math, .eq-latex-details pre").forEach(function (box) {
+        if (box.scrollWidth > box.clientWidth + 1) {
+          box.tabIndex = 0;
+          box.setAttribute("role", "group");
+          box.setAttribute("aria-label", box.tagName === "PRE" ? "LaTeX source, scrolls sideways" : "Wide equation, scrolls sideways");
+        } else ["tabindex", "role", "aria-label"].forEach(function (a) { box.removeAttribute(a); });
+      });
+    }
+    if (window.ResizeObserver) new ResizeObserver(markWide).observe(document.querySelector(".eq-shell"));
+    show();
+    menu.hidden = false;
+  });
+})();`;
+
+function readingViewMenuHtml(hasFonts: boolean): string {
+  const fieldsets = READING_VIEW_GROUPS.filter((g) => hasFonts || g.name !== "font")
+    .map(
+      (g) =>
+        `<fieldset><legend>${g.label}</legend>${g.options
+          .map(
+            (o) =>
+              `<label><input type="radio" name="${g.name}" value="${o.value}" />${o.label}</label>`
+          )
+          .join("")}</fieldset>`
+    )
+    .join("");
+  return `<details id="reading-view" class="eq-reading-view" hidden><summary>Reading view</summary><form>${fieldsets}<button type="submit">Reset</button></form></details>`;
+}
+
 export function buildAccessibleHtmlBundle(
   params: AccessibleHtmlBundleInput
 ): string {
@@ -396,6 +486,7 @@ export function buildAccessibleHtmlBundle(
     params.courseCode ? escapeHtml(params.courseCode) : null,
     escapeHtml(versionLabel),
   ].filter(Boolean);
+  const fontCss = params.fontCss ?? "";
   // Standards badge is visual-only: screen-reader users heard "WCAG" read as content.
   const standardsBadge = `<span aria-hidden="true"> &bull; Accessible version</span>`;
 
@@ -406,7 +497,8 @@ export function buildAccessibleHtmlBundle(
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
   <title>${escapeHtml(params.docTitle)} — EqualDoc Accessible Edition</title>
-  <style>
+  <script>${READING_VIEW_SCRIPT}</script>
+  <style>${fontCss}
     :root {
       color-scheme: light;
       --eq-bg: #F7F5F0;
@@ -416,6 +508,7 @@ export function buildAccessibleHtmlBundle(
       --eq-muted: #495057;
       --eq-border: #D4D1C9;
       --eq-teal: #0B5D6B;
+      --eq-warn: #92400E;
     }
     * { box-sizing: border-box; }
     body {
@@ -433,7 +526,7 @@ export function buildAccessibleHtmlBundle(
       left: 1rem;
       top: -4rem;
       background: var(--eq-teal);
-      color: #FFFFFF;
+      color: var(--eq-card);
       padding: 0.625rem 1rem;
       border-radius: 8px;
       font-weight: 700;
@@ -456,7 +549,7 @@ export function buildAccessibleHtmlBundle(
     .eq-toc ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.35rem; }
     .eq-toc a { color: var(--eq-teal); font-weight: 600; text-decoration-thickness: 1.5px; }
     .eq-meta { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
-    .eq-badge { background: var(--eq-ink); color: #FFFFFF; padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 700; }
+    .eq-badge { background: var(--eq-ink); color: var(--eq-card); padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 700; }
     .eq-tag { background: var(--eq-inset); border: 1px solid var(--eq-border); color: var(--eq-muted); padding: 0.15rem 0.55rem; border-radius: 6px; font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 600; }
     .eq-card h2 { margin: 0.25rem 0 0.5rem; font-size: 1.25rem; }
     .eq-subheading { margin: 1rem 0 0.35rem; font-size: 1.05rem; color: var(--eq-ink); }
@@ -476,7 +569,7 @@ export function buildAccessibleHtmlBundle(
     .eq-long-desc { margin-top: 0.5rem; }
     .eq-long-desc ul { margin: 0.4rem 0 0; padding-left: 1.25rem; }
     .eq-table-card { margin-top: 0.75rem; border: 1px solid var(--eq-border); border-radius: 10px; }
-    .eq-unchecked { margin: 0.6rem 0 0; font-weight: 700; color: #92400E; }
+    .eq-unchecked { margin: 0.6rem 0 0; font-weight: 700; color: var(--eq-warn); }
     .eq-context { margin: 0 0 0.75rem; color: var(--eq-muted); }
     .eq-figure > .eq-context { margin: 0; padding: 0.75rem 1rem 0; }
     .equadoc-math-block, .eq-figure {
@@ -489,14 +582,15 @@ export function buildAccessibleHtmlBundle(
     .eq-picture { padding: 1rem; text-align: center; background: #FFFFFF; border-bottom: 1px solid var(--eq-border); }
     .eq-picture img, .eq-picture svg { width: auto; max-width: 100%; max-height: 24rem; }
     .eq-picture svg { width: 26rem; }
-    .eq-math-render { padding: 1.25rem 1rem; text-align: center; background: #FFFFFF; border-bottom: 1px solid var(--eq-border); overflow-x: auto; font-size: 1.15rem; }
+    .eq-math-render { padding: 1.25rem 1rem; text-align: center; background: var(--eq-card); border-bottom: 1px solid var(--eq-border); overflow-x: auto; font-size: 1.15rem; }
     .eq-spoken, .eq-alt-caption { margin: 0; padding: 0.875rem 1rem; font-size: 0.95rem; }
     .eq-spoken p { margin: 0; }
     .eq-structure { margin-top: 0.5rem !important; padding-top: 0.5rem; border-top: 1px solid var(--eq-border); color: var(--eq-ink); }
     .eq-latex-details { margin-top: 0.65rem; font-size: 0.875rem; }
     .eq-latex-details summary { cursor: pointer; font-weight: 600; color: var(--eq-teal); }
+    .eq-step-math { overflow-x: auto; overflow-y: hidden; padding-block: 0.25rem; }
     .eq-latex-details pre { background: var(--eq-inset); border: 1px solid var(--eq-border); border-radius: 8px; padding: 0.75rem; overflow-x: auto; }
-    .eq-table-wrap { overflow-x: auto; border-top: 1px solid var(--eq-border); background: #FFFFFF; }
+    .eq-table-wrap { overflow-x: auto; border-top: 1px solid var(--eq-border); background: var(--eq-card); }
     .equadoc-data-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
     .equadoc-data-table caption { padding: 0.65rem 1rem; font-weight: 700; text-align: left; background: var(--eq-inset); border-bottom: 1px solid var(--eq-border); }
     .equadoc-data-table th, .equadoc-data-table td { padding: 0.6rem 1rem; border-bottom: 1px solid var(--eq-border); }
@@ -504,19 +598,22 @@ export function buildAccessibleHtmlBundle(
     @media (prefers-contrast: more) {
       :root { --eq-bg: #FFFFFF; --eq-ink: #000000; --eq-muted: #000000; --eq-border: #16181A; }
     }
+${READING_VIEW_CSS}
     @media (forced-colors: active) {
       .eq-badge, .eq-tag { border: 1px solid CanvasText; }
       :focus-visible { outline-color: Highlight; }
     }
     @media print {
-      body { background: #FFFFFF; color: #000000; padding: 0; }
-      .skip-link, .eq-latex-details:not(.eq-walkthrough) { display: none; }
+      :root:root { color-scheme: light; --eq-bg: #FFFFFF; --eq-card: #FFFFFF; --eq-inset: #FFFFFF; --eq-ink: #000000; --eq-muted: #000000; --eq-border: #999999; --eq-teal: #0B5D6B; --eq-warn: #92400E; }
+      body { padding: 0; }
+      .eq-reading-view, .skip-link, .eq-latex-details:not(.eq-walkthrough) { display: none; }
       .eq-card { break-inside: avoid; border-color: #999999; }
     }
   </style>
 </head>
 <body>
   <a href="#main-content" class="skip-link">Skip to lecture content</a>
+  ${readingViewMenuHtml(Boolean(fontCss))}
   <div class="eq-shell">
     <header class="eq-header">
       <p class="eq-header-meta">${metaParts.join(" &bull; ")}${standardsBadge}</p>
