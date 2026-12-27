@@ -26,6 +26,13 @@ import httpx
 from config import Settings, settings as default_settings
 from schemas import IssueDraft
 
+# NVDA skips "-" and "^" in ordinary text at its default settings, so "4 - x^2" is heard as "4 x 2".
+WORDS_FOR_MATH = (
+    'In "{fields}", write maths in words in the same language: "4 minus x squared" or '
+    '"4 minus x kuadrat", never "4 - x^2" or "4 - x squared". '
+    'Never use "-" as a minus sign or "^" there: screen readers skip them.'
+)
+
 logger = logging.getLogger("equadoc-worker.vision")
 
 
@@ -388,7 +395,8 @@ class VisionService:
                 'For "decorative", set "alt_text" to an empty string.\n'
                 '- "is_formula_image": true ONLY if the image is purely a mathematical equation/formula.\n'
                 '- "latex": clean Temml-compatible LaTeX (no $ or $$ wrappers) if is_formula_image is true, else null.\n'
-                '- "confidence": float between 0.0 and 1.0.'
+                '- "confidence": float between 0.0 and 1.0.\n'
+                + WORDS_FOR_MATH.format(fields='alt_text" and "long_description')
             )
             result = await self._call_gemini_json(prompt, crop_data_uri, task="alt_text")
             if result.get("latex"):
@@ -480,12 +488,13 @@ class VisionService:
                 f"Context: {context_text or 'lecture page'}\n"
                 "Return strict JSON with keys:\n"
                 '- "text_blocks": list of {"type": "heading"|"paragraph"|"list_item"|"formula", "text": string} '
-                "in reading order, transcribed verbatim in the original language; for formulas put LaTeX "
-                "(no $ wrappers) in text.\n"
+                "in reading order, transcribed verbatim in the original language except for maths symbols; "
+                "for formulas put LaTeX (no $ wrappers) in text.\n"
                 '- "alt_text": one sentence (max 150 characters) summarising the page.\n'
                 '- "has_formula": boolean.\n'
                 '- "latex": the main displayed formula as LaTeX if any, else null.\n'
-                '- "confidence": float 0.0-1.0.'
+                '- "confidence": float 0.0-1.0.\n'
+                + WORDS_FOR_MATH.format(fields='alt_text" and in the "text" of every block except "formula')
             )
             result = await self._call_gemini_json(prompt, page_data_uri, task="page_ocr")
             blocks = result.get("text_blocks")
@@ -602,6 +611,7 @@ class VisionService:
             "what changes and why, and 'latex', the expression for that step without $ signs.\n"
             "Use only what the equation and context support. If they do not support a derivation, "
             "explain the parts of the equation instead. Do not invent data.\n"
+            + WORDS_FOR_MATH.format(fields="reason") + "\n"
             "Return strict JSON: {\"steps\": [{\"reason\": string, \"latex\": string}]}."
         )
         res = await self._call_gemini_json(prompt, None, task="walkthrough")
