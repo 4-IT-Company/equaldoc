@@ -1,17 +1,19 @@
 """
 Seeded-error reviewer test: uploads the synthetic sample deck and plants 5 mistakes in its 11 equation drafts.
 
-    python seed.py --base https://equaldoc.vercel.app --deck ../../apps/web/samples/synthetic_stem_demo.pptx
+    python seed.py
 
-Prints the review link. The answer key goes to answer_key.json (git-ignored); keep it from the reviewer.
+Needs the offline copy and the worker running (see README.md). It refuses any address that is not on this computer.
+Run it once per reviewer: each run adds a fresh deck and prints its review link.
+The answer key goes to answer_key.json (git-ignored); keep it from the reviewer.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import uuid
 from pathlib import Path
+from urllib.parse import urlparse
 
 import requests
 
@@ -23,14 +25,16 @@ ERRORS = [
     ("swapped fraction", r"\frac{1+k \phi (n)}{e}", r"\frac{e}{1+k \phi (n)}"),
     ("wrong index", r"a_{21}", r"a_{12}"),
 ]
+DECK = Path(__file__).resolve().parents[2] / "apps/web/samples/synthetic_stem_demo.pptx"
 PPTX = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", required=True)
-    ap.add_argument("--deck", required=True)
+    ap.add_argument("--base", default="http://localhost:3000")
     args = ap.parse_args()
+    if urlparse(args.base).hostname not in ("localhost", "127.0.0.1"):
+        raise SystemExit("Refusing: planted mistakes must stay on this computer, not on a site students or judges open.")
     s, base = requests.Session(), args.base.rstrip("/")
 
     def post(path: str, body: dict) -> dict:
@@ -39,13 +43,19 @@ def main() -> None:
         return r.json()
 
     post("/api/auth/demo-login", {"role": "assistant"})
-    courses = s.get(base + "/api/workspace", timeout=60).json()["state"]["customCourses"]
-    course = next(c["id"] for c in courses if c["courseCode"] == "MA1201")
-    data, doc, name = Path(args.deck).read_bytes(), str(uuid.uuid4()), "reviewer_test.pptx"
-    up = post("/api/documents/upload-url", {"courseId": course, "documentId": doc, "fileName": name, "fileSize": len(data)})
-    requests.put(up["signedUrl"], data=data, headers={"content-type": PPTX}, timeout=120).raise_for_status()
-    res = post("/api/documents/inspect", {"courseId": course, "documentId": up["documentId"], "storagePath": up["storagePath"],
-                                          "fileName": name, "title": "Reviewer Test"})
+    if s.get(base + "/api/health", timeout=60).json()["supabaseConfigured"]:
+        raise SystemExit("Refusing: this copy is connected to the live database. Start it offline (see README.md).")
+
+    def courses() -> list:
+        return s.get(base + "/api/workspace", timeout=60).json()["state"]["customCourses"]
+
+    if not any(c["courseCode"] == "MA1201" for c in courses()):
+        post("/api/workspace/demo", {})
+    course = next(c["id"] for c in courses() if c["courseCode"] == "MA1201")
+    r = s.post(base + "/api/documents/inspect", timeout=300, data={"courseId": course, "title": "Reviewer Test"},
+               files={"file": ("reviewer_test.pptx", DECK.read_bytes(), PPTX)})
+    r.raise_for_status()
+    res = r.json()
     formulas = [i for i in res["items"] if i["issueType"].startswith("formula")]
     key = []
     for kind, good, bad in ERRORS:
