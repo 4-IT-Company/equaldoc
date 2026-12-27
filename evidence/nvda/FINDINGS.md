@@ -31,7 +31,7 @@ NVDA 2026.3 with its built-in MathCAT 0.7.2, Chrome, Windows 11, default Windows
 
 ## Fixes
 
-Checked again with NVDA on a local build (`after-lesson-read.txt`, `after-shortcuts.txt`). Not yet deployed.
+Checked again with NVDA on a local build (`after-lesson-read.txt`, `after-shortcuts.txt`), then deployed on 26 December 2026.
 
 | # | Result |
 | --- | --- |

@@ -9,11 +9,10 @@
 Run everything on your own computer. The script refuses any other address, so planted mistakes never reach the live site.
 
 1. Start the worker, following the main README, with `VISION_PROVIDER=mock`. No AI quota is used.
-2. If `apps/web/.data` exists, rename it to keep it. Then start the web app with no database, in PowerShell from `apps/web`:
+2. If `apps/web/.data` exists, rename it to keep it. Then start the web app with no database, in Bash (Git Bash on Windows) from `apps/web`. Windows PowerShell removes a variable set to `""`, so the app would read `.env.local` and connect to the real database:
 
-   ```powershell
-   $env:NEXT_PUBLIC_SUPABASE_URL=""; $env:NEXT_PUBLIC_SUPABASE_ANON_KEY=""; $env:SUPABASE_SERVICE_ROLE_KEY=""; $env:FASTAPI_WORKER_URL="http://127.0.0.1:8000"
-   npm run dev
+   ```bash
+   NEXT_PUBLIC_SUPABASE_URL= NEXT_PUBLIC_SUPABASE_ANON_KEY= SUPABASE_SERVICE_ROLE_KEY= FASTAPI_WORKER_URL=http://127.0.0.1:8000 npm run dev
    ```
 
 ## For each reviewer
