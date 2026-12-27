@@ -1,5 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { createElement } from "react";
+import { ReaderFigureSvg } from "@/components/courses/ReaderFigureSvg";
+import { embedPictures } from "@/lib/embed-pictures";
 import { buildAccessibleHtmlBundle } from "@/lib/html-bundle";
 import { canReviewAndEdit } from "@/lib/rbac";
 import {
@@ -100,7 +103,7 @@ export async function GET(request: Request) {
       docTitle: bundle.document.title,
       publishedVersion: bundle.document.publishedVersion ?? 1,
       slides: bundle.slides,
-      items: bundle.items,
+      items: await embedPictures(bundle.items),
     });
     const fileSlug = sanitizeFileSlug(
       `${courseCode}-${bundle.document.title}`
@@ -149,12 +152,32 @@ export async function GET(request: Request) {
     getServerInspectionItems(doc.id),
   ]);
 
+  // Next.js does not allow a static import of react-dom/server here.
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const drawings = isPublicShowcase
+    ? Object.fromEntries(
+        items
+          .filter((item) => item.issueType === "missing_alt")
+          .map((item) => [
+            item.id,
+            renderToStaticMarkup(
+              createElement(ReaderFigureSvg, {
+                courseId: course.id,
+                itemId: item.id,
+                label: `Figure on slide ${item.slideNumber}`,
+              })
+            ),
+          ])
+      )
+    : undefined;
+
   const html = buildAccessibleHtmlBundle({
     courseCode: course.courseCode,
     docTitle: doc.title,
     publishedVersion: doc.publishedVersion ?? 1,
     slides,
-    items,
+    items: await embedPictures(items),
+    drawings,
   });
   const fileSlug = sanitizeFileSlug(`${course.courseCode}-${doc.title}`);
   const version = doc.publishedVersion ?? 1;

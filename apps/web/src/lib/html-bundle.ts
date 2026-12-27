@@ -26,6 +26,8 @@ export interface AccessibleHtmlBundleInput {
   publishedVersion?: number;
   slides?: readonly SlideDocument[];
   items: readonly DocumentInspectionItem[];
+  /** Inline SVG by item id, for sample figures that have no picture file. */
+  drawings?: Readonly<Record<string, string>>;
 }
 
 interface ParsedSlideTable {
@@ -94,6 +96,17 @@ function uncheckedNoteHtml(item: DocumentInspectionItem, subject = "The next ite
     : `<p class="eq-unchecked">${subject} not checked yet by a person.</p>`;
 }
 
+/** Only pictures already inside the item: a link would expire or need a connection. */
+function renderPictureHtml(
+  item: DocumentInspectionItem,
+  drawings: AccessibleHtmlBundleInput["drawings"]
+): string {
+  const picture = item.cropImageBase64?.startsWith("data:image/")
+    ? `<img src="${escapeHtml(item.cropImageBase64)}" alt="Figure on slide ${item.slideNumber}" />`
+    : drawings?.[item.id];
+  return picture ? `<div class="eq-picture">${picture}</div>` : "";
+}
+
 function renderFormulaBundleHtml(
   latex: string,
   headingId: string,
@@ -159,7 +172,8 @@ function renderUnifiedBlockHtml(
   block: UnifiedReaderBlock,
   slideNumber: number,
   slideTitle: string,
-  headingId: string
+  headingId: string,
+  drawings: AccessibleHtmlBundleInput["drawings"]
 ): string {
   switch (block.kind) {
     case "subheading":
@@ -193,6 +207,7 @@ function renderUnifiedBlockHtml(
               .join("")}</ul></details>`
           : "";
       return `${uncheckedNoteHtml(item)}<figure class="eq-figure">
+        ${renderPictureHtml(item, drawings)}
         ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
         <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}${longDescHtml}</figcaption>
         ${tableHtml}
@@ -225,7 +240,7 @@ function renderUnifiedBlockHtml(
               .join("\n")}</div>`
           : "";
       if (block.pictureShown && ocrHtml) return `${uncheckedNoteHtml(item)}${ocrHtml}`;
-      return `${uncheckedNoteHtml(item)}${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeScan(item))}</figcaption></figure>`;
+      return `${uncheckedNoteHtml(item)}${ocrHtml}<figure class="eq-figure">${block.pictureShown ? "" : renderPictureHtml(item, drawings)}<figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeScan(item))}</figcaption></figure>`;
     }
   }
 }
@@ -265,7 +280,7 @@ export function buildAccessibleHtmlBundle(
           slide.blocks.length > 0
             ? slide.blocks
                 .map((b) =>
-                  renderUnifiedBlockHtml(b, slide.slideNumber, slide.title, headingId)
+                  renderUnifiedBlockHtml(b, slide.slideNumber, slide.title, headingId, params.drawings)
                 )
                 .join("\n")
             : `<p class="eq-para eq-muted">Heading-only or divider slide.</p>`;
@@ -348,6 +363,7 @@ export function buildAccessibleHtmlBundle(
   ${heading}
   ${uncheckedNoteHtml(item)}
   <figure class="eq-figure">
+    ${renderPictureHtml(item, params.drawings)}
     ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
     <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}</figcaption>
     ${tableHtml}
@@ -462,6 +478,7 @@ export function buildAccessibleHtmlBundle(
     .eq-table-card { margin-top: 0.75rem; border: 1px solid var(--eq-border); border-radius: 10px; }
     .eq-unchecked { margin: 0.6rem 0 0; font-weight: 700; color: #92400E; }
     .eq-context { margin: 0 0 0.75rem; color: var(--eq-muted); }
+    .eq-figure > .eq-context { margin: 0; padding: 0.75rem 1rem 0; }
     .equadoc-math-block, .eq-figure {
       margin: 0.75rem 0;
       border: 1px solid var(--eq-border);
@@ -469,6 +486,9 @@ export function buildAccessibleHtmlBundle(
       background: var(--eq-inset);
       overflow: hidden;
     }
+    .eq-picture { padding: 1rem; text-align: center; background: #FFFFFF; border-bottom: 1px solid var(--eq-border); }
+    .eq-picture img, .eq-picture svg { width: auto; max-width: 100%; max-height: 24rem; }
+    .eq-picture svg { width: 26rem; }
     .eq-math-render { padding: 1.25rem 1rem; text-align: center; background: #FFFFFF; border-bottom: 1px solid var(--eq-border); overflow-x: auto; font-size: 1.15rem; }
     .eq-spoken, .eq-alt-caption { margin: 0; padding: 0.875rem 1rem; font-size: 0.95rem; }
     .eq-spoken p { margin: 0; }
