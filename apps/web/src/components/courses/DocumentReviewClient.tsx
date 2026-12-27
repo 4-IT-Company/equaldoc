@@ -1925,7 +1925,11 @@ export function DocumentReviewClient({
                             itemId: activeItem.id,
                             patch: {
                               walkthrough: steps.length
-                                ? { steps, approvedBy: approve ? session.user.full_name : null }
+                                ? {
+                                    ...activeItem.walkthrough,
+                                    steps,
+                                    approvedBy: approve ? session.user.full_name : null,
+                                  }
                                 : null,
                             },
                           });

@@ -9,6 +9,8 @@ export interface WalkthroughStep {
 
 export interface Walkthrough {
   steps: WalkthroughStep[];
+  /** Asked before the steps open, so the student thinks first. Approved with the steps. */
+  question?: string;
   /** Name of the reviewer who approved these exact steps; null while a draft. */
   approvedBy: string | null;
 }
@@ -18,7 +20,11 @@ export const MAX_WALKTHROUGH_STEPS = 12;
 /** Accepts stored or client-sent JSON; drops empty or oversized content. */
 export function normalizeWalkthrough(raw: unknown): Walkthrough | null {
   if (!raw || typeof raw !== "object") return null;
-  const { steps, approvedBy } = raw as { steps?: unknown; approvedBy?: unknown };
+  const { steps, approvedBy, question } = raw as {
+    steps?: unknown;
+    approvedBy?: unknown;
+    question?: unknown;
+  };
   if (!Array.isArray(steps)) return null;
   const clean = steps.slice(0, MAX_WALKTHROUGH_STEPS).flatMap((step) => {
     const { reason, latex } = (step ?? {}) as { reason?: unknown; latex?: unknown };
@@ -29,6 +35,9 @@ export function normalizeWalkthrough(raw: unknown): Walkthrough | null {
   if (clean.length === 0) return null;
   return {
     steps: clean,
+    ...(typeof question === "string" && question.trim()
+      ? { question: question.trim().slice(0, 300) }
+      : {}),
     approvedBy: typeof approvedBy === "string" && approvedBy.trim() ? approvedBy : null,
   };
 }

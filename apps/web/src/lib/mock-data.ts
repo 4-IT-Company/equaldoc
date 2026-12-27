@@ -762,6 +762,7 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
       verifiedBy: "Evan C.",
       walkthrough: {
         approvedBy: "Course Staff",
+        question: "Where does the area split, and why?",
         steps: [
           {
             reason: "The top edge of the region changes where the line y = 3x meets the curve y = 4 - x squared. That happens at x = 1, so the area is split there.",
