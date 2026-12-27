@@ -133,7 +133,19 @@ const REPORT_CATEGORIES: readonly {
   },
 ] as const;
 
-function ReaderFigureSvg({ courseId, label }: { courseId: string; label: string }) {
+function ReaderFigureSvg({
+  courseId,
+  itemId,
+  label,
+}: {
+  courseId: string;
+  itemId: string;
+  label: string;
+}) {
+  if (itemId === "calc4-fig-22") {
+    return <CylindricalShellFigure label={label} className="h-auto w-full max-w-[26rem]" />;
+  }
+
   if (courseId === "crypto-sec") {
     return (
       <svg
@@ -1523,7 +1535,7 @@ export function AccessibleReaderClient({
                                     className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
                                   />
                                 ) : (
-                                  <ReaderFigureSvg courseId={course.id} label={`Figure on slide ${slide.slideNumber}`} />
+                                  <ReaderFigureSvg courseId={course.id} itemId={item.id} label={`Figure on slide ${slide.slideNumber}`} />
                                 )}
                               </div>
                               )}
@@ -2132,7 +2144,7 @@ export function AccessibleReaderClient({
                                   className="max-h-[18rem] w-auto max-w-full rounded-[6px] object-contain"
                                 />
                               ) : (
-                                <ReaderFigureSvg courseId={course.id} label={`Figure on slide ${item.slideNumber}`} />
+                                <ReaderFigureSvg courseId={course.id} itemId={item.id} label={`Figure on slide ${item.slideNumber}`} />
                               )}
                             </div>
                             )}
