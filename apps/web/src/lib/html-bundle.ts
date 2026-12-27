@@ -80,7 +80,18 @@ function renderWalkthroughHtml(walkthrough: Walkthrough | null | undefined): str
       return `<li><p>${escapeHtml(step.reason)}</p>${math}</li>`;
     })
     .join("");
-  return `<details class="eq-latex-details eq-walkthrough"><summary>Step through this equation: ${steps.length} steps</summary><ol>${items}</ol></details>`;
+  const question = walkthrough?.question
+    ? `<p><strong>Think first: ${escapeHtml(walkthrough.question)}</strong></p>`
+    : "";
+  return `${question}<details class="eq-latex-details eq-walkthrough"><summary>Step through this equation: ${steps.length} steps</summary><ol>${items}</ol></details>`;
+}
+
+/** Says, in text every reader gets, that no person has checked this item. */
+function uncheckedNoteHtml(item: DocumentInspectionItem, subject = "The next item is"): string {
+  if (item.status === "verified") return "";
+  return item.status === "flagged_by_student"
+    ? `<p class="eq-unchecked">Flagged by a student for review.</p>`
+    : `<p class="eq-unchecked">${subject} not checked yet by a person.</p>`;
 }
 
 function renderFormulaBundleHtml(
@@ -166,7 +177,7 @@ function renderUnifiedBlockHtml(
       return `<div class="eq-table-wrap eq-table-card" tabindex="0" role="region" aria-label="${escapeHtml(`Structured data table from Slide ${slideNumber}: ${slideTitle}`)}">${html}</div>`;
     }
     case "formula_item":
-      return renderFormulaBundleHtml(block.item.latexOrText, headingId, block.item.walkthrough);
+      return `${uncheckedNoteHtml(block.item)}${renderFormulaBundleHtml(block.item.latexOrText, headingId, block.item.walkthrough)}`;
     case "clean_math":
       return renderFormulaBundleHtml(block.latex, headingId);
     case "visual_item": {
@@ -181,7 +192,7 @@ function renderUnifiedBlockHtml(
               .map((pt) => `<li>${escapeHtml(pt)}</li>`)
               .join("")}</ul></details>`
           : "";
-      return `<figure class="eq-figure">
+      return `${uncheckedNoteHtml(item)}<figure class="eq-figure">
         ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
         <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}${longDescHtml}</figcaption>
         ${tableHtml}
@@ -213,7 +224,7 @@ function renderUnifiedBlockHtml(
               })
               .join("\n")}</div>`
           : "";
-      return `${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeItem(item))}</figcaption></figure>`;
+      return `${uncheckedNoteHtml(item)}${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeItem(item))}</figcaption></figure>`;
     }
   }
 }
@@ -263,6 +274,7 @@ export function buildAccessibleHtmlBundle(
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${slide.slideNumber}</span></div>
   <h2 id="${headingId}">Slide ${slide.slideNumber}: ${escapeHtml(slide.title)}</h2>
+  ${slide.titleItem ? uncheckedNoteHtml(slide.titleItem, "This heading is") : ""}
   ${blocksHtml}
   ${notesHtml}
 </section>`;
@@ -310,6 +322,7 @@ export function buildAccessibleHtmlBundle(
           return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span></div>
   ${heading}
+  ${uncheckedNoteHtml(item)}
   ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
   ${renderFormulaBundleHtml(item.latexOrText, headingId, item.walkthrough)}
 </section>`;
@@ -319,6 +332,7 @@ export function buildAccessibleHtmlBundle(
           return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span></div>
   ${heading}
+  ${uncheckedNoteHtml(item)}
   <p class="eq-landmark">${escapeHtml(item.latexOrText)}</p>
 </section>`;
         }
@@ -331,6 +345,7 @@ export function buildAccessibleHtmlBundle(
         return `<section id="${sectionId}" aria-labelledby="${headingId}" class="eq-card">
   <div class="eq-meta" aria-hidden="true"><span class="eq-badge">Slide ${item.slideNumber}</span></div>
   ${heading}
+  ${uncheckedNoteHtml(item)}
   <figure class="eq-figure">
     ${item.contextCaption ? `<p class="eq-context">${escapeHtml(item.contextCaption)}</p>` : ""}
     <figcaption class="eq-alt-caption"><strong>Figure description:</strong> ${escapeHtml(describeItem(item))}</figcaption>
@@ -444,6 +459,7 @@ export function buildAccessibleHtmlBundle(
     .eq-long-desc { margin-top: 0.5rem; }
     .eq-long-desc ul { margin: 0.4rem 0 0; padding-left: 1.25rem; }
     .eq-table-card { margin-top: 0.75rem; border: 1px solid var(--eq-border); border-radius: 10px; }
+    .eq-unchecked { margin: 0.6rem 0 0; font-weight: 700; color: #92400E; }
     .eq-context { margin: 0 0 0.75rem; color: var(--eq-muted); }
     .equadoc-math-block, .eq-figure {
       margin: 0.75rem 0;

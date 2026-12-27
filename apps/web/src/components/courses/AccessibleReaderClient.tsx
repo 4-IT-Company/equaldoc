@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardEdit,
-  Clock,
   Contrast,
   Copy,
   Download,
@@ -33,6 +32,8 @@ import {
   X,
 } from "lucide-react";
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
+import { CylindricalShellFigure } from "@/components/courses/CylindricalShellFigure";
+import { ItemStatusBadge } from "@/components/courses/ItemStatusBadge";
 import { describeItem, getItemKindLabel } from "@/lib/item-text";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
@@ -292,6 +293,7 @@ export function AccessibleReaderClient({
         .sort((a, b) => a.slideNumber - b.slideNumber),
     [allItems]
   );
+  const uncheckedCount = items.filter((item) => item.status !== "verified").length;
   const parsedSlides = useMemo(
     () => selectSlidesByDocId(workspaceState, doc.id, initialSlides),
     [workspaceState, doc.id, initialSlides]
@@ -1140,10 +1142,10 @@ export function AccessibleReaderClient({
                   <span className="rounded-[7px] bg-[#FAF9F5] px-2.5 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                     {doc.weekLabel}
                   </span>
-                  {(isPublicShowcase || doc.status === "published") && (
+                  {(isPublicShowcase || doc.status === "published") && uncheckedCount === 0 && (
                     <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
                       <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                      <span aria-hidden="true">Checked for accessibility</span>
+                      <span aria-hidden="true">Checked by a person</span>
                     </span>
                   )}
                 </div>
@@ -1163,6 +1165,13 @@ export function AccessibleReaderClient({
                   {doc.equationsTotal === 1 ? "equation" : "equations"} &bull; {doc.imagesTotal}{" "}
                   {doc.imagesTotal === 1 ? "image" : "images"}
                 </p>
+                {uncheckedCount > 0 && (
+                  <p className="mt-2 text-[0.875rem] font-semibold text-[#92400E]">
+                    {uncheckedCount === 1
+                      ? "1 item in this lesson is not checked yet. It is marked where it appears."
+                      : `${uncheckedCount} items in this lesson are not checked yet. Each one is marked where it appears.`}
+                  </p>
+                )}
               </header>
 
               {/* 2. Sequential Semantic Slide Sections (Full-Slide Mode or Legacy Item Fallback) */}
@@ -1188,23 +1197,7 @@ export function AccessibleReaderClient({
                                 <Sigma aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                                 <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                               </span>
-                              {item.status === "verified" ? (
-                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
-                                  <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                                  <span aria-hidden="true">Verified</span>
-                                </span>
-                              ) : item.status === "flagged_by_student" ? (
-                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
-                                  <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                                  <span aria-hidden="true">Flagged</span>
-                                  <span className="sr-only">Flagged by a student for review.</span>
-                                </span>
-                              ) : (
-                                <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
-                                  <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                                  <span aria-hidden="true">Draft</span>
-                                </span>
-                              )}
+                              <ItemStatusBadge status={item.status} />
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
@@ -1498,23 +1491,7 @@ export function AccessibleReaderClient({
                                   )}
                                   <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                                 </span>
-                                {item.status === "verified" ? (
-                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
-                                    <CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />
-                                    <span aria-hidden="true">Verified</span>
-                                  </span>
-                                ) : item.status === "flagged_by_student" ? (
-                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
-                                    <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                                    <span aria-hidden="true">Flagged</span>
-                                    <span className="sr-only">Flagged by a student for review.</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
-                                    <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                                    <span aria-hidden="true">Draft</span>
-                                  </span>
-                                )}
+                                <ItemStatusBadge status={item.status} />
                               </div>
 
                               {!isPublicShowcase && (
@@ -1675,10 +1652,13 @@ export function AccessibleReaderClient({
                         return (
                           <div key={block.id} className="mt-4 space-y-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-1.5">
                               <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                                 <ImageIcon aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
                                 <span aria-hidden="true">Scanned page</span>
                               </span>
+                              <ItemStatusBadge status={item.status} />
+                              </div>
                               {!isPublicShowcase && (
                                 <button
                                   type="button"
@@ -1848,6 +1828,11 @@ export function AccessibleReaderClient({
                               <span aria-hidden="true">Accessible Slide</span>
                             </span>
                           )}
+                          {slide.titleItem &&
+                            slide.titleItem.status !== "verified" &&
+                            slide.titleItem.status !== "flagged_by_student" && (
+                              <ItemStatusBadge status={slide.titleItem.status} subject="Heading" />
+                            )}
                           {slide.hasTable && (
                             <span className="inline-flex items-center gap-1 rounded-[7px] border border-[#E4E2DC] bg-[#FAF9F5] px-2 py-0.5 font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                               <Table2 aria-hidden="true" className="h-3.5 w-3.5 text-[#0B5D6B]" />
@@ -1986,26 +1971,7 @@ export function AccessibleReaderClient({
                               <span aria-hidden="true">{getItemKindLabel(item.issueType)}</span>
                             </span>
 
-                            {item.status === "verified" ? (
-                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#ECFDF5] px-2 py-0.5 text-[0.75rem] font-semibold text-[#0A5C44]">
-                                <CheckCircle2
-                                  aria-hidden="true"
-                                  className="h-3.5 w-3.5"
-                                />
-                                <span aria-hidden="true">Verified</span>
-                              </span>
-                            ) : item.status === "flagged_by_student" ? (
-                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF2F2] px-2 py-0.5 text-[0.75rem] font-semibold text-[#991B1B]">
-                                <Flag aria-hidden="true" className="h-3.5 w-3.5" />
-                                <span aria-hidden="true">Flagged</span>
-                                <span className="sr-only">Flagged by a student for review.</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 rounded-[7px] bg-[#FEF3C7] px-2 py-0.5 text-[0.75rem] font-semibold text-[#92400E]">
-                                <Clock aria-hidden="true" className="h-3.5 w-3.5" />
-                                <span aria-hidden="true">Draft</span>
-                              </span>
-                            )}
+                            <ItemStatusBadge status={item.status} />
                           </div>
 
                           {/* Accessible Action Buttons (Disambiguated per Slide for WCAG 4.1.2 & 2.5.3) */}
