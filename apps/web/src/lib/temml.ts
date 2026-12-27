@@ -120,15 +120,13 @@ export function buildMathCatSpeechPreview(latex: string): string {
     .replace(/_([a-zA-Z0-9])\^\*/g, " sub $1 star ")
     .replace(/([a-zA-Z0-9])\^\*/g, "$1 star ")
     .replace(/_([a-zA-Z0-9])/g, " sub $1 ")
-    .replace(/\^([a-zA-Z0-9])/g, " to the power of $1 ")
-    .replace(/\\sqrt\{([^{}]+)\}/g, " square root of $1, end root ");
+    .replace(/\^([a-zA-Z0-9])/g, " to the power of $1 ");
 
-  // Resolve innermost \frac{num}{den} passes cleanly even when nested or beside symbols
-  for (let pass = 0; pass < 3; pass += 1) {
-    cleaned = cleaned.replace(
-      /\\frac\{([^{}]+)\}\{([^{}]+)\}/g,
-      "($1) over ($2)"
-    );
+  // Innermost first, so a fraction inside a root is resolved before the root itself
+  for (let pass = 0; pass < 4; pass += 1) {
+    cleaned = cleaned
+      .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1) over ($2)")
+      .replace(/\\sqrt\{([^{}]+)\}/g, " square root of $1, end root ");
   }
 
   cleaned = cleaned
@@ -139,6 +137,7 @@ export function buildMathCatSpeechPreview(latex: string): string {
     .replace(/\\/g, "")
     .replace(/=/g, " equals ")
     .replace(/\+/g, " plus ")
+    .replace(/-/g, " minus ")
     .replace(/\s+/g, " ")
     .replace(/\( /g, "(")
     .replace(/ ([),])/g, "$1")
