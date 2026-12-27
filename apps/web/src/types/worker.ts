@@ -1,6 +1,5 @@
 /**
- * TypeScript contracts aligned 1:1 with equadoc/apps/worker/schemas.py
- * (See docs/handoff/DEV_B_TO_DEV_A.md Section 4).
+ * TypeScript contracts aligned 1:1 with apps/worker/schemas.py.
  */
 
 import type { ChartTableData, IssueType, WcagRef } from "@/types/database";
