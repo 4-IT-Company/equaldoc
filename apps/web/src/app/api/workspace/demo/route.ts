@@ -237,7 +237,7 @@ export async function POST() {
           pendingVisualSeen += 1;
           return {
             ...item,
-            latexOrText: item.latexOrText.includes("awaiting description")
+            latexOrText: !item.latexOrText
               ? `Diagram on Slide ${item.slideNumber} showing coordinate curves awaiting final review.`
               : item.latexOrText,
             status: "pending_review" as const,
@@ -246,7 +246,7 @@ export async function POST() {
 
         return {
           ...item,
-          latexOrText: item.latexOrText.includes("awaiting description")
+          latexOrText: !item.latexOrText
             ? slideSpecificAltText(item)
             : item.latexOrText,
           status: "verified" as const,
@@ -274,7 +274,7 @@ export async function POST() {
         }
         return {
           ...item,
-          latexOrText: item.latexOrText.includes("awaiting description")
+          latexOrText: !item.latexOrText
             ? slideSpecificAltText(item)
             : item.latexOrText,
           status: "verified" as const,

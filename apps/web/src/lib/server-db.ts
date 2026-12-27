@@ -1,3 +1,4 @@
+import { ORNAMENT_DRAFT } from "@/lib/item-text";
 import { hasUncheckedEquation } from "@/lib/publish-check";
 import fs from "node:fs";
 import { cleanMathCaption } from "@/lib/inline-math";
@@ -438,16 +439,14 @@ export function mapWorkerIssueToItem(params: {
     latexOrText =
       issue.draft_heading || slide?.title_candidate || `Slide ${issue.page_number} Title`;
   } else if (issue.issue_type === "image_only_slide") {
-    latexOrText =
-      rawOcrText ||
-      issue.draft_alt_text ||
-      `Scanned page on Slide ${issue.page_number} awaiting review.`;
+    // No draft means empty, never a placeholder that could be verified as if it were a description
+    latexOrText = rawOcrText || issue.draft_alt_text || "";
   } else {
     latexOrText =
       issue.draft_alt_text ||
       (suggestedDecorative
-        ? "Repeated decorative graphic or slide template element."
-        : `Technical visual on Slide ${issue.page_number} awaiting description.`);
+        ? ORNAMENT_DRAFT
+        : "");
   }
 
   const contextCaption =

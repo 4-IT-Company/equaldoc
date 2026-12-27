@@ -44,6 +44,7 @@ import {
   useWorkspaceReducedMotion,
 } from "@/components/ui/workspace-motion";
 import { UncheckedBeforePublish } from "@/components/courses/UncheckedBeforePublish";
+import { ORNAMENT_DRAFT } from "@/lib/item-text";
 import { hasUncheckedEquation } from "@/lib/publish-check";
 import { ScanTextPreview } from "@/components/courses/ScanTextPreview";
 import { scanBlocksFromText } from "@/lib/scan-text";
@@ -609,6 +610,9 @@ export function DocumentReviewClient({
         status: "verified" as const,
         verifiedBy: session.user.full_name,
         flagNote: undefined,
+        ...(activeItem.suggestedDecorative && trimmed === ORNAMENT_DRAFT
+          ? { isDecorative: true }
+          : {}),
         ...(chartTableById[activeItem.id] !== undefined || activeChartTable
           ? { chartTable: activeChartTable }
           : {}),
@@ -1053,7 +1057,7 @@ export function DocumentReviewClient({
                         <span>
                           {isPublishing
                             ? "Checking..."
-                            : `Re-Publish Locked (${counts.blockingFormulas} Eq.)`}
+                            : `Re-Publish Locked (${counts.blockingFormulas} left)`}
                         </span>
                       </>
                     ) : (
@@ -1095,7 +1099,7 @@ export function DocumentReviewClient({
                     <span>
                       {isPublishing
                         ? "Checking..."
-                        : `Publish Locked (${counts.blockingFormulas} Eq.)`}
+                        : `Publish Locked (${counts.blockingFormulas} left)`}
                     </span>
                   </>
                 ) : (
@@ -1114,13 +1118,15 @@ export function DocumentReviewClient({
         </header>
 
         {allowPublish && (
-          <UncheckedBeforePublish
-            courseId={course.id}
-            docId={doc.id}
-            items={items}
-            published={doc.status === "published"}
-            className="mt-3"
-          />
+          <div className="bg-[#FAF9F5] px-4 pt-3 empty:hidden lg:px-6">
+            <UncheckedBeforePublish
+              courseId={course.id}
+              docId={doc.id}
+              items={items}
+              published={doc.status === "published"}
+              className="mx-auto w-full max-w-[76rem]"
+            />
+          </div>
         )}
 
         {/* Compact Queue Control Strip */}
