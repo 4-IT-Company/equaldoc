@@ -33,6 +33,12 @@ WORDS_FOR_MATH = (
     'Never use "-" as a minus sign or "^" there: screen readers skip them.'
 )
 
+# A context such as "Slide 11" has no language, and the model then sometimes guessed Indonesian.
+SLIDE_LANGUAGE = (
+    "Write every description in the language of the context. If the context has no clear language, such as "
+    '"Slide 11", use the language of the words in the image. If that is unclear too, use English.\n'
+)
+
 logger = logging.getLogger("equadoc-worker.vision")
 
 
@@ -121,7 +127,7 @@ def vision_error_code(exc: BaseException) -> str:
     return type(exc).__name__
 
 
-ALT_TEXT_TASK = "alt_text_v2"  # v2: figure_kind may be "decorative"
+ALT_TEXT_TASK = "alt_text_v3"  # v3: maths in words, explicit language
 CHART_TYPES = {"bar", "line", "pie", "scatter", "other"}
 _NUMBER_RE = re.compile(r"^[~≈±+\-−]?\s*(?:Rp|US\$|\$|€)?\s*\d[\d.,\s]*\s*(?:%|[A-Za-z€$/]+)?$")
 
@@ -382,9 +388,9 @@ class VisionService:
                 "You are an accessibility specialist writing alt-text for visually impaired "
                 "STEM university students.\n"
                 f"Slide/page context: {context_text or 'STEM lecture material'}\n"
-                "Analyze this image and return strictly valid JSON with keys:\n"
-                '- "alt_text": concise, objective description in the same language as '
-                "the context (Indonesian or English), at most 150 characters, stating what the figure "
+                + SLIDE_LANGUAGE
+                + "Analyze this image and return strictly valid JSON with keys:\n"
+                '- "alt_text": concise, objective description, at most 150 characters, stating what the figure '
                 'shows and its main point, without starting with "Image showing" or "Gambar menunjukkan".\n'
                 '- "long_description": list of short strings for figures with structure (diagram stages, '
                 "flow steps, chart series and key values) in reading order; empty list for simple images.\n"
@@ -463,7 +469,7 @@ class VisionService:
         Returns ({text_blocks, alt_text, has_formula, latex, confidence}, was_cache_hit).
         """
         prov = self.provider
-        key = VisionCache.make_key("page_ocr", prov, self.model, image_sha256) if image_sha256 else None
+        key = VisionCache.make_key("page_ocr_v2", prov, self.model, image_sha256) if image_sha256 else None
         if key:
             cached = await self.cache.get(key)
             if cached is not None:
@@ -486,7 +492,8 @@ class VisionService:
                 "This is a scanned or image-only page from university lecture material. "
                 "Transcribe it for a screen reader user.\n"
                 f"Context: {context_text or 'lecture page'}\n"
-                "Return strict JSON with keys:\n"
+                + SLIDE_LANGUAGE
+                + "Return strict JSON with keys:\n"
                 '- "text_blocks": list of {"type": "heading"|"paragraph"|"list_item"|"formula", "text": string} '
                 "in reading order, transcribed verbatim in the original language except for maths symbols; "
                 "for formulas put LaTeX (no $ wrappers) in text.\n"
