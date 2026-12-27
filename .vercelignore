@@ -4,3 +4,6 @@ docs
 apps/worker
 .env*
 **/.env*
+.data
+**/.data
+supabase/.temp
