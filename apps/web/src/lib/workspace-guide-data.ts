@@ -119,7 +119,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
     capabilities: [
       "Join via Code",
       "Accessible reader",
-      "130% & High Contrast",
+      "Reading view: size, contrast, font",
       "Flag Blocks",
     ],
     steps: [
@@ -131,7 +131,7 @@ export const ROLE_GUIDEBOOKS: Record<CourseRole, RoleGuidebookContent> = {
       {
         title: "Tune Display Controls",
         detail:
-          "Scale text and equations up to 130%, toggle High Contrast, and jump cleanly using the Slide Outline.",
+          "Open Reading view to set the size (up to 200%), contrast, font and spacing, and jump between slides with the Slide Outline.",
       },
       {
         title: "Flag Unclear Elements",
@@ -234,7 +234,7 @@ export const PAGE_GUIDE_META: Record<WorkspacePageId, PageGuideMeta> = {
     title: "Accessible Reader",
     subtitle: "Slides with equations you can explore term by term.",
     tips: [
-      "Scale text and equations together up to 130% or enable High Contrast without horizontal clipping.",
+      "Open Reading view to enlarge the lesson up to 200%, switch to white on black, or change the font and spacing.",
       "Every verified equation exposes semantic <math> markup for arrow-key exploration in NVDA + MathCAT.",
     ],
     shortcuts: [
@@ -441,9 +441,9 @@ export function getTourStepsForPage(
       {
         id: "reader-controls",
         selector: '[data-tour="reader-display-controls"]',
-        title: "Zoom & High Contrast",
+        title: "Reading view",
         description:
-          "Scale body text and equations cleanly up to 130% or toggle High Contrast mode for comfortable low-vision reading.",
+          "Set the size, contrast, font and spacing that suit you. Your choices are saved in this browser.",
         preferredPlacement: "bottom",
       },
       {

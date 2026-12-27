@@ -18,7 +18,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardEdit,
-  Contrast,
   Copy,
   Download,
   FileText,
@@ -82,10 +81,10 @@ import { cn } from "@/lib/utils";
 import { flattenLists, groupOcrBlocks } from "@/lib/reader-lists";
 import { ReaderListView, ReaderSegments } from "@/components/courses/ReaderListView";
 import { WalkthroughSteps } from "@/components/courses/WalkthroughSteps";
+import { ReadingViewMenu, useReadingView } from "@/components/courses/ReadingViewMenu";
+import { readingViewFontClass } from "@/components/courses/reading-view-fonts";
 import type { SlideDocument } from "@/types/worker";
 import { isFormulaIssue, type ReaderReportCategory } from "@/types/database";
-
-type TextScale = "100" | "115" | "130";
 
 interface OutlineEntry {
   id: string;
@@ -301,8 +300,9 @@ export function AccessibleReaderClient({
     isCourseCreator
   );
 
-  const [textScale, setTextScale] = useState<TextScale>("100");
-  const [highContrast, setHighContrast] = useState(false);
+  const readingView = useReadingView();
+  // White on black starts from the same solid borders, then globals.css swaps the colours.
+  const highContrast = readingView.contrast !== "standard";
   const [activeItemId, setActiveItemId] = useState<string>(
     initialItems[0]?.id ?? ""
   );
@@ -667,19 +667,8 @@ export function AccessibleReaderClient({
     }
   }, [effectiveActiveItemId, reducedMotion]);
 
-  const bodySizeClass =
-    textScale === "130"
-      ? "text-[1.1875rem] leading-[1.7]"
-      : textScale === "115"
-        ? "text-[1.0625rem] leading-[1.65]"
-        : "text-[0.9375rem] leading-[1.6]";
-
-  const mathSizeClass =
-    textScale === "130"
-      ? "text-[1.25rem] sm:text-[1.5625rem]"
-      : textScale === "115"
-        ? "text-[1.125rem] sm:text-[1.375rem]"
-        : "text-[1rem] sm:text-[1.25rem]";
+  const bodySizeClass = "text-[0.9375rem] leading-[1.6]";
+  const mathSizeClass = "text-[1rem] sm:text-[1.25rem]";
 
   const cardSurfaceClass = highContrast
     ? "border-2 border-[#16181A] bg-white text-[#000000]"
@@ -699,7 +688,12 @@ export function AccessibleReaderClient({
   return (
     <div
       data-high-contrast={highContrast ? "true" : undefined}
+      data-size={readingView.size}
+      data-contrast={readingView.contrast}
+      data-font={readingView.font}
+      data-spacing={readingView.spacing}
       className={cn(
+        readingViewFontClass,
         "flex min-h-full flex-1 flex-col",
         highContrast
           ? "bg-[#FFFFFF] text-[#000000]"
@@ -707,7 +701,7 @@ export function AccessibleReaderClient({
       )}
     >
       {/* Sticky Top Reader Toolbar */}
-      <header className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
+      <header data-reader-surface className="relative z-30 flex flex-col gap-2.5 md:sticky md:top-0 border-b border-[#E4E2DC] bg-white px-4 py-2.5 sm:min-h-[4.25rem] sm:flex-row sm:items-center sm:justify-between lg:px-6">
         <div className="flex min-w-0 items-center gap-3">
           {isPublicShowcase ? (
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -772,53 +766,7 @@ export function AccessibleReaderClient({
         </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Low-Vision Text Scale & High Contrast Controls (WCAG 1.4.4) */}
-            <div
-              data-tour="reader-display-controls"
-              className="flex flex-wrap items-center gap-2"
-            >
-              <div
-                role="group"
-                aria-label="Reader text size"
-                className="inline-flex items-center gap-0.5 rounded-[9px] border border-[#E4E2DC] bg-[#F7F5F0] p-0.5"
-              >
-                {(["100", "115", "130"] as const).map((scale) => {
-                  const isSelected = textScale === scale;
-                  return (
-                    <button
-                      key={scale}
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => setTextScale(scale)}
-                      className={cn(
-                        "min-h-[2rem] cursor-pointer rounded-[7px] px-2 py-1 font-mono text-[0.75rem] font-semibold transition-colors",
-                        isSelected
-                          ? "bg-[#0B5D6B] text-white"
-                          : "text-[#5C646D] hover:text-[#16181A]"
-                      )}
-                    >
-                      {scale}%
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* High Contrast Reading Mode Toggle */}
-              <button
-                type="button"
-                aria-pressed={highContrast}
-                onClick={() => setHighContrast((prev) => !prev)}
-                className={cn(
-                  "inline-flex min-h-[2.25rem] cursor-pointer items-center gap-1.5 rounded-[9px] border px-2.5 py-1 text-[0.75rem] font-semibold transition-colors",
-                  highContrast
-                    ? "border-[#16181A] bg-[#16181A] text-white"
-                    : "border-[#D4D1C9] bg-white text-[#16181A] hover:border-[#0B5D6B]"
-                )}
-              >
-                <Contrast aria-hidden="true" className="h-3.5 w-3.5" />
-                <span>High Contrast</span>
-              </button>
-            </div>
+            <ReadingViewMenu view={readingView} />
 
             {isPublicShowcase ? (
               <div className="flex flex-wrap items-center gap-2">
@@ -875,6 +823,7 @@ export function AccessibleReaderClient({
         <main
           ref={mainRef}
           data-eq-stage
+          data-reader-surface
           className="mx-auto w-full max-w-[76rem] flex-1 px-4 py-6 lg:px-7"
         >
           {/* Centralized Polite Live Region for Copy / Flag Announcements */}
@@ -898,7 +847,7 @@ export function AccessibleReaderClient({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div data-reader-grid className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
             {/* LEFT COLUMN (3 cols): Viewport-Bounded Sticky Slide Outline (TOC) & Screen Reader Guide */}
             <aside
               data-eq-column
@@ -1420,7 +1369,7 @@ export function AccessibleReaderClient({
 
                             <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
                               {(item.cropImageBase64 || isPublicShowcase) && (
-                              <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                              <div data-picture className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                                 {item.cropImageBase64 ? (
                                   /* eslint-disable-next-line @next/next/no-img-element */
                                   <img
@@ -1661,7 +1610,7 @@ export function AccessibleReaderClient({
                             {!(block.pictureShown && ocrBlocks.length > 0) && (
                             <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
                               {item.cropImageBase64 && !block.pictureShown && (
-                                <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                                <div data-picture className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
                                     src={item.cropImageBase64}
@@ -2031,7 +1980,7 @@ export function AccessibleReaderClient({
                         ) : (
                           <figure className="mt-4 overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
                             {(item.cropImageBase64 || isPublicShowcase) && (
-                            <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
+                            <div data-picture className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                               {item.cropImageBase64 ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img
