@@ -790,7 +790,18 @@ def _image_bytes(doc: "fitz.Document", xref: int, page: "fitz.Page", bbox: Seque
     """Original image bytes for a crop; falls back to rendering the placed area."""
     if xref:
         try:
-            return doc.extract_image(xref)["image"]
+            info = doc.extract_image(xref)
+            if not info.get("smask"):
+                return info["image"]
+            # A PDF stores transparency as a separate mask; without it the clear parts come out black.
+            with Image.open(io.BytesIO(info["image"])) as img, Image.open(
+                io.BytesIO(doc.extract_image(info["smask"])["image"])
+            ) as mask:
+                on_white = Image.new("RGB", img.size, "white")
+                on_white.paste(img.convert("RGB"), mask=mask.convert("L").resize(img.size))
+            buf = io.BytesIO()
+            on_white.save(buf, format="PNG")
+            return buf.getvalue()
         except Exception:
             pass
     return _render_png(page, bbox)

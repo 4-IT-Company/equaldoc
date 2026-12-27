@@ -403,3 +403,23 @@ def test_identical_images_under_different_xrefs_counted_once_per_placement():
             return [pymupdf.Rect(60 * i, 0, 60 * i + 50, 50) for i in range(3)]
 
     assert len(_page_images(Page())) == 4
+
+
+def test_transparent_picture_is_shown_on_white_not_black():
+    """PowerPoint exports a logo's transparency as a separate mask."""
+    import base64
+
+    logo = Image.new("RGBA", (200, 200), (0, 0, 0, 0))
+    logo.paste((10, 90, 110, 255), (60, 60, 140, 140))
+    png = io.BytesIO()
+    logo.save(png, format="PNG")
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((72, 60), "Transparent logo", fontsize=24)
+    page.insert_text((72, 100), "Some body text so that this page is not a scan.", fontsize=12)
+    page.insert_image(pymupdf.Rect(100, 200, 300, 400), stream=png.getvalue())
+
+    issues = [i for i in inspect_pdf(doc.tobytes(), "doc-mask").issues if i.issue_type == "missing_alt"]
+    crop = Image.open(io.BytesIO(base64.b64decode(issues[0].crop_image_base64.split(",", 1)[1]))).convert("RGB")
+    assert crop.getpixel((5, 5)) == (255, 255, 255)
+    assert crop.getpixel((crop.width // 2, crop.height // 2)) == (10, 90, 110)
