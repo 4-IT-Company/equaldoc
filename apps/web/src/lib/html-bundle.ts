@@ -1,4 +1,4 @@
-import { describeItem } from "@/lib/item-text";
+import { describeItem, describeScan } from "@/lib/item-text";
 import type { DocumentInspectionItem } from "@/lib/mock-data";
 import { summarizeFormulaStructure } from "@/lib/formula-risk";
 import type { InlineSegment } from "@/lib/inline-math";
@@ -224,7 +224,8 @@ function renderUnifiedBlockHtml(
               })
               .join("\n")}</div>`
           : "";
-      return `${uncheckedNoteHtml(item)}${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeItem(item))}</figcaption></figure>`;
+      if (block.pictureShown && ocrHtml) return `${uncheckedNoteHtml(item)}${ocrHtml}`;
+      return `${uncheckedNoteHtml(item)}${ocrHtml}<figure class="eq-figure"><figcaption class="eq-alt-caption"><strong>Slide image description:</strong> ${escapeHtml(describeScan(item))}</figcaption></figure>`;
     }
   }
 }

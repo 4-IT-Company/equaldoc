@@ -34,7 +34,8 @@ import {
 import { DemoRoleSwitcher } from "@/components/courses/DemoRoleSwitcher";
 import { CylindricalShellFigure } from "@/components/courses/CylindricalShellFigure";
 import { ItemStatusBadge } from "@/components/courses/ItemStatusBadge";
-import { describeItem, getItemKindLabel } from "@/lib/item-text";
+import { describeItem, describeScan, getItemKindLabel } from "@/lib/item-text";
+import { withReviewedScanText } from "@/lib/scan-text";
 import { UploadDeckModal } from "@/components/courses/UploadDeckModal";
 import { useWorkspaceShell } from "@/components/courses/WorkspaceLayoutShell";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
@@ -300,8 +301,9 @@ export function AccessibleReaderClient({
   );
   const items = useMemo(
     () =>
-      [...allItems]
+      allItems
         .filter((item) => !item.isDecorative)
+        .map(withReviewedScanText)
         .sort((a, b) => a.slideNumber - b.slideNumber),
     [allItems]
   );
@@ -1764,8 +1766,9 @@ export function AccessibleReaderClient({
                               </div>
                             ) : null}
 
+                            {!(block.pictureShown && ocrBlocks.length > 0) && (
                             <figure className="overflow-hidden rounded-[12px] border border-[#E4E2DC] bg-[#FAF9F5]">
-                              {item.cropImageBase64 && (
+                              {item.cropImageBase64 && !block.pictureShown && (
                                 <div className="flex justify-center border-b border-[#E4E2DC] bg-white p-4">
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -1785,9 +1788,10 @@ export function AccessibleReaderClient({
                                 <span className="mb-1 block font-mono text-[0.75rem] font-bold uppercase tracking-[0.04em] text-[#0B5D6B]">
                                   Slide image description
                                 </span>
-                                {describeItem(item)}
+                                {describeScan(item)}
                               </figcaption>
                             </figure>
+                            )}
 
                             {item.flagNote && (
                               <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-[#DC2626]/30 bg-[#FEF2F2] px-3.5 py-2.5 text-[0.8125rem] text-[#991B1B]">

@@ -1,4 +1,5 @@
 import type { DocumentInspectionItem } from "@/lib/mock-data";
+import { withReviewedScanText } from "@/lib/scan-text";
 import { isFormulaIssue } from "@/types/database";
 import {
   splitInlineMath,
@@ -35,7 +36,7 @@ export type UnifiedReaderBlock =
   | { kind: "clean_math"; id: string; latex: string }
   | { kind: "visual_item"; id: string; item: DocumentInspectionItem }
   | { kind: "clean_figure"; id: string; altText: string }
-  | { kind: "image_only_item"; id: string; item: DocumentInspectionItem };
+  | { kind: "image_only_item"; id: string; item: DocumentInspectionItem; pictureShown?: boolean };
 
 export interface UnifiedSlideSection {
   slideNumber: number;
@@ -151,7 +152,8 @@ export function buildUnifiedSlideReaderModel(params: {
   slides: readonly SlideDocument[];
   items: readonly DocumentInspectionItem[];
 }): UnifiedSlideReaderModel {
-  const { docId, slides, items } = params;
+  const { docId, slides } = params;
+  const items = params.items.map(withReviewedScanText);
   if (!Array.isArray(slides) || slides.length === 0) {
     return { mode: "legacy_items" };
   }
@@ -448,6 +450,13 @@ export function buildUnifiedSlideReaderModel(params: {
           kind: "image_only_item",
           id: `item-${imageOnlyItem.id}`,
           item: imageOnlyItem,
+          pictureShown: slideItems.some(
+            (i) =>
+              i.id !== imageOnlyItem.id &&
+              !i.isDecorative &&
+              Boolean(i.imageSha256) &&
+              i.imageSha256 === imageOnlyItem.imageSha256
+          ),
         });
       }
     }

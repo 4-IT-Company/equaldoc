@@ -45,6 +45,8 @@ import {
 } from "@/components/ui/workspace-motion";
 import { UncheckedBeforePublish } from "@/components/courses/UncheckedBeforePublish";
 import { hasUncheckedEquation } from "@/lib/publish-check";
+import { ScanTextPreview } from "@/components/courses/ScanTextPreview";
+import { scanBlocksFromText } from "@/lib/scan-text";
 import { WorkspaceGuideButton } from "@/components/ui/workspace-guide";
 import {
   getDefaultDemoSession,
@@ -486,6 +488,14 @@ export function DocumentReviewClient({
     return buildMathCatSpeechPreview(activeDraft);
   }, [isFormula, activeDraft]);
 
+  const activeScanBlocks = useMemo(
+    () =>
+      activeItem?.issueType === "image_only_slide" && activeItem.ocrTextBlocks?.length
+        ? scanBlocksFromText(activeDraft, activeItem.ocrTextBlocks)
+        : null,
+    [activeItem, activeDraft]
+  );
+
   const wordCount = useMemo(() => {
     const trimmed = activeDraft.trim();
     if (!trimmed) return 0;
@@ -545,6 +555,10 @@ export function DocumentReviewClient({
         editorRef.current?.focus();
         return;
       }
+    } else if (activeScanBlocks?.some((b) => b.type === "formula" && !compileLatexToMathML(b.text, { displayMode: true }).valid)) {
+      setEditorError("An equation in this text has a LaTeX error. Fix it before verifying.");
+      editorRef.current?.focus();
+      return;
     } else if (trimmed.length < 3) {
       setEditorError(
         "Please enter a clear, descriptive alt-text or slide heading (at least 3 characters)."
@@ -654,6 +668,7 @@ export function DocumentReviewClient({
   }, [
     activeItem,
     activeDraft,
+    activeScanBlocks,
     activeChartTable,
     chartTableById,
     course.id,
@@ -1775,11 +1790,17 @@ export function DocumentReviewClient({
                         <div className="font-mono text-[0.75rem] font-semibold text-[#5C646D]">
                           {activeItem.issueType === "missing_title"
                             ? "SLIDE HEADING PREVIEW"
-                            : "SCREEN-READER DESCRIPTION PREVIEW"}
+                            : activeScanBlocks
+                              ? "WHAT STUDENTS WILL READ"
+                              : "SCREEN-READER DESCRIPTION PREVIEW"}
                         </div>
-                        <p className="mt-1.5 text-[0.9375rem] font-medium leading-[1.55] text-[#16181A]">
-                          {activeDraft.trim() || "Enter accessible text below..."}
-                        </p>
+                        {activeScanBlocks?.length ? (
+                          <ScanTextPreview blocks={activeScanBlocks} />
+                        ) : (
+                          <p className="mt-1.5 text-[0.9375rem] font-medium leading-[1.55] text-[#16181A]">
+                            {activeDraft.trim() || "Enter accessible text below..."}
+                          </p>
+                        )}
                       </div>
 
                       {activeChartTable && activeChartTable.headers.length > 0 && (
@@ -1825,7 +1846,9 @@ export function DocumentReviewClient({
                           ? "LaTeX Source Expression"
                           : activeItem.issueType === "missing_title"
                             ? "Slide heading"
-                            : "Verified Alternative Text (Alt-Text)"}
+                            : activeScanBlocks
+                              ? "Text on this scanned slide"
+                              : "Verified Alternative Text (Alt-Text)"}
                       </label>
                       <span className="font-mono text-[0.75rem] text-[#5C646D]">
                         Focus: Alt+Shift+E
@@ -1838,7 +1861,11 @@ export function DocumentReviewClient({
                     >
                       {isFormula
                         ? "Compare the live preview above against the original slide crop on the left. Students can navigate every term by audio or copy the LaTeX source."
-                        : "Describe diagram type, axes or inputs, and the core STEM relationship concisely without redundant 'Image of' prefixes."}
+                        : activeItem.issueType === "missing_title"
+                          ? "Give this slide a short title of its own. Screen readers use it to jump between slides."
+                          : activeScanBlocks
+                          ? "Compare every line with the picture. Keep one line per paragraph, with equations in LaTeX. Students read exactly this."
+                          : "Describe diagram type, axes or inputs, and the core STEM relationship concisely without redundant 'Image of' prefixes."}
                     </p>
 
                     {/* Quick LaTeX Symbol Insertion Bar (Formula Items Only) */}
@@ -1865,7 +1892,7 @@ export function DocumentReviewClient({
                       ref={editorRef}
                       id="remediation-editor"
                       name="remediationText"
-                      rows={isFormula ? 4 : 5}
+                      rows={isFormula ? 4 : activeScanBlocks ? 9 : 5}
                       value={activeDraft}
                       readOnly={isStudent}
                       onChange={(e) => {
