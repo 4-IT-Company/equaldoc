@@ -215,7 +215,7 @@ export function WorkspaceRightPanel({
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[0.875rem] font-bold text-[#16181A]">
-            Weekly Schedule
+            This Week
           </h2>
           <span className="rounded-[7px] border border-[#E4E2DC] bg-[#F7F5F0] px-2 py-0.5 font-mono text-[0.75rem] font-medium text-[#5C646D]">
             {scheduleMonth}
@@ -225,7 +225,9 @@ export function WorkspaceRightPanel({
         <p className="mt-2 text-[0.75rem] font-medium text-[#5C646D]">
           {totalDecks === 0
             ? "No decks scheduled yet"
-            : "Week 1 • Pre-distribution review"}
+            : reviewingDecks === 0
+              ? "Every deck is published"
+              : `${reviewingDecks} ${reviewingDecks === 1 ? "deck" : "decks"} still in review`}
         </p>
 
         <div className="mt-3 grid grid-cols-7 gap-1 text-center">

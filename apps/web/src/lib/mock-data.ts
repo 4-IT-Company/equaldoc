@@ -244,13 +244,13 @@ export function buildWeeklySchedule(referenceDate?: Date): {
     const dayFull = WEEKDAY_NAMES_FULL[i];
     const dateNum = String(d.getUTCDate());
     const mon = MONTH_NAMES_SHORT[d.getUTCMonth()];
-    const isActive = i <= todayMon0;
+    const isActive = i === todayMon0;
     days.push({
       dayShort,
       dateNum,
       isActive,
       label: isActive
-        ? `${dayFull} ${dateNum} ${mon} — Active`
+        ? `${dayFull} ${dateNum} ${mon} — today`
         : `${dayFull} ${dateNum} ${mon}`,
     });
   }
