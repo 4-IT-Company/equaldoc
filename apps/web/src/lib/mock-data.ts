@@ -756,7 +756,7 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
       wcagRef: "1.3.1",
       extractionOrigin: "deterministic_omml",
       latexOrText: String.raw`A = \int_{0}^{1} 3x\,dx + \int_{1}^{2} (4 - x^2)\,dx = \frac{19}{6}`,
-      contextCaption: "Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 - x^2 and the x-axis.",
+      contextCaption: "Split definite integral over [0, 1] and [1, 2] for the area bounded by y = 3x, y = 4 minus x squared and the x-axis.",
       temmlCompilePassed: true,
       status: "verified",
       verifiedBy: "Evan C.",
@@ -765,7 +765,7 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
         question: "Where does the area split, and why?",
         steps: [
           {
-            reason: "The top edge of the region changes where the line y = 3x meets the curve y = 4 - x squared. That happens at x = 1, so the area is split there.",
+            reason: "The top edge of the region changes where the line y = 3x meets the curve y = 4 minus x squared. That happens at x = 1, so the area is split there.",
             latex: String.raw`3x = 4 - x^2 \quad\text{at}\quad x = 1`,
           },
           {
@@ -806,7 +806,7 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
       wcagRef: "1.3.1",
       extractionOrigin: "vision_llm_draft",
       latexOrText: String.raw`V = \pi \int_{0}^{2} \left((4 - x^2)^2 - (2 - x)^2\right)dx`,
-      contextCaption: "Volume between the outer radius 4 - x^2 and inner radius 2 - x, drafted from an equation screenshot and corrected by a reviewer.",
+      contextCaption: "Volume between the outer radius 4 minus x squared and inner radius 2 minus x, drafted from an equation screenshot and corrected by a reviewer.",
       temmlCompilePassed: true,
       status: "verified",
       verifiedBy: "Evan C.",
@@ -863,7 +863,7 @@ const DOCUMENT_INSPECTION_ITEMS: Record<string, readonly DocumentInspectionItem[
       wcagRef: "1.1.1",
       extractionOrigin: "manual_author",
       latexOrText:
-        "Cartesian plot showing upward line y = 3x intersecting downward parabola y = 4 - x^2 at x = 1; region shaded in teal from x = 0 to x = 2.",
+        "Cartesian plot showing upward line y = 3x intersecting downward parabola y = 4 minus x squared at x = 1; region shaded in teal from x = 0 to x = 2.",
       contextCaption: "Coordinate graph paired with Slide 8 area calculation.",
       temmlCompilePassed: true,
       status: "verified",
