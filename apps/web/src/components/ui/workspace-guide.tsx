@@ -1594,6 +1594,8 @@ export function WorkspaceGuideProvider({
   useEffect(() => {
     if (activePageId !== "courses") return;
     if (!introUserKey) return;
+    // Demo visitors came to see the product; the guide stays one click away
+    if (canUseDemoSwitcher(session)) return;
     if (autoTriggeredUsersRef.current.has(introUserKey)) return;
     if (tourProgress.introSeenByUser[introUserKey]) {
       return;
@@ -1619,6 +1621,7 @@ export function WorkspaceGuideProvider({
     activePageId,
     introUserKey,
     isGuidebookOpen,
+    session,
     tourProgress.introSeenByUser,
   ]);
 
