@@ -576,7 +576,8 @@ export function CourseFlagsClient({
                   <AnimatedCounter value={flags.length} />
                 </span>
                 <span className="text-[0.75rem] font-medium text-[#5C646D]">
-                  {mathCount} equations &bull; {altCount} images
+                  {mathCount} {mathCount === 1 ? "equation" : "equations"} &bull; {altCount}{" "}
+                  {altCount === 1 ? "image" : "images"}
                 </span>
               </div>
             </div>

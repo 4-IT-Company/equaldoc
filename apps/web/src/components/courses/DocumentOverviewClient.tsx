@@ -604,7 +604,7 @@ export function DocumentOverviewClient({
                                 <span>
                                   {isPublishing
                                     ? "Checking..."
-                                    : `Re-Publish Locked (${blockingFormulaCount} Eq.)`}
+                                    : `Re-Publish Locked (${blockingFormulaCount} left)`}
                                 </span>
                               </>
                             ) : (
@@ -647,7 +647,7 @@ export function DocumentOverviewClient({
                             <span>
                               {isPublishing
                                 ? "Checking..."
-                                : `Publish Locked (${blockingFormulaCount} Eq.)`}
+                                : `Publish Locked (${blockingFormulaCount} left)`}
                             </span>
                           </>
                         ) : (
@@ -899,7 +899,7 @@ export function DocumentOverviewClient({
                   ? "No formulas in this deck"
                   : blockingFormulaCount === 0
                     ? "All formulas passed validation"
-                    : `${blockingFormulaCount} blocking equation${blockingFormulaCount === 1 ? "" : "s"}`}
+                    : `${blockingFormulaCount} ${blockingFormulaCount === 1 ? "item" : "items"} to check before publishing`}
               </p>
             </div>
 

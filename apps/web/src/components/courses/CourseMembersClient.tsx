@@ -669,7 +669,7 @@ export function CourseMembersClient({
 
                 <p className="mt-1.5 text-[0.875rem] font-medium text-[#5C646D]">
                   Role-based access &amp; invite code governance &bull;{" "}
-                  {counts.all} enrolled members
+                  {counts.all} enrolled {counts.all === 1 ? "member" : "members"}
                 </p>
               </div>
 
