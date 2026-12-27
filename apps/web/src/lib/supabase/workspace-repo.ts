@@ -1,3 +1,4 @@
+import { hasUncheckedEquation } from "@/lib/publish-check";
 import { normalizeWalkthrough } from "@/lib/walkthrough";
 import { computeReadiness, parseChecks } from "@/lib/readiness";
 import { cleanMathCaption } from "@/lib/inline-math";
@@ -436,15 +437,10 @@ function mapDocumentRowToCourseDoc(
   const imagesTotal = totals.images;
   const headingsTotal = totals.titles;
   const summary = computeReadiness(totals, items);
-  const equationsVerified = summary.equationsVerified;
-  const imagesWithAltVerified = summary.imagesWithAltVerified;
-  const headingsVerified = summary.headingsVerified;
   const computedScore =
-    row.status === "published"
-      ? 100
-      : items.length > 0 || storedTotals
-        ? summary.readinessScore
-        : Math.round(row.readiness_score ?? 0);
+    items.length > 0 || storedTotals
+      ? summary.readinessScore
+      : Math.round(row.readiness_score ?? 0);
 
   return {
     id: row.id,
@@ -454,14 +450,11 @@ function mapDocumentRowToCourseDoc(
     fileType: row.file_type,
     slideCount: slidesCount,
     equationsTotal,
-    equationsVerified:
-      row.status === "published" ? equationsTotal : equationsVerified,
+    equationsVerified: summary.equationsVerified,
     imagesTotal,
-    imagesWithAltVerified:
-      row.status === "published" ? imagesTotal : imagesWithAltVerified,
+    imagesWithAltVerified: summary.imagesWithAltVerified,
     headingsTotal,
-    headingsVerified:
-      row.status === "published" ? headingsTotal : headingsVerified,
+    headingsVerified: summary.headingsVerified,
     imageOnlySlides: items.filter((i) => i.issueType === "image_only_slide")
       .length,
     openFlags: openFlagCount,
@@ -1971,7 +1964,14 @@ export async function verifyAndPublishSupabaseDocument(params: {
   }
 
   const typedIssues = (issueRows ?? []) as IssueRow[];
-  const blockingIssueIds: string[] = [];
+  const items = typedIssues.map((row) =>
+    mapIssueRowToInspectionItem(row, new Map(), new Map())
+  );
+  // Equations on scanned slides are page text, not formula rows, so the database gate
+  // does not see them; this check does.
+  const blockingIssueIds: string[] = items
+    .filter((item) => !isFormulaIssue(item.issueType) && hasUncheckedEquation(item))
+    .map((item) => item.id);
 
   for (const row of typedIssues) {
     if (!isFormulaIssue(row.issue_type)) continue;
@@ -1993,13 +1993,9 @@ export async function verifyAndPublishSupabaseDocument(params: {
       documentId: params.documentId,
       blockingIssueIds,
       error:
-        "Publish locked: every equation must be checked and verified first.",
+        "Publish locked: every equation must be checked first, including those on scanned slides.",
     };
   }
-
-  const items = typedIssues.map((row) =>
-    mapIssueRowToInspectionItem(row, new Map(), new Map())
-  );
 
   const prevVersion = latestOutputs?.[0]?.version_number
     ? Number(latestOutputs[0].version_number)
@@ -2056,7 +2052,6 @@ export async function verifyAndPublishSupabaseDocument(params: {
     .from("documents")
     .update({
       status: "published",
-      readiness_score: 100,
       updated_at: publishedAt,
     })
     .eq("id", params.documentId);

@@ -1,3 +1,4 @@
+import { hasUncheckedEquation } from "@/lib/publish-check";
 import fs from "node:fs";
 import { cleanMathCaption } from "@/lib/inline-math";
 import path from "node:path";
@@ -774,11 +775,7 @@ export async function verifyAndPublishServerDocument(params: {
     db.itemsByDocId[params.documentId] ??
     [...getDocumentInspectionItems(params.documentId)];
 
-  const blocking = serverItems.filter(
-    (item) =>
-      isFormulaIssue(item.issueType) &&
-      (item.status !== "verified" || item.temmlCompilePassed === false)
-  );
+  const blocking = serverItems.filter(hasUncheckedEquation);
   if (blocking.length > 0) {
     return {
       ok: false,
@@ -786,7 +783,7 @@ export async function verifyAndPublishServerDocument(params: {
       documentId: params.documentId,
       blockingIssueIds: blocking.map((i) => i.id),
       error:
-        "Publish locked: Every mathematical equation must pass validation and be individually verified first.",
+        "Publish locked: every equation must be checked first, including those on scanned slides.",
     };
   }
 
@@ -802,7 +799,6 @@ export async function verifyAndPublishServerDocument(params: {
         ...(db.documentOverrides[params.documentId] ?? {}),
         status: "published",
         publishedVersion: nextVersion,
-        readinessScore: 100,
         equationsVerified: currentDoc.equationsTotal,
         updatedAt: "Just published",
       },

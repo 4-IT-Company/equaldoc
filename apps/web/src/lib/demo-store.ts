@@ -1074,7 +1074,6 @@ export function syncPublishedDocumentFromServer(params: {
           ...(prev.documentOverrides[params.docId] ?? {}),
           status: "published",
           publishedVersion: nextVersion,
-          readinessScore: 100,
           equationsVerified: currentDoc.equationsTotal,
           updatedAt: "Just published",
         },
